@@ -80,7 +80,7 @@ What changed:
 - **People react.** Staff panic, trip, get thrown and hit each other. Office temps, porters and landlords are new.
 - **Fourteen melees**, each with its own tool, reach and effect. Hold to lift, let go to throw.
 - **Every mission** has a set piece, a crowd and, in several, a different goal. Mission 7 is now a hunt.
-- **Picture.** Closer camera with look-ahead, distinct outlines for every hero and enemy, tumbling bodies, blood and soot that stay on the tiles, tracers, bigger muzzle flashes and explosions, camera punch, furniture and plants.
+- **Picture.** Closer camera with look-ahead, distinct outlines for every hero and enemy, a run of their own for every hero, tumbling bodies, blood and soot that stay on the tiles, tracers, bigger muzzle flashes and explosions, camera punch, furniture and plants.
 - **Interface.** Hero cards, drawn site plans, goal wording that names the thing to break, and a lower-profile mission banner.
 
 Bugs found on the way:

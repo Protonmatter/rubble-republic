@@ -48,7 +48,7 @@ The game has the parts of a demolition run and gun, but each part feels flat nex
 - `temp` is a new one-hit crowd enemy with a slow, short-range shot.
 
 ### Grab and throw
-- Tap Melee to strike. Hold it for 9 ticks beside a small enemy to lift him. Release to throw. Up throws high.
+- Tap Melee to strike. Hold it for 6 ticks beside a small enemy to lift him. Release to throw. Up throws high.
 - A thrown enemy hurts what he hits. Carrying lasts 2 seconds at most.
 
 ### Hero melee

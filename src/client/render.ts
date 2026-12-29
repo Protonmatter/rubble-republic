@@ -3,7 +3,7 @@ import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.
 import { splitSlots } from './camera.ts';
 import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
-import { RISE, SLOT_COLOR } from './theme.ts';
+import { GAIT, RISE, SLOT_COLOR } from './theme.ts';
 import { solidPx } from '../sim/world.ts';
 import type { Enemy, Player, State } from '../sim/state.ts';
 import { MATS, SOLID, T } from '../sim/tiles.ts';
@@ -182,9 +182,11 @@ export class Renderer {
     const col = SLOT_COLOR[p.slot];
     if (p.mech > 0) { const fr = Math.abs(p.vx) > 0.3 ? 1 + ((s.tick >> 3) % 3) : 0; spr(c, `o/mechsuit/${fr}`, X - (fl ? 21 : 19), Y - 39, fl); }
     else {
-      const rise = RISE[p.hero] ?? 0; let fr = 0, sx = 1, sy = 1;
+      const rise = RISE[p.hero] ?? 0; let fr = 0, sx = 1, sy = 1, hop = 0, tilt = 0;
       const was = this.air.get(p.slot) ?? 0; if (p.ground && was > 3.4) this.squash.set(p.slot, 7); this.air.set(p.slot, p.ground ? 0 : Math.max(p.vy, 0.01)); const sq = this.squash.get(p.slot) ?? 0; if (sq > 0) { this.squash.set(p.slot, sq - 1); sx = 1 + sq * 0.035; sy = 1 - sq * 0.03; } else if (!p.ground && !p.climb && !p.wall && p.vy < -3) { sx = 0.92; sy = 1.08; }
-      if (p.hold) fr = 15; else if (p.melT > 12) fr = 14; else if (p.ram > 0 || p.dashT > 0) fr = 2; else if (p.melT > 5) fr = 12; else if (p.taunt > 0) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) fr = 2 + (Math.floor((s.tick * Math.abs(p.vx)) / 9) % 6); else fr = sq > 2 ? 18 : (s.tick >> 5) & 1;
+      if (p.hold) fr = 15; else if (p.melT > 12) fr = 14; else if (p.ram > 0 || p.dashT > 0) fr = 2; else if (p.melT > 5) fr = 12; else if (p.taunt > 0) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) { const g = GAIT[p.hero] ?? [9, 1, 0], ph = (s.tick * Math.abs(p.vx)) / g[0]; fr = 2 + (Math.floor(ph) % 6); hop = Math.round(Math.abs(Math.sin((ph * Math.PI) / 3)) * g[1]); tilt = g[2] * p.face; } else fr = sq > 2 ? 18 : (s.tick >> 5) & 1;
+      // Body, hat, tool and gun lean and bounce as one.
+      c.save(); c.translate(X, Y - hop); c.rotate(tilt); c.translate(-X, -Y);
       if (p.cloak > 0) c.globalAlpha = 0.35; const n = `h/${p.hero}/${fr}`; sprFeet(c, n, X + (fl ? -0 : 0), Y + 2, fl, sx, sy, p.ram > 0 || p.dashT > 0 ? p.face * 0.3 : 0);
       if (p.over > 0 || (p.rush > 0 && p.hero === 'intern')) sprTint(c, n, '#ffe14a', X - 16, Y - 30, fl, 0.25 + 0.2 * Math.sin(f * 0.4));
       const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 30 - rise + (fr === 1 || fr === 3 ? 1 : 0), fl);
@@ -193,16 +195,17 @@ export class Renderer {
         const t = p.melT > 12 ? 0 : Math.min(1, (13 - p.melT) / 4), base = p.melD === 1 ? -1.5 : p.melD === 2 ? 1.5 : 0, a = base + (p.melT > 12 ? -2.3 : -1.1 + t * 1.5), z = 1.15;
         c.save(); c.translate(Math.round(X + p.face * 4), Math.round(Y - 11 - rise)); c.scale(p.face * z, z); c.rotate(a); spr(c, `m/${p.hero}`, 0, -12); c.restore();
       } else if (!p.climb && !p.wall && !p.hold && p.taunt <= 0) { const w = p.gun || HERO[p.hero].weapon, kick = p.shotT > 0 ? Math.min(5, p.shotT) : 0, bob = fr === 1 || fr === 3 || fr === 6 ? 1 : 0; c.save(); c.translate(Math.round(X - p.face * kick), Math.round(Y - 8 - rise + bob)); c.scale(p.face, 1); c.rotate(-kick * 0.045); spr(c, `w/${w}`, -6, -7); c.restore(); }
+      if(slots.includes(p.slot) && this.lamp) {
+        c.fillStyle='#17111f';c.fillRect(X+p.face*6-3,Y-24-rise,6,6);
+        c.fillStyle='#6fe3ff';c.fillRect(X+p.face*6-2,Y-23-rise,4,4);
+        c.fillStyle='#ffffff';c.fillRect(X+p.face*6-1,Y-23-rise,2,2);
+      }
+      c.restore();
       c.globalAlpha = 1;
-    }
-    if(slots.includes(p.slot) && this.lamp && !p.mech) {
-      c.fillStyle='#17111f';c.fillRect(X+p.face*6-3,Y-24,6,6);
-      c.fillStyle='#6fe3ff';c.fillRect(X+p.face*6-2,Y-23,4,4);
-      c.fillStyle='#ffffff';c.fillRect(X+p.face*6-1,Y-23,2,2);
     }
     if (slots.includes(p.slot) && this.mastery[p.hero]>=3) {
       c.fillStyle='#ffd23f';
-      for(let k=-4;k<=4;k++) c.fillRect(Math.round(X)+k,Math.round(Y)-32-Math.abs(k),1,3);
+      for(let k=-4;k<=4;k++) c.fillRect(Math.round(X)+k,Math.round(Y)-32-(RISE[p.hero]??0)-Math.abs(k),1,3);
     }
     if(p.mech && s.job?.mode==='dig') {
       c.fillStyle='#17111f';c.fillRect(X-18,Y-9,36,9);
