@@ -59,7 +59,7 @@ Open the board from the title or the local Home Turf pause menu. Each region is 
 
 From the title choose **Options → Save & recovery → Export progress** before changing device, browser, site address or desktop installation. The JSON includes clears, records, mastery, stamps and your Test Yard. It excludes your server, name, bindings and sound settings. On the destination, choose the file in the same menu, check the counts, then select **Replace progress**. This keeps that device’s controls and settings. Only version 1 saves up to 1 MiB are accepted. To undo, select **Preview previous backup** and confirm. Only the last local replacement is backed up.
 
-A **Session only** warning means new progress may disappear on exit. Export it first. Free space or enable storage and use **Retry saving**. If another tab changed the save, reload before importing. Unreadable originals are protected from automatic writes. Restore a valid export to replace one. A backup of unreadable data may itself be unreadable.
+A **Session only** warning means new progress may disappear on exit. Export it first. Free space or enable storage and use **Retry saving**. If another tab changed the save, reload before importing. Unreadable originals are protected from automatic writes. Restore a valid export to replace one, or confirm **New republic** or **Erase progress** to start over. Starting over keeps the damaged original in the browser storage key `rubble-republic.save.damaged` and leaves the backup alone. A backup of unreadable data may itself be unreadable.
 
 Play online with matching versions of the client and relay. This build uses protocol 6. Upgrade or roll back both together.
 

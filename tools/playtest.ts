@@ -60,6 +60,28 @@ try {
     await page.locator('#save-warning').waitFor();
     await click(page,'go','opts');await click(page,'fps');
     assert.equal(await page.evaluate(()=>localStorage.getItem('rubble-republic.save')),'{');
+    // Starting over is the player's choice, so it must replace a damaged save for good.
+    const stored=()=>page.evaluate(()=>[localStorage.getItem('rubble-republic.save'),localStorage.getItem('rubble-republic.save.damaged')]);
+    const partial='{"v":1,"cleared":[1,"bad",3]}';
+    await page.evaluate(raw=>localStorage.setItem('rubble-republic.save',raw),partial);
+    await page.reload();
+    await page.locator('#save-warning').waitFor();
+    await click(page,'go','opts');await click(page,'erase');await click(page,'erase');
+    assert.equal(await page.locator('.msg').textContent(),'Progress erased.');
+    await page.reload();
+    await page.waitForSelector('#boot',{state:'detached'});
+    let [save,aside]=await stored();
+    assert.deepEqual(JSON.parse(save!).cleared,[]);assert.equal(aside,partial);
+    assert.equal(await page.locator('#save-warning').isHidden(),true);
+    await page.evaluate(()=>localStorage.setItem('rubble-republic.save','{'));
+    await page.reload();
+    await page.locator('#save-warning').waitFor();
+    await click(page,'go','new');
+    await page.getByText('Your stored save is damaged').waitFor();
+    await click(page,'new');
+    await until(page,'!!window.__rr?.sess');
+    [save,aside]=await stored();
+    assert.deepEqual(JSON.parse(save!).cleared,[]);assert.equal(aside,'{');
     await page.close();
   }
   console.log('Browser and offline recovery, backup and unreadable data passed');

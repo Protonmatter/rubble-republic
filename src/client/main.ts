@@ -15,10 +15,10 @@ import { contractStatus } from '../content/contracts.ts';
 import { META } from '../content/campaign.ts';
 import { SCENES } from '../content/story.ts';
 const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElement;
-import { ProfileStore } from './storage.ts';
+import { ProfileStore, noProgress } from './storage.ts';
 import { bonus, operation, type Mode } from '../content/operations.ts';
 import { HERO } from '../content/heroes.ts';
-import { award, bookFrom, workers, presentedState } from './progress.ts';
+import { award, workers, presentedState } from './progress.ts';
 let settledTick = -1, builtIn = false;
 const store=new ProfileStore(()=>window.localStorage);
 const save=store.load(), persist=()=>store.save(save);
@@ -39,7 +39,8 @@ function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paus
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 function startLocal(fresh: boolean, pair = false): void {
-  if (fresh) { save.cleared = []; save.book = bookFrom(null); save.hero='mags';save.hat=0;persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
+  if (fresh && !store.erase(save)) Object.assign(save, noProgress()); // Still playable without storage. The title keeps the warning up.
+  const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
   if (!save.cleared.length) launch(s, 1); enter(l);
 }
 
@@ -86,7 +87,7 @@ const fullscreen = () => { if (document.fullscreenElement) void document.exitFul
 const ui = new Ui($('#ui'), {
   save, store, persist, play:playFromBoard, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
   host: (a, b, c) => void host(a, b, c), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
-  apply: applyOpts, fullscreen, erase: () => { save.cleared = []; save.book = bookFrom(null); save.hero = 'mags'; save.hat = 0; persist(); }, canHost: !!window.rr, app: !!window.rr,
+  apply: applyOpts, fullscreen, erase: () => store.erase(save), canHost: !!window.rr, app: !!window.rr,
   info: () => ({ builtIn, playing:sess?.rb.s.phase==='play', won:sess?.rb.s.phase==='won', pads:I.pads(), flag:(sess?.rb.s.cp??-1)>=0,
     challenge:sess?bonus(sess.rb.s.job,sess.rb.s.mission):'', kits:sess?.slots.map(slot=>({slot,id:sess!.rb.s.players[slot].hero,keys:R.labels(slot)}))??[],
     server:lan[0]||address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),

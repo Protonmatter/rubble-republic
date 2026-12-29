@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ProfileStore, exportSave, parseSave, KEY } from '../src/client/storage.ts';
+import { ProfileStore, exportSave, parseSave, KEY, DAMAGED } from '../src/client/storage.ts';
 import { readProfile } from '../src/client/profile.ts';
 
 function fixture(raw?: string) {
@@ -113,4 +113,44 @@ test('a failed restore keeps the only good backup even if current data is corrup
     assert.equal(files.get(KEY), original);
     assert.deepEqual(new ProfileStore(() => io).previous().cleared, [2, 3]);
   }
+});
+
+test('a confirmed erase replaces a damaged save, sets the original aside and keeps a good backup', () => {
+  const good = JSON.stringify({ v: 1, cleared: [2, 3] });
+  for (const raw of ['{', '{"v":1,"cleared":[1,"bad",3]}']) {
+    const { io, files, s, store } = fixture(raw);
+    files.set(KEY + '.backup', good);
+    s.opt.sfx = 0;
+    assert.ok(store.damaged);
+    assert.ok(store.erase(s));
+    assert.deepEqual(s.cleared, []);
+    assert.equal(store.warning, '');
+    assert.equal(files.get(DAMAGED), raw);
+    assert.equal(files.get(KEY + '.backup'), good);
+    const again = new ProfileStore(() => io), loaded = again.load();
+    assert.equal(again.warning, '');
+    assert.deepEqual(loaded.cleared, []);
+    assert.equal(loaded.opt.sfx, 0);
+    // Later progress must reach the disk too.
+    s.cleared = [1];
+    assert.ok(store.save(s));
+    assert.deepEqual(new ProfileStore(() => io).load().cleared, [1]);
+  }
+});
+test('an erase that cannot be stored reports failure and changes nothing', () => {
+  const healthy = JSON.stringify({ v: 1, cleared: [1, 2] }), damaged = '{"v":1,"cleared":[1,"bad",3]}';
+  for (const [raw, blocked] of [[healthy, KEY], [damaged, KEY], [damaged, DAMAGED]]) {
+    const { io, files, s, store } = fixture(raw), before = [...s.cleared];
+    io.blocked = blocked;
+    assert.equal(store.erase(s), false);
+    assert.deepEqual(s.cleared, before);
+    assert.equal(files.get(KEY), raw);
+    assert.match(store.warning, /session/i);
+    io.blocked = '';
+    assert.ok(store.erase(s), 'and works once there is room');
+  }
+  const { files, s, store } = fixture(healthy), newer = JSON.stringify({ v: 1, cleared: [1, 2, 3] });
+  files.set(KEY, newer);
+  assert.equal(store.erase(s), false);
+  assert.equal(files.get(KEY), newer);
 });

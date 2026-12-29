@@ -1,8 +1,10 @@
+import { bookFrom } from './progress.ts';
 import { readProfile } from './profile.ts';
 import type { Save } from './ui.ts';
 
 export const KEY = 'rubble-republic.save';
 const BACKUP = KEY + '.backup';
+export const DAMAGED = KEY + '.damaged';
 export const LIMIT = 1024 * 1024;
 type Disk = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -30,6 +32,9 @@ export function parseSave(text: string): Save {
   if (!validProgress(data, profile)) throw Error('Invalid or unsupported progress.');
   return profile;
 }
+
+/** Campaign progress before the first mission. Settings and the Test Yard are not progress. */
+export const noProgress = () => ({ cleared: [], book: bookFrom(null), hero: 'mags', hat: 0 });
 
 export class ProfileStore {
   private getDisk: () => Disk;
@@ -76,6 +81,32 @@ export class ProfileStore {
       this.warning = 'Session only. Save failed. Retry or export.';
       return false;
     }
+  }
+  /** The stored save is unreadable or partly invalid, so automatic saves leave it alone. */
+  get damaged() {
+    return this.protected;
+  }
+  /** Only for a choice the player confirmed. Nothing changes unless the empty progress reaches the disk. */
+  erase(current: Save): boolean {
+    if (this.protected) {
+      try {
+        const disk = this.getDisk();
+        // Kept apart from the backup, which may be the last readable copy.
+        if (this.seen !== null && disk.getItem(KEY) === this.seen) disk.setItem(DAMAGED, this.seen);
+      } catch {
+        this.warning = 'Session only. Save failed. Retry or export.';
+        return false;
+      }
+    }
+    const before = this.protected;
+    this.protected = false;
+    const next = { ...current, ...noProgress() };
+    if (!this.save(next)) {
+      this.protected = before;
+      return false;
+    }
+    Object.assign(current, next);
+    return true;
   }
   previous() {
     return parseSave(this.getDisk().getItem(BACKUP) ?? '');
