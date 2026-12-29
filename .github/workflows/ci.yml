@@ -18,7 +18,16 @@ jobs:
       - run: npm test
       - name: A bot must finish all 32 missions
         run: node tools/bot-run.ts --max=300 --tries=4
+      - name: Normal solo and pair diagnostics
+        run: |
+          for players in 1 2; do
+            node tools/bot-run.ts --players="$players" --lives=3 --report > "normal-$players.csv"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: normal-playtest, path: 'normal-*.csv', if-no-files-found: error }
       - run: npm run build
+      - name: Check guest saves, split cameras and the mission board
+        run: node tools/playtest.ts
       - name: Three browsers play online through the menus
         run: node tools/online.ts
       - name: Server image builds and answers

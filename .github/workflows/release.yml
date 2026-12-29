@@ -2,7 +2,7 @@ name: Release
 # Tag vX.Y.Z to build all six desktop packages, then start each one on a matching machine.
 on:
   push: { tags: ["v*"] }
-permissions: { contents: write }
+permissions: { contents: read }
 env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
 jobs:
   build:
@@ -22,8 +22,12 @@ jobs:
       - run: npm run dist
         env: { RCODESIGN: /tmp/r/rcodesign }
       - run: cp dist/rubble-republic.html release/ && cd release && sha256sum RubbleRepublic-* rubble-republic.html > SHA256SUMS.txt
-      - run: gh release create "$GITHUB_REF_NAME" release/RubbleRepublic-* release/rubble-republic.html release/SHA256SUMS.txt --title "Rubble Republic $GITHUB_REF_NAME" --notes "Desktop packages for macOS, Windows and Linux on arm64 and x64, plus a single-file browser version. First start steps are in the README."
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidates
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
   start:
     needs: build
     strategy:
@@ -45,10 +49,12 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm ci --no-audit --no-fund
-      - run: gh release download "$GITHUB_REF_NAME" --pattern "*${{ matrix.target }}*" --dir pkg
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: release-candidates, path: staged }
       - name: Unpack and start
         run: |
+          mkdir pkg
+          cp staged/RubbleRepublic-*-${{ matrix.target }}.* pkg/
           cd pkg
           case "${{ matrix.target }}" in
             mac-*) unzip -q *.zip; codesign --verify --deep --strict "Rubble Republic.app"; exe="$PWD/Rubble Republic.app/Contents/MacOS/Rubble Republic" ;;
@@ -60,3 +66,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screen-${{ matrix.target }}", path: .shots/desktop.png, include-hidden-files: true, retention-days: 7 }
+
+  publish:
+    needs: start
+    permissions: { contents: write }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release-candidates, path: release }
+      - run: cd release && sha256sum -c SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag release/RubbleRepublic-* release/rubble-republic.html release/SHA256SUMS.txt --title "Rubble Republic $GITHUB_REF_NAME" --notes "Desktop packages for macOS, Windows and Linux on arm64 and x64, plus a single-file browser version. First start steps are in the README."
+        env: { GH_TOKEN: "${{ github.token }}" }
