@@ -5,7 +5,7 @@ import { B, hazardPhase, type Player, type State } from '../sim/state.ts';
 import { los, solidPx, tileAt } from '../sim/world.ts';
 import { ENEMIES } from '../content/enemies.ts';
 
-export interface BotMem { path: Int32Array | null; i: number; at: number; cell: number; stuck: number; wig: number; wigD: number; goal: number; rnd: number; fail: number; tid: number; salt: number; best: number; bestAt: number; gkey: number }
+export interface BotMem { detour?: {id:number;best:number;at:number;until:number;mission:number;wipes:number}; path: Int32Array | null; i: number; at: number; cell: number; stuck: number; wig: number; wigD: number; goal: number; rnd: number; fail: number; tid: number; salt: number; best: number; bestAt: number; gkey: number }
 export const newBot = (seed = 1): BotMem => ({ path: null, i: 0, at: -999, cell: -1, stuck: 0, wig: 0, wigD: 1, goal: -1, rnd: seed * 7919 + 1, fail: 0, tid: 0, salt: 0, best: 9999, bestAt: 0, gkey: -1 });
 const roll = (m: BotMem): number => { m.rnd = (Math.imul(m.rnd, 1103515245) + 12345) & 0x7fffffff; return m.rnd / 0x7fffffff; };
 
@@ -64,6 +64,25 @@ export function plan(s: State, fx: number, fy: number, gx: number, gy: number, r
   return Int32Array.from(out.reverse());
 }
 
+// Required rescues always go through the objective planner, even at low health.
+export function optionalRescue(s: State,p:Player,m:BotMem) {
+  if(s.goal==='rescue'||s.goal==='demolition'||s.chK||p.lives>=3)return;
+  let target=m.detour;
+  if(target && (target.mission!==s.mission || target.wipes!==s.wipes ||
+     !s.props.some(o=>o.id===target!.id&&o.k==='cap')))target=m.detour=undefined;
+  const cap=s.props.find(o=>o.k==='cap' && Math.abs(o.x-p.x)<130 && Math.abs(o.y-p.y)<60);
+  if(!cap)return;
+  const d=Math.abs(cap.x-p.x)+Math.abs(cap.y-p.y);
+  if(!target||target.id!==cap.id)target=m.detour={id:cap.id,best:d,at:s.tick,until:0,mission:s.mission,wipes:s.wipes};
+  if(s.tick<target.until)return;
+  if(target.until || d<target.best-4){
+    target.at=s.tick;target.until=0;target.best=d;
+  } else if(s.tick-target.at>=180){
+    target.until=s.tick+600;return;
+  }
+  return cap;
+}
+
 /** Picks what to walk to: [tile x, tile y, reach]. */
 function target(s: State, p: Player, m: BotMem): [number, number, number] {
   const cell = (x: number, y: number, r = 0): [number, number, number] => [Math.floor(x / TS), Math.max(0, Math.floor((y - 2) / TS)), r];
@@ -79,7 +98,8 @@ function target(s: State, p: Player, m: BotMem): [number, number, number] {
   }
   const ship = s.props.find((o) => o.k === 'ship');
   if (ship && (s.goalDone || s.goal === 'escape')) return cell(ship.x, ship.y);
-  if (p.lives < 3) { const c = s.props.find((o) => o.k === 'cap' && Math.abs(o.x - p.x) < 130 && Math.abs(o.y - p.y) < 60); if (c && !s.chK) return cell(c.x, c.y); }
+  const rescue=optionalRescue(s,p,m);
+  if(rescue)return cell(rescue.x,rescue.y);
   let o: { x: number; y: number } | undefined;
   switch (s.goal) {
     case 'plant': o = near(s.props.filter((q) => q.k === 'spire' && !q.on)); break;
