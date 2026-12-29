@@ -79,3 +79,11 @@ test('replaying with an experienced host credits only this win and participant',
   assert.deepEqual(bookFrom(JSON.parse(JSON.stringify(profile.book))), profile.book);
   assert.deepEqual(bookFrom({ runs: { bad: 1 }, mastery: { bogus: 0 } }), bookFrom(null));
 });
+
+import { contractStatus } from '../src/content/contracts.ts';
+test('a no-retry contract stays conditional until extraction and survives reserve deaths',()=>{
+ const s=run(7);step(s,[0]);s.deaths=1;
+ assert.equal(contractStatus(s),'ON TRACK');
+ s.wipes=1;assert.equal(contractStatus(s),'MISSED');
+ s.wipes=0;s.phase='won';assert.equal(contractStatus(s),'DONE');
+});

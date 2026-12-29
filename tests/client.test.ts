@@ -47,3 +47,25 @@ test('legacy and damaged fields keep valid earned missions and controls', () => 
   assert.equal(s.opt.shake, 1);
   assert.equal(s.grid.length, 98);
 });
+
+import { Fx } from '../src/client/fx.ts';
+import { viewOrigins, nearestView } from '../src/client/camera.ts';
+test('split debris and impulses use the closest local view only',()=>{
+ const s=newGame(3);
+ for(const slot of [0,1])applyCmd(s,{c:'join',slot});
+ s.players[0].x=104;s.players[1].x=1750;
+ const origins=viewOrigins(s,[0,1],927,192),fx=new Fx();
+ for(const [slot,x] of [104,1750].entries()){
+  const e={x,y:352,e:'brk',m:6},view=nearestView(e,origins);
+  assert.equal(view.slot,slot);
+  fx.localEvent(e,s,view,'city');
+  assert.ok(fx.bits.some(b=>Math.abs(x-b.x)<18));
+ }
+ fx.clear();
+ fx.localEvent({e:'brk',x:927,y:352,m:6},s,origins[0],'city');
+ assert.equal(fx.bits.length,0);
+ fx.localEvent({e:'boom',x:112,y:352,r:48,own:0},s,origins[0],'city');
+ assert.ok(fx.motion(0).shake>0);
+ assert.equal(fx.motion(1).shake,0);
+ assert.equal(fx.shake,0);
+});

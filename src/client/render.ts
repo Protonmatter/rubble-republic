@@ -80,8 +80,9 @@ export class Renderer {
   }
   private view(s:State,slots:number[],alpha:number,focus?:Player):void {
     const c = this.c, f = ++this.frame; this.a = alpha;
-    const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = this.fx.shake * this.fx.shakeScale;
-    const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + this.fx.kx * this.fx.shakeScale), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + this.fx.ky * this.fx.shakeScale);
+    const motion=this.fx.motion(focus?.slot);
+    const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = motion.shake * this.fx.shakeScale;
+    const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale);
     this.back(s, ox, oy);
     this.tiles(s, ox, oy);
     if(!s.mission) this.workshops(ox,oy,f);

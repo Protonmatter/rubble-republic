@@ -4,6 +4,7 @@ import { Renderer } from './render.ts';
 import { Hud } from './hud.ts';
 import { Input, type Device } from './input.ts';
 import { music, play, playEvents, soundScene, setVolumes, unlockAudio, vol } from './audio.ts';
+import { nearestView, viewOrigins } from './camera.ts';
 import { listeners } from './soundscape.ts';
 import { Ui, type Save } from './ui.ts';
 import { LocalSession, NetSession, isHost, type Link, type Session } from '../net/session.ts';
@@ -107,14 +108,16 @@ function pads(): void {
 }
 function events(ev: Ev[], s: State, quiet: boolean): void {
   if (!quiet && ev.length && sess) playEvents(ev, listeners(s, sess.slots, R.views, R.cx, R.cy));
+  const origins=viewOrigins(s,R.views,R.cx,R.cy);
   for (const e of ev) {
-    R.fx.event(e, s, R.cx, R.cy, R.biome);
+    const view=nearestView(e,origins);
+    R.fx.localEvent(e,s,view,R.biome);
     if (quiet) continue;
     if ((e.e==='swap'||e.e==='spawn') && sess?.slots.includes(Number(e.slot))) {
       H.showKit(Number(e.slot),String(e.h),R.labels(Number(e.slot)),s.tick);
     }
     if (e.e === 'swap' && s.phase === 'hub' && Number(e.slot) === sess?.slots[0]) { save.hero = String(e.h); persist(); }
-    if (e.e === 'pdie' || e.e === 'boom') devices.forEach((d, i) => { if (d.kind === 'pad' || (i === 0 && d.kind === 'solo')) I.rumble(d.kind === 'pad' ? d.i : 0, R.fx.rumble); });
+    if (e.e === 'pdie' || e.e === 'boom') devices.forEach((d, i) => { if(view.slot>=0&&sess?.slots[i]!==view.slot)return; if (d.kind === 'pad' || (i === 0 && d.kind === 'solo')) I.rumble(d.kind === 'pad' ? d.i : 0, R.fx.motion(view.slot).rumble); });
   }
 }
 function tick(): void {

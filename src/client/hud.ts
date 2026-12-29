@@ -8,6 +8,7 @@ import { HERO, MELEE } from '../content/heroes.ts';
 import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
 import { medal } from './progress.ts';
+import { contractStatus } from '../content/contracts.ts';
 import { bonus, RUSH } from '../content/operations.ts';
 import { META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
 import { SCENES, SPEAKERS } from '../content/story.ts';
@@ -51,7 +52,7 @@ export class Hud {
         c.save(); c.translate(320*(i%2),h.views.length>2?180*(i>>1):90);c.scale(.5,.5);
         this.arrow(s,{...h,slots:[slot]},f);c.restore();
       });
-      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,(s.contract?'DONE  ':'BONUS  ')+bonus(s.job,s.mission),320,28,s.contract?'#7dff8a':'#ffe9c0',1,.5);
+      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,contractStatus(s)+'  '+bonus(s.job,s.mission),320,28,contractStatus(s)==='DONE'?'#7dff8a':'#ffe9c0',1,.5);
       const train=s.props.find(o=>o.k==='train'&&hazardPhase(s, o)>=o.n-70);
       if(train) text(c,train.vx>0?'TRAIN  >>>':'<<<  TRAIN',320,56,'#ff7568',2,.5);
       let row=0;
