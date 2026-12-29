@@ -1,6 +1,7 @@
 import { chromium, type Page } from 'playwright-core';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { checkAudio } from './audio-check.ts';
 mkdirSync('.shots', { recursive: true });
 let url = process.argv[2],
   srv: ReturnType<typeof spawn> | null = null;
@@ -43,6 +44,7 @@ const until = async (p: Page, fn: string) => {
   }
 };
 try {
+  await checkAudio(b, url);
   const p = await open([1]);
   await shot(p, 'title');
   await click(p, 'go', 'same');

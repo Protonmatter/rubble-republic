@@ -21,6 +21,12 @@ Tagged builds publish desktop packages on the Releases page after the native lau
 
 `rubble-republic.html` is the whole game in one file. Open it in a browser for solo or same-screen play.
 
+### Sound
+
+Open **Options** and choose **Test sound effects** to hear a shot on the left, breaking glass on the right, a blast and a checkpoint. Sound effects, ambience and music have separate volume controls. The game remembers them across sessions.
+
+Wood, steel, concrete, earth, glass, ice and organic surfaces sound different underfoot and when broken. Split-screen play places sounds near the closest local player and pans toward that side of the screen. A train horn or boss warning briefly lowers the music and background sounds.
+
 ### Controls
 
 | Action | Player 1 alone | Two on one keyboard, left | Right |
@@ -76,11 +82,13 @@ npm start               # build and open the desktop app
 npm test                # rules, content and netcode tests
 npm run test:missions   # a bot plays all 32 missions
 npm run build           # bundle the standalone HTML and server before browser checks
-node tools/playtest.ts  # replay saves, views, input prompts, job selection and editor
+node tools/playtest.ts  # audio, saves, views, input prompts, job selection and editor
 node tools/online.ts    # three browsers play online through the menus
 npm run art             # draw all sprites again from code
 npm run dist            # build all six desktop packages into release/
 ```
+
+The original effects and ambience in `assets/yard.mp3` were generated with OpenAI Sound, edited into short clips and crossfaded loops, and layered with the Web Audio synthesizer. The clip times live in `src/client/clips.ts`. Adjust the layers in `src/client/foley.ts`. The standalone build embeds the bank. If the browser cannot decode it, the game keeps the live synth effects and music.
 
 Set `CHROME` to a local Chromium executable for browser checks. Use `node tools/bot-run.ts --lives=3 --players=1 --report > normal-1.csv` and repeat with `--players=2` for the Normal diagnostics. These reports record every attempted seed, including timeouts. The separate 60-reserve check fails if any mission cannot be finished.
 

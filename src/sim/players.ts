@@ -166,9 +166,18 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const wasAir = !p.ground, fv = p.vy;
   const drop = !!(inp & B.D) && !p.mech;
   if (under.conv && p.ground) { const v = p.vx; p.vx = under.conv * 1.1; moveBody(s, p, w, hh, drop); p.vx = v; p.ground = true; }
+  const oldX = p.x;
   const hit = moveBody(s, p, w, hh, drop && (p.climb || !!(inp & B.JUMP) || onLad));
   p.x = clamp(p.x, w / 2, s.W * TS - w / 2);
-  if (hit & HIT.DOWN && wasAir) { if (fv > 3) emit(s, 'thud', p.x, p.y, { v: fv }); if (p.quake) quakeLand(s, p); }
+  // Crossing a stride boundary keeps footsteps silent when pushing against a wall.
+  const stride = p.mech > 0 ? 40 : 28, strideIndex = Math.floor(p.x / stride);
+  const surface = () => p.plat ? T.STEEL : tileAt(s, Math.floor(p.x / TS), Math.floor((p.y + 1) / TS));
+  if (hit & HIT.DOWN && wasAir) {
+    if (fv > 3) emit(s, 'thud', p.x, p.y, { v: fv, slot: p.slot, m: surface() });
+    if (p.quake) quakeLand(s, p);
+  } else if (p.ground && dir && Math.abs(p.vx) > 0.5 && strideIndex !== Math.floor(oldX / stride)) {
+    emit(s, 'foot', p.x, p.y, { m: surface(), slot: p.slot, alt: strideIndex & 1 });
+  }
   if (p.climb && p.ground && inp & B.D) p.climb = false;
 
   if (p.ground || p.climb || p.wall || p.dashT > 0 || p.grap > 0) p.flip = 0;
@@ -228,7 +237,7 @@ function fire(s: State, p: Player, W: (typeof WEAPONS)[string]): void {
   p.shotT = 6;
   if (W.recoil) p.vx -= p.face * W.recoil * (p.ground ? 0.6 : 1);
   if (WEAPONS[p.gun || HERO[p.hero].weapon].spin && !p.ground && p.vy > 0.6) p.vy -= 0.2;
-  emit(s, 'shot', x + p.face * 4, y, { k: W.sfx, d: p.face, slot: p.slot });
+  emit(s, 'shot', x + p.face * 4, y, { k: W.sfx, weapon: p.gun || HERO[p.hero].weapon, d: p.face, slot: p.slot });
   if (p.gun && p.gun !== 'mech' && --p.ammo <= 0) { p.gun = ''; emit(s, 'empty', p.x, p.y - 20); }
 }
 
@@ -340,6 +349,9 @@ function special(s: State, p: Player, inp: number): void {
     case 'airstrike': for (let i = 0; i < 7; i++) { const bx = p.x + f * (50 + i * 24); shoot(s, 'airbomb', bx, Math.max(-30, p.y - 230 - i * 22), f * 0.8, 3, own); } emit(s, 'whistle', p.x, p.y); break;
     case 'timewarp': s.slow = Math.max(s.slow, 240); emit(s, 'warp', p.x, p.y - 8); break;
     case 'espresso': p.rush = 240; emit(s, 'rush', p.x, p.y - 8); break;
+  }
+  if (['dynamite', 'molotov', 'sticky', 'rockets', 'brace', 'bore'].includes(h.spec)) {
+    emit(s, 'special', x, y, { k: h.spec, slot: own });
   }
   p.spec--;
 }
