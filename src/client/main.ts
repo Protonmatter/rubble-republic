@@ -36,7 +36,7 @@ const applyOpts = () => { vol.sfx = save.opt.sfx; vol.music = save.opt.music; se
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess = null; paused = false; void window.rr?.stop(); builtIn=false; lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
-function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.bits = []; R.fx.bannerT=0;
+function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.clear(); R.fx.bannerT=0;
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 function startLocal(fresh: boolean, pair = false): void {

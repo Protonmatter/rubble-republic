@@ -1,90 +1,143 @@
 // Heroes, humanoid enemies, weapons, portraits.
 import { Px, dk, lt, mix } from './px.ts';
+import { RISE } from '../../src/client/theme.ts';
 type Pal = Record<string, string>;
-interface Look { pal: Pal; head: string[]; top: string; pants: string; boots: string; glove?: string; stripe?: string; belt?: string; tie?: string; bulk?: number; robot?: boolean; cape?: string; back?: string }
+interface Look { pal: Pal; head: string[]; top: string; pants: string; boots: string; glove?: string; stripe?: string; belt?: string; tie?: string; bulk?: number; robot?: boolean; cape?: string; back?: string;
+  /** Shape. pads: shoulder armour, bare: arms in skin colour, coat: long tails, tail: hair or scarf that streams behind [colour, length, rows above the torso]. */
+  pads?: string; bare?: boolean; coat?: string; tail?: [string, number, number]; sling?: string; pouch?: string; pack?: (p: Px, x: number, y: number) => void; over?: string; belly?: number }
 const SK = { a: '#e8b088', b: '#8a5638', c: '#c98a5e', d: '#f2c9a4', e: '#5f3a28' };
 const P = (skin: string, hair: string, hat: string, c2 = '#ffffff'): Pal => ({ s: skin, S: dk(skin, 0.28), h: hair, H: dk(hair, 0.4), c: hat, C: dk(hat, 0.35), l: lt(hat, 0.45), d: c2, D: dk(c2, 0.35), e: '#1b1426', w: '#f6f3ea', g: '#6fe3ff', G: '#2a88b8', k: '#241c30', m: '#aab4c4', M: '#66708a', r: '#e5383b', y: '#ffd23f' });
 
 export const HERO_LOOK: Record<string, Look> = {
-  pip: { pal: P(SK.b, '#201b38', '#48d6c4'), top: '#307b88', stripe: '#a3ffdd', pants: '#34577a', boots: '#4b384a', glove: '#ffc750', head: [
+  pip: { over: '#48d6c4', pack: (p, x, y) => { p.rect(x - 3, y - 7, 2, 13, '#ffc750').rect(x - 3, y - 8, 7, 2, '#ffc750').rect(x + 2, y - 6, 1, 3, '#d8e0ee'); }, pal: P(SK.b, '#201b38', '#48d6c4'), top: '#307b88', stripe: '#a3ffdd', pants: '#34577a', boots: '#4b384a', glove: '#ffc750', head: [
     '..yy..yy....', '.ycllcccCy..', '.ycckggkcC..', '.CCCCCCCCCC.', '.hssssssss..', 'hhsswesswe..', '.hssssssss..', '.hhhSwwShh..', '..hhhhhhh...'] },
-  etta: { pal: P(SK.c, '#6a2636', '#fc7242'), top: '#ad3348', stripe: '#ffcc7e', pants: '#432242', boots: '#20172a', glove: '#ffe4c8', head: [
+  etta: { coat: '#7a2436', pads: '#fc7242', pack: (p, x, y) => { p.box(x - 5, y, 4, 6, '#8c96ae').rect(x - 6, y - 3, 2, 3, '#ffcc7e'); }, pal: P(SK.c, '#6a2636', '#fc7242'), top: '#ad3348', stripe: '#ffcc7e', pants: '#432242', boots: '#20172a', glove: '#ffe4c8', head: [
     '.h..cccc....', 'hhclllcccC..', '.hccyyyycc..', 'hhCCCCCCCCCC', 'hhsGggGGggG.', 'hhsGGGGGGGG.', 'hhssssssss..', 'h.hssSwwss..', '...SssssS...'] },
-  mags: { pal: P(SK.a, '#7a3b1e', '#ff9d2e'), top: '#ff9d2e', stripe: '#fff3a0', pants: '#46506b', boots: '#6b3f22', glove: '#d8c49a', head: [
+  mags: { tail: ['#7a3b1e', 6, 3], pouch: '#ffd23f', over: '#ff9d2e', pal: P(SK.a, '#7a3b1e', '#ff9d2e'), top: '#ff9d2e', stripe: '#fff3a0', pants: '#46506b', boots: '#6b3f22', glove: '#d8c49a', head: [
     '....llcc....', '..lcccccc...', '.lccccccccc.', '.CCCCCCCCCCC', '.hhsssssss..', 'hhhsswesswe.', 'hhhsssssss..', '.hhsssSSss..', '..hSssssS...'] },
-  ton: { pal: P(SK.b, '#1d1620', '#4fb0ff'), top: '#3b82c4', stripe: '#d8ecff', pants: '#2f3547', boots: '#20242f', glove: '#b8c4d8', bulk: 2, head: [
+  ton: { pads: '#4fb0ff', bare: true, pouch: '#20242f', pal: P(SK.b, '#1d1620', '#4fb0ff'), top: '#3b82c4', stripe: '#d8ecff', pants: '#2f3547', boots: '#20242f', glove: '#b8c4d8', bulk: 4, head: [
     '...cccccc...', '..clccccccC.', '..CCCCCCCCCC', '..ssssssss..', '..skkkkkkkk.', '..skGGkkGGk.', '..ssssssss..', '..hhhhhhhh..', '...hhhhhh...'] },
-  sparks: { pal: P(SK.e, '#23172b', '#ffe14a'), top: '#3a3f58', stripe: '#ffe14a', pants: '#2b2f42', boots: '#ffe14a', glove: '#ffe14a', head: [
+  sparks: { sling: '#ffe14a', pack: (p, x, y) => { p.box(x - 5, y - 1, 5, 8, '#ffe14a').rect(x - 4, y + 1, 3, 1, '#2b2f42').rect(x - 4, y + 3, 3, 1, '#2b2f42').rect(x - 4, y - 4, 1, 3, '#9ff3ff').rect(x - 2, y - 3, 1, 2, '#9ff3ff'); }, pal: P(SK.e, '#23172b', '#ffe14a'), top: '#3a3f58', stripe: '#ffe14a', pants: '#2b2f42', boots: '#ffe14a', glove: '#ffe14a', head: [
     '..hhhhhhh...', '.hhhhhhhhh..', 'hhhhhhhhhhh.', 'hhcccccccccc', 'hhcggGcggGc.', 'hhccccccccc.', '.hhsssssss..', '.hhssswwss..', '..hSssssS...'] },
-  fuse: { pal: P(SK.d, '#ff5a3c', '#ff5a3c'), top: '#8b2f2a', stripe: '#ffb13d', pants: '#3a2b33', boots: '#1f1720', glove: '#1f1720', head: [
+  fuse: { tail: ['#ffb13d', 4, 6], sling: '#ffe14a', bare: true, pouch: '#e5383b', pal: P(SK.d, '#ff5a3c', '#ff5a3c'), top: '#8b2f2a', stripe: '#ffb13d', pants: '#3a2b33', boots: '#1f1720', glove: '#1f1720', head: [
     '...y.h.y....', '..hyhhyhh...', '.hhhhyhhhy..', '.hhhhhhhhhh.', '.hhsssssss..', '.hsswesswe..', '.hsssssssss.', '..ssSwwwS...', '...SssssS...'] },
-  vega: { pal: P(SK.c, '#2a1530', '#ff6fb0'), top: '#a8326e', stripe: '#ffd1e6', pants: '#3c2347', boots: '#241530', glove: '#241530', head: [
+  vega: { tail: ['#2a1530', 8, 4], pads: '#ff6fb0', bare: true, pal: P(SK.c, '#2a1530', '#ff6fb0'), top: '#a8326e', stripe: '#ffd1e6', pants: '#3c2347', boots: '#241530', glove: '#241530', head: [
     '....hhhhh...', '..hhhhhhhhh.', '.hhHhhhhhhh.', 'hrrhhhhhhhs.', 'hrrhsssssss.', 'hhhhswesswe.', 'hhhhsssssss.', '.hhhsssrrs..', '.hh.SssssS..'] },
-  hook: { pal: P(SK.a, '#d8a13a', '#3fd6c0'), top: '#1f7f78', stripe: '#c8fff4', pants: '#4a4033', boots: '#33291f', glove: '#7a5a34', head: [
+  hook: { sling: '#c8b48a', belly: 1, pack: (p, x, y) => { p.ell(x - 1, y + 3, 4, 4, '#c8b48a', 0.3).ell(x - 1, y + 3, 1.6, 1.6, '#4a4033'); }, pal: P(SK.a, '#d8a13a', '#3fd6c0'), top: '#1f7f78', stripe: '#c8fff4', pants: '#4a4033', boots: '#33291f', glove: '#7a5a34', bulk: 2, head: [
     '..cccccccc..', '.clccccccccC', '.CCCCCCCCCCC', '..hhssssss..', '..hsswesswe.', '..hssssssss.', '..hhhhhhhh..', '..hhhSSShh..', '...hhhhhh...'] },
-  whisper: { pal: P(SK.d, '#2b2440', '#6a4bb0', '#b48cff'), top: '#33284f', stripe: '#6a4bb0', pants: '#221a36', boots: '#151022', glove: '#6a4bb0', cape: '#6a4bb0', head: [
+  whisper: { tail: ['#b48cff', 10, 0], pal: P(SK.d, '#2b2440', '#6a4bb0', '#b48cff'), top: '#33284f', stripe: '#6a4bb0', pants: '#221a36', boots: '#151022', glove: '#6a4bb0', cape: '#6a4bb0', head: [
     '...cccccc...', '..clccccccc.', '.cccccccccc.', '.ccCCCCCCCC.', '.ccsssssss..', '.ccswesswe..', '.cccccccccc.', '..CcccccccC.', '...CCCCCC...'] },
-  doc: { pal: P(SK.c, '#e8e8f0', '#7dff8a'), top: '#e9eef2', stripe: '#e5383b', pants: '#5b8f8a', boots: '#30404a', glove: '#8fe0d6', head: [
+  doc: { coat: '#e9eef2', pouch: '#e5383b', pal: P(SK.c, '#e8e8f0', '#7dff8a'), top: '#e9eef2', stripe: '#e5383b', pants: '#5b8f8a', boots: '#30404a', glove: '#8fe0d6', head: [
     '..hhhhhhh...', '.hhhhhhhhh..', '.hhhmmhhhhh.', '.hhmwwmsss..', '.hssmmsssss.', '.hskkkskkk..', '.sskgkskgk..', '..sswwwwww..', '...swwwww...'] },
-  jill: { pal: P(SK.d, '#c0392b', '#ffd08a'), top: '#c7782e', stripe: '#fff3a0', pants: '#3f4a63', boots: '#2a2230', glove: '#2a2230', bulk: 1, head: [
+  jill: { tail: ['#c0392b', 5, 1], bare: true, pack: (p, x, y) => { p.rect(x - 4, y - 6, 3, 13, '#8c96ae').rect(x - 6, y - 7, 7, 2, '#ffd23f').rect(x - 3, y + 7, 1, 4, '#d8e0ee'); }, pal: P(SK.d, '#c0392b', '#ffd08a'), top: '#c7782e', stripe: '#fff3a0', pants: '#3f4a63', boots: '#2a2230', glove: '#2a2230', bulk: 1, head: [
     '...rrrrrr...', '..rwrrwrrrr.', '.hrrrrrrrrr.', 'hhhhssssss..', 'hhsswesswe..', 'hhsssssssss.', 'hh.sssSSs...', 'hh.SssssS...', '.h..........'] },
-  pigeon: { pal: P(SK.d, '#c9d3e6', '#4a5a7a'), top: '#4a5a7a', stripe: '#ffd23f', pants: '#2f394f', boots: '#1f2533', glove: '#f6f3ea', cape: '#3a4862', head: [
+  pigeon: { coat: '#3a4862', sling: '#c9d3e6', pack: (p, x, y) => { p.ell(x + 1, y - 3, 3, 2.4, '#aab4c8', 0.25).rect(x + 3, y - 6, 2, 2, '#8c96ae').set(x + 5, y - 5, '#ff9d2e').set(x + 4, y - 6, '#e5383b'); }, pal: P(SK.d, '#c9d3e6', '#4a5a7a'), top: '#4a5a7a', stripe: '#ffd23f', pants: '#2f394f', boots: '#1f2533', glove: '#f6f3ea', cape: '#3a4862', head: [
     '..cccccccc..', '..clccyccccC', '..CCCCCCCCCC', '..hsssssss..', '..hswesswgg.', '..hssssssgg.', '..hhhhhhhhh.', '..hhwwwwhh..', '...sssss....'] },
-  unit: { pal: P('#9aa7b8', '#66708a', '#3fd6c0'), top: '#9aa7b8', stripe: '#3fd6c0', pants: '#66708a', boots: '#40485c', glove: '#e0e6ee', robot: true, head: [
+  unit: { pads: '#e0e6ee', pack: (p, x, y) => { p.box(x - 4, y, 4, 7, '#66708a').rect(x - 3, y - 2, 2, 2, '#ff7a3c'); }, pal: P('#9aa7b8', '#66708a', '#3fd6c0'), top: '#9aa7b8', stripe: '#3fd6c0', pants: '#66708a', boots: '#40485c', glove: '#e0e6ee', robot: true, bulk: 3, head: [
     '......r.....', '......M.....', '..mmmmmmmm..', '.mmwmmmmmmM.', '.mkkkkkkkkM.', '.mkggkkggkM.', '.mkkkkkkkkM.', '.mmMMMMMmmM.', '..MMMMMMMM..'] },
-  intern: { pal: P(SK.a, '#6b4a2a', '#e8b06a'), top: '#f3f0e6', stripe: '#c43b3b', tie: '#c43b3b', pants: '#4b4f6b', boots: '#2b2233', glove: SK.a, head: [
+  intern: { over: '#c98a4a', pouch: '#f6f3ea', pal: P(SK.a, '#6b4a2a', '#e8b06a'), top: '#f3f0e6', stripe: '#c43b3b', tie: '#c43b3b', pants: '#4b4f6b', boots: '#2b2233', glove: SK.a, head: [
     '...hhhhhh...', '..hhhhhhhhh.', '.hhhhhhhhhh.', '.hhhsshhsh..', '.hhsssssss..', '.hskggkkggk.', '.sssggssggs.', '..sssswwss..', '...SssssS...'] },
 };
 const grey = '#7d8499';
 export const FOE_LOOK: Record<string, Look & { gun?: string }> = {
-  guard: { pal: P(SK.d, '#3a2b2b', '#59627d'), top: '#6f7893', tie: '#e5383b', pants: '#3d4357', boots: '#1d1a26', gun: 'smg', head: ['...cccccc...', '..clccycccC.', '..CCCCCCCCCC', '..hsssssss..', '..hskesske..', '..sssssssss.', '..ssSSSSs...', '...sssss....'] },
-  lobber: { pal: P(SK.c, '#2a2230', '#8a9a4a'), top: '#8a9a4a', stripe: '#d8e08a', pants: '#4a4a35', boots: '#26231c', gun: 'bag', head: ['...cccccc...', '..clcccccc..', '.cccccccccc.', '..hsssssss..', '..hskesske..', '..sssssssss.', '..hhhhhhh...', '...hhhhh....'] },
+  guard: { belly: 1, pouch: '#ffd23f', pal: P(SK.d, '#3a2b2b', '#59627d'), top: '#6f7893', tie: '#e5383b', pants: '#3d4357', boots: '#1d1a26', gun: 'smg', head: ['...cccccc...', '..clccycccC.', '..CCCCCCCCCC', '..hsssssss..', '..hskesske..', '..sssssssss.', '..ssSSSSs...', '...sssss....'] },
+  lobber: { belly: 2, sling: '#26231c', pouch: '#3c4a30', pal: P(SK.c, '#2a2230', '#8a9a4a'), top: '#8a9a4a', stripe: '#d8e08a', pants: '#4a4a35', boots: '#26231c', gun: 'bag', head: ['...cccccc...', '..clcccccc..', '.cccccccccc.', '..hsssssss..', '..hskesske..', '..sssssssss.', '..hhhhhhh...', '...hhhhh....'] },
   bomber: { pal: P('#f0b090', '#3a2b2b', '#e5383b'), top: '#f3f0e6', tie: '#e5383b', pants: '#5a2b35', boots: '#241420', gun: 'vest', head: ['....h.h.....', '..hhhhhhh...', '.rrrrrrrrrr.', '..hsssssss..', '..swwesswwe.', '..sssssssss.', '..skwwwwwk..', '...sssss....'] },
-  shield: { pal: P(SK.d, '#2a2230', '#3d5a8a'), top: '#3d5a8a', stripe: '#b8d0f0', pants: '#26324a', boots: '#161a26', bulk: 1, gun: 'shield', head: ['..cccccccc..', '.clcccccccC.', '.cccccccccC.', '.cgggggggggC', '.cgggggggggC', '.cCCCCCCCCC.', '..Csssss....', '...ssss.....'] },
-  sniper: { pal: P(SK.c, '#2a2230', '#5b4a6b'), top: '#5b4a6b', stripe: '#8d78a6', pants: '#332a40', boots: '#1a1422', gun: 'rifle', head: ['...ccccc....', '..clccccc...', 'CCCCCCCCCCCC', '..hsssssss..', '..hsrrsske..', '..sssssssss.', '..cccccccc..', '...ccccc....'] },
+  shield: { pads: '#8aa8d8', pal: P(SK.d, '#2a2230', '#3d5a8a'), top: '#3d5a8a', stripe: '#b8d0f0', pants: '#26324a', boots: '#161a26', bulk: 2, gun: 'shield', head: ['..cccccccc..', '.clcccccccC.', '.cccccccccC.', '.cgggggggggC', '.cgggggggggC', '.cCCCCCCCCC.', '..Csssss....', '...ssss.....'] },
+  sniper: { coat: '#443752', pal: P(SK.c, '#2a2230', '#5b4a6b'), top: '#5b4a6b', stripe: '#8d78a6', pants: '#332a40', boots: '#1a1422', gun: 'rifle', head: ['...ccccc....', '..clccccc...', 'CCCCCCCCCCCC', '..hsssssss..', '..hsrrsske..', '..sssssssss.', '..cccccccc..', '...ccccc....'] },
   jet: { pal: P(SK.a, '#2a2230', '#ffb13d'), top: '#f3f0e6', tie: '#ffb13d', pants: '#3d4357', boots: '#1d1a26', gun: 'smg', back: '#c4562e', head: ['...hhhhhh...', '..hhhhhhhh..', '..CccccccC..', '..cggggggggc', '..cggggggggc', '..sssssssss.', '..sswwwwws..', '...sssss....'] },
-  medic: { pal: P(SK.d, '#d08a4a', '#f6f3ea'), top: '#f6f3ea', stripe: '#46c46a', pants: '#8fd0a8', boots: '#4a7a66', gun: 'kit', head: ['...cccccc...', '..cccrrccc..', '..ccrrrrcc..', '..hhcrrcsh..', '..hskesske..', '..sssssssss.', '..ssswwss...', '...sssss....'] },
-  wrecker: { pal: P(SK.b, '#1d1620', '#c4562e'), top: '#8a4a2e', stripe: '#ffb13d', pants: '#3a2b26', boots: '#1f1714', bulk: 1, gun: 'tube', head: ['..cccccccc..', '.clccccccccC', '.CCCCCCCCCCC', '..kkkkkkkkk.', '..kggkkkggk.', '..sssssssss.', '..hhhhhhhh..', '...hhhhh....'] },
+  medic: { coat: '#e8ece8', pal: P(SK.d, '#d08a4a', '#f6f3ea'), top: '#f6f3ea', stripe: '#46c46a', pants: '#8fd0a8', boots: '#4a7a66', gun: 'kit', head: ['...cccccc...', '..cccrrccc..', '..ccrrrrcc..', '..hhcrrcsh..', '..hskesske..', '..sssssssss.', '..ssswwss...', '...sssss....'] },
+  wrecker: { pads: '#ffb13d', bare: true, belly: 1, pal: P(SK.b, '#1d1620', '#c4562e'), top: '#8a4a2e', stripe: '#ffb13d', pants: '#3a2b26', boots: '#1f1714', bulk: 3, gun: 'tube', head: ['..cccccccc..', '.clccccccccC', '.CCCCCCCCCCC', '..kkkkkkkkk.', '..kggkkkggk.', '..sssssssss.', '..hhhhhhhh..', '...hhhhh....'] },
   retiree: { pal: P('#a9b890', '#d8d8d8', '#c9b48a'), top: '#b8a47a', stripe: '#e8dcb8', pants: '#8a7a5a', boots: '#5a4c38', gun: 'cane', head: ['...hhhhh....', '..hhsssshh..', '..hssssssh..', '..ssrsssrs..', '..skrsskrs..', '..sssssssss.', '..sSkwkwkS..', '...sssss....'] },
-  flamer: { pal: P(SK.d, '#2a2230', '#e07a2e'), top: '#e07a2e', stripe: '#ffe14a', pants: '#5a3a2a', boots: '#241a18', bulk: 1, gun: 'torch', back: '#b0b8c8', head: ['..cccccccc..', '.clcccccccC.', '.ccccccccccC', '.ckkkkkkkkC.', '.ckyykkyykC.', '.ckkkkkkkkC.', '.cCMMMMMMC..', '..CMMMMMC...'] },
-  skier: { pal: P(SK.d, '#6b4a2a', '#e54b8a'), top: '#e54b8a', stripe: '#ffd1e6', pants: '#3a4a7a', boots: '#d8e4f4', gun: 'pole', head: ['....w.......', '...cccccc...', '..clccccccc.', '..wwwwwwwww.', '..cggggggggc', '..sssssssss.', '..ssSwwws...', '...sssss....'] },
-  cloaker: { pal: P('#b8c0d8', '#2a2f45', '#3a4160'), top: '#3a4160', stripe: '#59627d', pants: '#252a40', boots: '#141726', gun: 'knife', head: ['...cccccc...', '..clccccccc.', '.cccccccccc.', '.ccCkkkkkkC.', '.ccgekkkgek.', '.cccccccccc.', '..CccccccC..', '...CCCCC....'] },
+  flamer: { pads: '#5a3a2a', sling: '#ffe14a', pal: P(SK.d, '#2a2230', '#e07a2e'), top: '#e07a2e', stripe: '#ffe14a', pants: '#5a3a2a', boots: '#241a18', bulk: 2, gun: 'torch', back: '#b0b8c8', head: ['..cccccccc..', '.clcccccccC.', '.ccccccccccC', '.ckkkkkkkkC.', '.ckyykkyykC.', '.ckkkkkkkkC.', '.cCMMMMMMC..', '..CMMMMMC...'] },
+  skier: { tail: ['#ffd1e6', 7, 1], pal: P(SK.d, '#6b4a2a', '#e54b8a'), top: '#e54b8a', stripe: '#ffd1e6', pants: '#3a4a7a', boots: '#d8e4f4', gun: 'pole', head: ['....w.......', '...cccccc...', '..clccccccc.', '..wwwwwwwww.', '..cggggggggc', '..sssssssss.', '..ssSwwws...', '...sssss....'] },
+  cloaker: { tail: ['#59627d', 7, 1], pal: P('#b8c0d8', '#2a2f45', '#3a4160'), top: '#3a4160', stripe: '#59627d', pants: '#252a40', boots: '#141726', gun: 'knife', head: ['...cccccc...', '..clccccccc.', '.cccccccccc.', '.ccCkkkkkkC.', '.ccgekkkgek.', '.cccccccccc.', '..CccccccC..', '...CCCCC....'] },
   consultant: { pal: P(SK.d, '#d8b04a', '#ffd23f'), top: '#2b2f45', stripe: '#ffd23f', tie: '#9a5cff', pants: '#2b2f45', boots: '#101020', gun: 'laptop', head: ['..hhhhhhhh..', '.hhhhhhhhhh.', '.hhhhhhhhsh.', '..hsssssss..', '..kkkkkkkkk.', '..skkkskkk..', '..sssssssss.', '..sswwwws...'] },
   exo: { pal: P(SK.d, '#2a2230', '#e8ecf4'), top: '#e8ecf4', stripe: '#5ab0ff', pants: '#a8b0c4', boots: '#5a6480', bulk: 1, robot: true, gun: 'orb', head: ['..cccccccc..', '.clcccccccC.', '.ckkkkkkkkkC', '.ckggggggkkC', '.ckgggggkkkC', '.ckkkkkkkkkC', '.cCCCCCCCCC.', '..CCCCCCCC..'] },
-  enforcer: { pal: P(SK.c, '#1d1620', '#ffd23f'), top: '#d8a42a', stripe: '#fff3a0', tie: '#241c30', pants: '#3a2f1a', boots: '#1a140c', bulk: 1, gun: 'smg', head: ['...cccccc...', '..clccccccC.', '..cccccccccC', '..kkkkkkkkk.', '..kwkkkkwkk.', '..sssssssss.', '..shhhhhhs..', '...ssssss...'] },
+  enforcer: { pads: '#ffd23f', belly: 1, pal: P(SK.c, '#1d1620', '#ffd23f'), top: '#d8a42a', stripe: '#fff3a0', tie: '#241c30', pants: '#3a2f1a', boots: '#1a140c', bulk: 3, gun: 'smg', head: ['...cccccc...', '..clccccccC.', '..cccccccccC', '..kkkkkkkkk.', '..kwkkkkwkk.', '..sssssssss.', '..shhhhhhs..', '...ssssss...'] },
+  temp: { pal: P(SK.a, '#8a5a34', '#c8d4e8'), top: '#c8d8f0', tie: '#5ab0ff', pants: '#8a7f9a', boots: '#4a4058', gun: 'stapler', head: ['...hhhhh....', '..hhhhhhhh..', '..hhhhhhhh..', '..hsssssss..', '..hswesswe..', '..sssssssss.', '..sssswws...', '...sssss....'] },
+  porter: { pal: P(SK.b, '#1d1620', '#4fb0ff'), top: '#2f6f9a', stripe: '#ffe14a', pants: '#28546f', boots: '#1a1a26', gun: 'hose', over: '#ffe14a', bulk: 1,
+    pack: (p, x, y) => { p.box(x - 7, y - 6, 6, 13, '#e5383b').rect(x - 6, y - 8, 4, 2, '#8c96ae').rect(x - 7, y - 1, 6, 2, '#fff3a0'); }, head: ['..cccccccc..', '..clccccccC.', '..CCCCCCCCCC', '..sssssssss.', '..swwesswwe.', '..sssssssss.', '..sskkkkks..', '...sssss....'] },
+  landlord: { pal: P(SK.d, '#4a3a2a', '#2a1a3a'), top: '#7a2450', tie: '#ffd23f', pants: '#3a1a30', boots: '#120a18', gun: 'smg', coat: '#5a1a40', pads: '#d8c49a', belly: 3, bulk: 2, head: ['..cccccccc..', '..cccccccc..', '..crrrrrrc..', 'cccccccccccc', '..hsssssss..', '..hskgsskg..', '..hhsssssss.', '..hhSSSSwwy.', '...sssss....'] },
   dummy: { pal: P('#d8b880', '#d8b880', '#d8b880'), top: '#c9a468', stripe: '#e5383b', pants: '#a8864e', boots: '#6b4a2a', head: ['...ssssss...', '..ssssssss..', '..ssssssss..', '..skskskss..', '..ssksskss..', '..skskskss..', '..ssssssss..', '...ssssss...'] },
 };
 
-export const FRAMES = ['idle0', 'idle1', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'jump', 'fall', 'climb0', 'climb1', 'melee', 'cheer'];
-/** Leg offsets per frame: [front dx, front lift, back dx, back lift, body bob]. */
-const LEG: Record<string, number[]> = { idle0: [1, 0, -2, 0, 0], idle1: [1, 0, -2, 0, 1], run0: [4, 1, -4, 0, 0], run1: [3, 0, -3, 2, 1], run2: [0, 0, 0, 3, 0], run3: [-3, 0, 4, 1, 0], run4: [-3, 2, 3, 0, 1], run5: [0, 3, 0, 0, 0], jump: [3, 3, -3, 1, -1], fall: [3, 1, -3, 2, 0], climb0: [3, 3, 2, 0, 0], climb1: [3, 0, 2, 3, 0], melee: [4, 0, -4, 0, 1], cheer: [2, 0, -3, 0, -1] };
+export const FRAMES = ['idle0', 'idle1', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'jump', 'fall', 'climb0', 'climb1', 'melee', 'cheer', 'wind', 'carry', 'flail0', 'flail1', 'land'];
+/** Leg offsets per frame: [front dx, front lift, back dx, back lift, body bob, lean]. */
+const LEG: Record<string, number[]> = {
+  idle0: [2, 0, -3, 0, 0, 0], idle1: [2, 0, -3, 0, 1, 0], run0: [5, 1, -5, 1, 0, 2], run1: [4, 0, -4, 3, 1, 2], run2: [0, 0, -2, 4, 0, 1], run3: [-4, 1, 5, 1, 0, 2], run4: [-4, 3, 4, 0, 1, 2], run5: [-2, 4, 0, 0, 0, 1],
+  jump: [4, 5, -4, 1, -1, 1], fall: [4, 1, -4, 4, 0, 0], climb0: [3, 4, 2, 0, 0, 0], climb1: [3, 0, 2, 4, 0, 0], melee: [6, 0, -5, 0, 1, 3], cheer: [3, 0, -3, 0, -1, 0],
+  wind: [3, 0, -5, 0, 1, -2], carry: [3, 0, -3, 0, 1, 0], flail0: [5, 3, -5, 1, 0, 1], flail1: [-4, 1, 4, 4, 0, 1], land: [4, 0, -4, 0, 3, 0],
+};
 
-export function person(L: Look & { gun?: string }, f: string, tell = false): Px {
-  const p = new Px(32, 32), [fx, fl, bx, bl, bob] = LEG[f], b = L.bulk ?? 0, X = 16, G = 30;
-  const leg = (dx: number, up: number, c: string, bo: string) => { const x = X - 1 + dx - 1; p.rect(X - 2 + (dx > 0 ? 1 : 0), G - 6, 3, 3, c); p.rect(x, G - 4 - up, 3, 3, c); p.rect(x, G - 2 - up, 4, 2, bo); };
-  const ty = G - 12 + bob, w = 8 + b;
-  if (L.cape) { p.rect(X - 6, ty + 1, 4, 7, L.cape).rect(X - 7, ty + 4, 2, 6, dk(L.cape, 0.3)); }
-  if (L.back) { p.box(X - 7 - (b >> 1), ty, 4, 7, L.back); }
+export function person(L: Look & { gun?: string }, f: string, tell = false, rise = 0): Px {
+  const p = new Px(32, 32), [fx, fl, bx, bl, bob, lean] = LEG[f], b = L.bulk ?? 0, X = 16, G = 30, n = FRAMES.indexOf(f);
+  const ty = G - 12 - rise + bob, w = 8 + b, x0 = X - (w >> 1), hip = ty + 6, tx = x0 + (lean > 0 ? 1 : lean < 0 ? -1 : 0);
+  const leg = (dx: number, up: number, c: string, bo: string) => {
+    const foot = G - 2 - up, hx = X - 2 + (dx > 0 ? 1 + (b >> 2) : -(b >> 2)), kx = hx + Math.round(dx * 0.6) + (up > 1 ? 1 : 0), ky = Math.round((hip + foot) / 2);
+    p.line(hx, hip, kx, ky, c, 3).line(kx, ky, X - 2 + dx, foot - 2, c, 3).rect(X - 2 + dx, foot, 4 + (b > 2 ? 1 : 0), 2, bo).rect(X - 2 + dx, foot, 3, 1, lt(bo, 0.22));
+  };
+  // Hair, scarves and coats stream behind, further the faster the pose.
+  const flow = f.startsWith('run') || f === 'melee' ? 2 : f === 'fall' || f.startsWith('flail') ? 1 : 0;
+  if (L.tail) { const [c, len, up] = L.tail; for (let i = 0; i < len; i++) { const y = ty - up + (flow === 2 ? Math.round(Math.sin(i * 0.9 + n * 1.9) * 1.2) : flow ? -i : Math.round(i * 0.8 + (n & 1) * 0.5)), x = X - 4 - (flow === 2 ? i : flow ? i * 0.6 : 2 + i * 0.25); p.rect(x, y, 2, i > len - 3 ? 1 : 3, i % 3 === 2 ? dk(c, 0.2) : c); } }
+  if (L.coat) { const c = L.coat, k = flow === 2 ? 4 : flow ? 3 : 1; p.rect(tx - 1, ty + 4, w + 1, 5, dk(c, 0.18)); for (let i = 0; i < 6 + rise; i++) p.rect(tx - Math.round((i * k) / 5), ty + 6 + i - (flow === 2 ? i >> 1 : 0), 4, 1, i & 1 ? c : dk(c, 0.12)); }
+  if (L.cape) p.rect(X - 6 - flow, ty + 1, 4 + flow, 7, L.cape).rect(X - 7 - flow * 2, ty + 4, 3, 6 - flow, dk(L.cape, 0.3));
+  if (L.back) p.box(X - 7 - (b >> 1), ty, 4, 7, L.back);
+  L.pack?.(p, tx, ty);
   leg(bx, bl, dk(L.pants, 0.3), dk(L.boots, 0.25)); leg(fx, fl, L.pants, L.boots);
-  // Torso.
-  p.rect(X - (w >> 1), ty, w, 7, L.top).rect(X - (w >> 1), ty, 2, 7, dk(L.top, 0.2)).rect(X - (w >> 1) + 1, ty, w - 2, 1, lt(L.top, 0.25)).rect(X - (w >> 1), ty + 6, w, 1, dk(L.pants, 0.2));
-  if (L.stripe) p.rect(X - (w >> 1), ty + 3, w, 1, L.stripe).rect(X - 2, ty, 1, 6, L.stripe);
+  // Torso, lit from the upper left, wider at the shoulders.
+  const top = L.top, bel = L.belly ?? 0;
+  p.rect(tx, ty, w, 7, top).rect(tx, ty + 1, 2, 6, dk(top, 0.22)).rect(tx + 1, ty, w - 2, 1, lt(top, 0.35)).rect(tx + w - 1, ty + 1, 1, 3, lt(top, 0.2)).rect(tx + 1, ty + 5, w - 2, 1, dk(top, 0.14));
+  if (bel) p.rect(tx + w - 1, ty + 3, bel + 1, 4, top).rect(tx + w - 1 + bel, ty + 3, 1, 3, lt(top, 0.2));
+  p.rect(tx, ty + 6, w + bel, 1, dk(L.pants, 0.35)).rect(tx + (w >> 1), ty + 6, 2, 1, L.pouch ?? '#ffd23f');
+  if (L.over) p.rect(tx + 2, ty, 1, 4, L.over).rect(tx + w - 3, ty, 1, 4, L.over).rect(tx + 2, ty + 3, w - 4, 3, L.over).rect(tx + 2, ty + 5, w - 4, 1, dk(L.over, 0.25));
+  else if (L.stripe) p.rect(tx, ty + 3, w, 1, L.stripe).rect(X - 2, ty, 1, 6, L.stripe);
+  if (L.sling) p.line(tx + 1, ty + 5, tx + w - 2, ty, L.sling).line(tx + 1, ty + 6, tx + w - 2, ty + 1, dk(L.sling, 0.3));
   if (L.tie) p.rect(X + 1, ty, 2, 1, L.tie).rect(X + 1, ty + 1, 1, 4, L.tie).rect(X + 2, ty + 3, 1, 2, dk(L.tie));
   if (L.robot) p.rect(X, ty + 2, 3, 2, '#3fd6c0').set(X + 1, ty + 5, '#e5383b');
+  if (L.pouch) p.rect(tx, ty + 6, 2, 3, L.pouch).rect(tx + w - 2, ty + 7, 2, 2, dk(L.pouch, 0.2));
   // Head. Cells are drawn 12 wide and face right.
-  p.art(X - 6, ty - L.head.length + 1, L.head, L.pal);
+  p.art(X - 6 + (lean > 1 ? 1 : lean < 0 ? -1 : 0), ty - L.head.length + 1 + (f === 'land' ? 1 : 0), L.head, L.pal);
   // Arms.
-  const gl = L.glove ?? L.pal.s, arm = (x0: number, y0: number, x1: number, y1: number) => { p.line(x0, y0, x1, y1, dk(L.top, 0.12), 2).rect(x1, y1, 3, 2, gl); };
-  if (f.startsWith('climb')) { arm(X + 1, ty + 1, X + 5, ty - (f === 'climb0' ? 4 : 0)); arm(X + 1, ty + 3, X + 5, ty + (f === 'climb0' ? 1 : -3)); }
-  else if (f === 'melee') { arm(X, ty + 2, X + 7, ty + 1); p.rect(X + 10, ty - 1, 6, 2, '#d8e0ee').rect(X + 10, ty + 1, 5, 1, '#8a94ac').rect(X + 9, ty - 2, 1, 5, '#6b3f22'); }
-  else if (f === 'cheer') { arm(X + 1, ty + 1, X + 5, ty - 6); arm(X - 3, ty + 1, X - 7, ty - 6); }
+  const gl = L.glove ?? L.pal.s, sl = L.bare ? dk(L.pal.s, 0.1) : dk(top, 0.12), t = b > 2 ? 3 : 2;
+  const arm = (ax: number, ay: number, ex: number, ey: number) => { p.line(ax, ay, ex, ey, sl, t).rect(ex, ey, 3, t, gl); };
+  const swing = [0, 0, -3, -2, 1, 3, 2, -1][n] ?? 0;
+  if (f.startsWith('climb')) { arm(X + 1, ty + 1, X + 5, ty - (f === 'climb0' ? 5 : 0)); arm(X + 1, ty + 3, X + 5, ty + (f === 'climb0' ? 1 : -4)); }
+  else if (f === 'melee') { arm(X, ty + 2, X + 7, ty + 1); arm(X - 2, ty + 2, X - 6, ty + 4); }
+  else if (f === 'wind') { arm(X - 1, ty + 1, X - 8, ty - 3); arm(X + 1, ty + 2, X + 4, ty + 3); }
+  else if (f === 'cheer' || f === 'carry') { arm(X + 1, ty + 1, X + 5, ty - 7); arm(X - 3, ty + 1, X - 7, ty - 7); }
+  else if (f.startsWith('flail')) { const k = f === 'flail0' ? 1 : 0; arm(X + 1, ty + 1, X + 6, ty - 6 + k * 3); arm(X - 3, ty + 1, X - 8, ty - 3 - k * 3); }
   else if (L.gun) gun(p, L.gun, X, ty + (tell ? -1 : 0), tell, arm);
-  else arm(X, ty + 2, X + 3, ty + 4);
+  else { if (swing) arm(X - 2, ty + 2, X - 4 - swing, ty + 4); arm(X, ty + 2, X + 3, ty + 4); }
+  if (L.pads) p.rect(tx - 1, ty - 1, 4, 3, L.pads).rect(tx - 1, ty - 1, 4, 1, lt(L.pads, 0.4)).rect(tx + w - 3, ty - 1, 4, 3, dk(L.pads, 0.12)).rect(tx + w - 3, ty - 1, 4, 1, lt(L.pads, 0.25));
   return p.outline();
+}
+/** What each hero swings, 26 by 26, held at the left middle. */
+export function tool(k: string): Px {
+  const p = new Px(28, 24), s = '#d8e0ee', m = '#8a94ac', d = '#2a3042', w = '#8a5a34', y = 12;
+  const W: Record<string, () => void> = {
+    mags: () => p.rect(2, y, 18, 2, '#e5383b').rect(2, y, 18, 1, '#ff7a70').rect(19, y - 3, 2, 5, '#e5383b').rect(20, y - 4, 4, 2, s),
+    ton: () => p.box(2, y - 5, 9, 11, '#4fb0ff').rect(9, y - 4, 2, 9, s),
+    sparks: () => p.rect(2, y - 3, 9, 1, '#e5383b').rect(2, y + 3, 9, 1, '#17111f').box(11, y - 5, 7, 4, '#ff9d2e').box(11, y + 2, 7, 4, '#46c46a').line(18, y - 3, 23, y, '#9ff3ff').line(18, y + 3, 23, y, '#ffffff'),
+    fuse: () => p.rect(2, y, 11, 3, '#e5383b').rect(11, y, 2, 3, s).ell(18, y + 1, 5, 4, '#ff7a3c').ell(18, y + 1, 3, 2.4, '#ffe14a').ell(17, y + 1, 1.4, 1.2, '#ffffff'),
+    vega: () => p.rect(2, y - 1, 9, 4, '#3c2347').box(10, y - 4, 7, 8, '#241530').rect(16, y - 5, 2, 9, s),
+    hook: () => p.rect(2, y, 15, 2, w).line(17, y, 22, y - 3, s, 2).line(22, y - 3, 23, y + 3, s, 2).line(23, y + 4, 19, y + 5, s, 2),
+    whisper: () => p.rect(2, y, 4, 3, '#33284f').line(6, y, 24, y - 4, s, 2).line(6, y + 1, 24, y - 3, m).rect(6, y - 2, 1, 6, '#b48cff'),
+    doc: () => p.box(3, y - 1, 11, 4, '#e8f4ff').rect(6, y, 6, 2, '#7dff8a').rect(1, y - 2, 2, 6, m).rect(14, y, 9, 1, s),
+    jill: () => p.box(2, y - 4, 9, 9, '#ffd23f').rect(3, y - 6, 3, 13, d).rect(11, y - 1, 11, 3, s).rect(22, y, 3, 1, '#ffffff'),
+    pigeon: () => p.rect(2, y - 7, 9, 14, '#4a5a7a').rect(9, y - 9, 4, 18, '#3a4862').rect(13, y - 6, 1, 12, '#c9d3e6').rect(17, y - 4, 1, 8, '#ffffff').rect(21, y - 2, 1, 4, '#ffffff'),
+    unit: () => p.rect(2, y - 1, 11, 4, m).rect(2, y - 1, 11, 1, s).box(12, y - 5, 10, 11, '#e0e6ee').rect(20, y - 4, 2, 9, m).rect(4, y - 3, 3, 2, '#ff5a7a'),
+    intern: () => p.rect(3, y - 3, 13, 3, '#c43b3b').rect(3, y - 3, 13, 1, '#ff8a80').rect(3, y + 2, 13, 2, m).rect(3, y - 1, 3, 3, d).set(18, y, s).set(20, y - 2, s),
+    pip: () => p.rect(2, y, 9, 1, '#ffc750').box(11, y - 7, 13, 13, '#c98f4e').line(11, y - 7, 23, y + 5, '#7a5028').rect(16, y - 9, 3, 2, m),
+    etta: () => { p.box(2, y - 4, 8, 9, '#fc7242'); for (let i = 0; i < 7; i++) p.rect(10 + i * 2, y - 4 + (i >> 1), 2, 9 - (i & ~1), i & 1 ? m : s); },
+  };
+  (W[k] ?? W.mags)(); return p.outline();
 }
 function gun(p: Px, k: string, X: number, y: number, tell: boolean, arm: (a: number, b: number, c: number, d: number) => void): void {
   const m = '#4a5268', l = '#8c96ae', d = '#262b3a', hot = tell ? '#fff3a0' : l;
   switch (k) {
+    case 'stapler': arm(X, y + 2, X + 4, y + 2); p.rect(X + 6, y + 1, 5, 2, '#c43b3b').rect(X + 6, y + 4, 4, 1, m).rect(X + 11, y + 1, 1, 1, hot); break;
+    case 'hose': arm(X, y + 3, X + 3, y + 4); p.line(X - 4, y + 7, X + 4, y + 5, d).rect(X + 5, y + 3, 7, 2, l).rect(X + 12, y + 2, 2, 4, tell ? '#ffe14a' : m); break;
     case 'smg': arm(X, y + 2, X + 3, y + 3); p.rect(X + 4, y + 2, 8, 2, m).rect(X + 4, y + 2, 8, 1, l).rect(X + 6, y + 4, 2, 3, d).rect(X + 12, y + 2, 1, 1, hot); break;
     case 'rifle': arm(X, y + 2, X + 3, y + 3); p.rect(X + 1, y + 2, 14, 2, d).rect(X + 1, y + 2, 14, 1, m).rect(X + 5, y, 4, 1, l).rect(X + 15, y + 2, 1, 1, tell ? '#ff4040' : l); break;
     case 'tube': arm(X, y + 1, X + 2, y + 2); p.rect(X - 5, y - 2, 18, 4, '#5a6a4a').rect(X - 5, y - 2, 18, 1, '#8a9a70').rect(X + 11, y - 3, 3, 6, tell ? '#ff7a3c' : '#3a442e'); break;
