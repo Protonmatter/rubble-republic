@@ -51,6 +51,8 @@ Date: 2026-12-28. This file records the steps, the reasons behind them, and what
 
 ## Not verified
 
+- The macOS, Windows and Linux arm64 packages were built but never started. Only Linux x64 ran. `release.yml` starts each package on a matching machine when a `v*` tag is pushed.
+- The two GitHub workflows and the Docker image have not run yet. The build container could not reach the npm registry.
 - Sound was checked for errors, not by ear.
 - Physical gamepads and phones.
 - Play over the real internet. Lag, jitter and rejoining were simulated up to 180 ms.
