@@ -12,9 +12,11 @@ import { cloneState, type Ev, type State } from '../sim/state.ts';
 import { META } from '../content/campaign.ts';
 import { SCENES } from '../content/story.ts';
 const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElement;
+import { award, bookFrom } from './progress.ts';
+let settledTick = -1;
 const KEY = 'rubble-republic.save';
-const blank = (): Save => ({ v: 1, cleared: [], rules: { ...DEFAULT_RULES }, name: '', hero: 'mags', hat: 0, opt: { sfx: 0.8, music: 0.55, shake: 1, fps: false, low: false }, binds: structuredClone(DEFAULT_BINDS), server: '' });
-function loadSave(): Save { const d = blank(); try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s?.v === 1) return { ...d, ...s, cleared: (Array.isArray(s.cleared) ? s.cleared : []).filter((n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) < 33), rules: { ...d.rules, ...s.rules }, opt: { ...d.opt, ...s.opt }, binds: { ...d.binds, ...s.binds } }; } catch { /* Storage can be blocked. Play without saving. */ } return d; }
+const blank = (): Save => ({ book: bookFrom(null), v: 1, cleared: [], rules: { ...DEFAULT_RULES }, name: '', hero: 'mags', hat: 0, opt: { sfx: 0.8, music: 0.55, shake: 1, fps: false, low: false }, binds: structuredClone(DEFAULT_BINDS), server: '' });
+function loadSave(): Save { const d = blank(); try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s?.v === 1) return { ...d, ...s, book: bookFrom(s.book), cleared: (Array.isArray(s.cleared) ? s.cleared : []).filter((n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) < 33), rules: { ...d.rules, ...s.rules }, opt: { ...d.opt, ...s.opt }, binds: { ...d.binds, ...s.binds } }; } catch { /* Storage can be blocked. Play without saving. */ } return d; }
 const save = loadSave(); const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* See above. */ } };
 
 const boot = $('#boot'), stage = $('#stage'), touchEl = $('#touch');
@@ -29,9 +31,9 @@ const applyOpts = () => { vol.sfx = save.opt.sfx; vol.music = save.opt.music; se
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { sess?.close(); sess = null; paused = false; void window.rr?.stop(); lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
-function enter(s: Session): void { sess = s; demo = null; paused = false; ui.close(); R.fx.bits = []; chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
+function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); R.fx.bits = []; chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 function startLocal(fresh: boolean): void {
-  if (fresh) { save.cleared = []; persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (!save.cleared.length) launch(s, 1); enter(l);
+  if (fresh) { save.cleared = []; save.book = bookFrom(null); persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (!save.cleared.length) launch(s, 1); enter(l);
 }
 
 /* ---------- Online ---------- */
@@ -40,7 +42,7 @@ function dial(url: string, ok: (ws: WebSocket) => void, bad: (m: string) => void
 const linkOf = (ws: WebSocket): Link => ({ send: (d) => { if (ws.readyState === 1) ws.send(d); }, close: () => { ws.onclose = null; ws.close(); } });
 function wire(ws: WebSocket, n: NetSession, ready: () => void): void {
   ws.onmessage = (e) => { const was = n.code; n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data)); if (!was && n.code) ready(); };
-  ws.onclose = () => { if (sess !== n) return; if (isHost(n) && n.live) { const s = cloneState(n.rb.s), l = new LocalSession(s); for (const p of s.players) if (p.on && p.slot !== n.slot) applyCmd(s, { c: 'leave', slot: p.slot }); l.slots = [n.slot]; l.rb.on = s.players.map((p) => p.on); sess = l; note('Server closed. Playing on alone.'); } else title(n.lastErr || 'Lost the connection to the room.'); };
+  ws.onclose = () => { if (sess !== n) return; if (isHost(n) && n.live) { const s = cloneState(n.rb.confirmedState()), l = new LocalSession(s); for (const p of s.players) if (p.on && p.slot !== n.slot) applyCmd(s, { c: 'leave', slot: p.slot }); l.slots = [n.slot]; l.rb.on = s.players.map((p) => p.on); sess = l; note('Server closed. Playing on alone.'); } else title(n.lastErr || 'Lost the connection to the room.'); };
 }
 const note = (s: string) => { chat.push({ s, t: 420 }); };
 const hooksFor = () => ({ onChat: (slot: number, m: string) => note(`${(sess as NetSession)?.names[slot] || 'Digger'}: ${m}`), onErr: (m: string) => { ui.say(m); }, onState: (m: string) => note(m), onNames: (n: string[]) => { n.forEach((x, i) => { if (x && !seenJoin[i] && sess instanceof NetSession && i !== sess.slot) note(`${x} joined`); if (!x && seenJoin[i]) note(`${seenJoin[i]} left`); seenJoin[i] = x; }); } });
@@ -63,7 +65,7 @@ const fullscreen = () => { if (document.fullscreenElement) void document.exitFul
 const ui = new Ui($('#ui'), {
   save, persist, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
   host: (a, b, c) => void host(a, b, c), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
-  apply: applyOpts, fullscreen, erase: () => { save.cleared = []; save.hero = 'mags'; save.hat = 0; persist(); }, canHost: !!window.rr, app: !!window.rr,
+  apply: applyOpts, fullscreen, erase: () => { save.cleared = []; save.book = bookFrom(null); save.hero = 'mags'; save.hat = 0; persist(); }, canHost: !!window.rr, app: !!window.rr,
   info: () => ({ online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
 });
 ui.onOpen = (o) => { I.enabled = !o || !!sess?.online; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
@@ -82,7 +84,6 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
   for (const e of ev) {
     R.fx.event(e, s, R.cx, R.cy, R.biome); if (!quiet) playEvent(e, R.cx, R.cy);
     if (quiet) continue;
-    if (e.e === 'unlock' && !save.cleared.includes(Number(e.m))) { save.cleared = [...save.cleared, Number(e.m)].sort((a, b) => a - b); persist(); }
     if (e.e === 'swap' && s.phase === 'hub' && Number(e.slot) === sess?.slots[0]) { save.hero = String(e.h); persist(); }
     if (e.e === 'pdie' || e.e === 'boom') devices.forEach((d, i) => { if (d.kind === 'pad' || (i === 0 && d.kind === 'solo')) I.rumble(d.kind === 'pad' ? d.i : 0, R.fx.rumble); });
   }
@@ -92,6 +93,14 @@ function tick(): void {
   const inputs = sess ? devices.map((d) => I.read(d)) : []; I.consume();
   if (sess && paused && !sess.online) return;
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
+  if (sess) {
+    const stable = c.online ? c.rb.confirmedState() : s;
+    const f = stable.result, slot = c.slots[0], me = stable.players[slot];
+    if (f && me?.on && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
+      settledTick = f.tick;
+      if (award(save, f, slot, me.joined)) persist();
+    }
+  }
   events(ev, s, !sess); R.camera(s, sess ? sess.slots : []); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));
   if (!sess && (s.phase === 'won' || s.phase === 'hub' || s.tick > 7200)) startDemo();

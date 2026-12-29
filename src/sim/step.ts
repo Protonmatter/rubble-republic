@@ -28,9 +28,14 @@ const PROP_SIZE: Record<string, [number, number, number]> = {
   portal: [26, 36, 1], stand: [20, 34, 1], perk: [22, 34, 1], hat: [22, 34, 1], mechsuit: [22, 32, 1],
 };
 
+const emptyStats = { saved: 0, revives: 0, deaths: 0, wipes: 0, rubble: 0, largest: 0, contract: false, assisted: false };
+function statsOf({saved,revives,deaths,wipes,rubble,largest,contract,assisted}: State) {
+  return {saved,revives,deaths,wipes,rubble,largest,contract,assisted};
+}
+
 export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: number[] = []): State {
   const s: State = {
-    result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
+    ...emptyStats, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
     W: 0, H: 0, t: new Uint8Array(0), hp: new Uint8Array(0), bg: new Uint8Array(0), players: [0, 1, 2, 3].map(newPlayer), ents: [], shots: [], picks: [], props: [], groups: [], fires: [], blasts: [], plats: [],
     dq: [], regrow: [], goal: '', need: 0, done: 0, goalDone: false, timer: 0, bossOn: false, outT: 0, sx: 0, sy: 0, ex: 0, ey: 0, cp: -1, cpx: 0, cpy: 0,
     chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0,
@@ -45,6 +50,8 @@ const AFTER = new Map<number, Chaser | null>();
 export function loadMission(s: State, id: number, cp = -1): void {
   const b = buildLevel(id);
   AFTER.set(id, b.after);
+  Object.assign(s, emptyStats);
+  s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
   s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
   s.hp = new Uint8Array(b.t.length); for (let i = 0; i < b.t.length; i++) s.hp[i] = MATS[b.t[i]].hp;
   s.ents = []; s.shots = []; s.picks = []; s.props = []; s.groups = []; s.fires = []; s.blasts = []; s.dq = []; s.regrow = []; s.nid = 1;
@@ -68,6 +75,8 @@ export function loadMission(s: State, id: number, cp = -1): void {
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
+    const {slot, joined, bot, start, perk, hat, score} = p;
+    Object.assign(p,newPlayer(slot),{joined,bot,start,perk,hat,score,on:true});
     setHero(p, p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
     p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 ? 0 : p.score; p.prev = 0xffff;
     spawnPlayer(s, p, s.cpx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11, s.cpy); i++;
@@ -94,7 +103,7 @@ function startCut(s: State, id: string, then: number): void { s.phase = 'cut'; s
 export function applyCmd(s: State, c: Cmd): void {
   if (c.c === 'join') {
     const p = newPlayer(c.slot); s.players[c.slot] = p;
-    p.joined = s.tick; p.on = true; p.bot = !!c.bot;
+    p.joined = s.tick; p.on = true; p.bot = !!c.bot; if (p.bot) s.assisted = true;
     p.start = c.hero && HERO[c.hero] && heroesFor(s.cleared).includes(c.hero) ? c.hero : 'mags';
     p.hat = c.hat && hatsFor(s.cleared).includes(c.hat) ? c.hat : 0;
     setHero(p, p.start); p.lives = s.phase === 'hub' ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives;
@@ -103,16 +112,17 @@ export function applyCmd(s: State, c: Cmd): void {
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
   } else if (c.c === 'leave') { const p = s.players[c.slot]; if (p.on) emit(s, 'left', p.x, p.y - 20, { slot: c.slot }); s.players[c.slot] = newPlayer(c.slot); }
   else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (c.m >= 1 && c.m <= 32 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 32 : 0)) launch(s, c.m); }
-  else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut') restart(s);
+  else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }
 
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
   const cp = s.rules.diff === 2 ? -1 : s.cp;
-  const { props, ents, done, goalDone, time } = s;
+  const { props, ents, done, goalDone, time, rescuedIds } = s;
+  const totals = statsOf(s);
   const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
   loadMission(s, s.mission, cp);
-  s.time = time;
+  Object.assign(s,totals); s.wipes++; s.rescuedIds = rescuedIds; s.time = time;
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
   if (cp < 0) return;
   const remaining = new Map(props.map(o => [o.id, o]));
@@ -121,7 +131,7 @@ function restart(s: State): void {
     if (o.k === 'gate' && !old) openGate(s, o);
     if (o.k === 'spire' && old?.on) o.on = true;
     if (o.k === 'cart' && old) { o.x = old.x; o.y = old.y; }
-    return !!old || !['cap','key','gate','target'].includes(o.k);
+    return !!old || !['cap','key','gate','target','booth'].includes(o.k);
   });
   if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
   s.done = done;
@@ -177,6 +187,9 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
   if (vy < 1.6 || g.cells.length < 12) return; // One or two loose tiles bounce off.
   for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', -1, 0); }
+  for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
+    s.contract = true; o.hp = 0; o.on = true; emit(s,'planted',o.x,o.y);
+  }
   for (const o of s.props) if ((o.k === 'barrel' || o.k === 'gas' || o.k === 'crate') && over(o.x, o.y, o.w, o.h)) o.hp = 0;
 }
 
@@ -221,9 +234,10 @@ function stepGoal(s: State): void {
       if (s.goal === 'survive') for (const e of s.ents) e.lost = 0;
     }
   }
+  if (s.mission > 3) s.contract = [s.rubble >= 30, s.wipes === 0, s.largest >= 12][s.mission % 3];
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
-      s.result = {tick: s.tick, mission: s.mission, elapsed: s.time,
+      s.result = {...statsOf(s), diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time,
         crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills}) => ({slot, joined, hero, bot, rescues, deaths, kills}))};
       s.tally = on.reduce((a, p) => a + p.score, 0); for (const p of on) if (!p.alive || !p.out) p.out = true; emit(s, 'won', s.ex, s.ey); return; }
   }

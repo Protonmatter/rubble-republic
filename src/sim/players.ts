@@ -227,7 +227,7 @@ function special(s: State, p: Player, inp: number): void {
     case 'bubble': {
       s.props.push({ id: s.nid++, k: 'dome', x: p.x, y: p.y, vx: 0, vy: 0, ground: false, plat: 0, t: 420, hp: 1, n: own, w: 80, h: 80, s: '', on: true });
       const m = s.players.find((q) => q.on && !q.alive && q.lives <= 0);
-      if (m) { m.lives = 1; m.deadT = 0; }
+      if (m) { s.revives++; m.lives = 1; m.deadT = 0; }
       emit(s, 'dome', p.x, p.y - 8); break;
     }
     case 'quake': p.quake = true; p.vy = p.ground ? -5.2 : 5; p.ground = false; p.inv = Math.max(p.inv, 40); break;

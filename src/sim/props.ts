@@ -18,11 +18,14 @@ export function lootFor(s: State): string {
 }
 
 function rescue(s: State, p: Player, o: Prop): void {
-  p.rescues++; p.score += 50;
+  if (!s.rescuedIds.includes(o.id)) {
+    s.rescuedIds = [...s.rescuedIds, o.id]; s.saved++; p.rescues++; p.score += 50;
+  }
+  if (o.s === 'detour' || s.mission === 1) s.contract = true;
   const down = s.players.find((q) => q.on && !q.alive && q.lives <= 0);
   emit(s, 'rescue', o.x, o.y - 10, { slot: p.slot, s: down ? 'BACK IN THE FIGHT' : s.rules.diff === 2 ? 'RESCUED' : '+1 LIFE' });
   if (o.s === 'vip') s.done++;
-  if (down) { down.lives = 0; setHero(down, pickHero(s, down)); spawnPlayer(s, down, o.x, o.y); }
+  if (down) { s.revives++; down.lives = 0; setHero(down, pickHero(s, down)); spawnPlayer(s, down, o.x, o.y); }
   else {
     if (s.rules.diff !== 2) p.lives = Math.min(9, p.lives + 1);
     const steward = has(p, 'steward');

@@ -29,11 +29,16 @@ export interface Wave { t: number; k: string; n: number; x: number; y: number }
 export interface Mods { grav: number; dark: boolean; wind: number; ice: boolean; weather: string }
 export interface Rules { diff: number; lock: boolean; lives: number }
 
-export interface Finish {
+interface Stats {
+  saved: number; revives: number; deaths: number; wipes: number; rubble: number; largest: number; contract: boolean; assisted: boolean;
+}
+export interface Finish extends Stats {
+  diff: number;
   tick: number; mission: number; elapsed: number;
   crew: { slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
 }
-export interface State extends HasRng {
+export interface State extends HasRng, Stats {
+  rescuedIds: number[];
   // Completed results are replaced as a whole so rollback snapshots can share them.
   result: Finish | null;
   tick: number; seed: number; mission: number; phase: 'hub' | 'cut' | 'play' | 'won' | 'lost'; pt: number;

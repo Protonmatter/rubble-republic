@@ -4,7 +4,8 @@ import { play } from './audio.ts';
 import { MISSIONS } from '../content/campaign.ts';
 import type { RoomInfo } from '../net/protocol.ts';
 export interface Opts { sfx: number; music: number; shake: number; fps: boolean; low: boolean }
-export interface Save { v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
+import type { Book } from './progress.ts';
+export interface Save { book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
 export interface Hooks {
   save: Save; persist(): void; start(fresh: boolean): void; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): void;
   canHost: boolean; app: boolean; info(): { online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };

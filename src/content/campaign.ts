@@ -1,3 +1,9 @@
+export function contractName(id: number): string {
+  if (id === 1) return 'Free a worker';
+  if (id === 2) return 'Drop the tower on the booth';
+  if (id === 3) return 'Save the worker below bridge 1';
+  return ['Break 30 tiles', 'Finish without retrying', 'Drop 12 tiles together'][id % 3];
+}
 // Mission metadata: names, regions, novelties, rewards. Layouts live in missions.ts.
 import { START_HEROES, PERKS, HATS } from './heroes.ts';
 export type Biome = 'jungle' | 'city' | 'desert' | 'ice' | 'bio' | 'hq' | 'hub';
