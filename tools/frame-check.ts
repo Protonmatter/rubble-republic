@@ -16,7 +16,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--mute-audio'],
 });
 const quantiles = (a: number[]) => {
-  const sorted = a.toSorted((x, y) => x - y);
+  const sorted = a.slice().sort((x, y) => x - y);
   assert.ok(a.length >= 60);
   return [0.5, 0.95, 0.99].map((q) => Number(sorted[Math.ceil(a.length * q) - 1].toFixed(2)));
 };
