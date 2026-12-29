@@ -20,11 +20,11 @@ export function lootFor(s: State): string {
 function rescue(s: State, p: Player, o: Prop): void {
   p.rescues++; p.score += 50;
   const down = s.players.find((q) => q.on && !q.alive && q.lives <= 0);
-  emit(s, 'rescue', o.x, o.y - 10, { slot: p.slot, s: down ? 'BACK IN THE FIGHT' : '+1 LIFE' });
+  emit(s, 'rescue', o.x, o.y - 10, { slot: p.slot, s: down ? 'BACK IN THE FIGHT' : s.rules.diff === 2 ? 'RESCUED' : '+1 LIFE' });
   if (o.s === 'vip') s.done++;
   if (down) { down.lives = 0; setHero(down, pickHero(s, down)); spawnPlayer(s, down, o.x, o.y); }
   else {
-    p.lives = Math.min(9, p.lives + 1);
+    if (s.rules.diff !== 2) p.lives = Math.min(9, p.lives + 1);
     const steward = has(p, 'steward');
     if (!s.rules.lock && p.mech <= 0) { setHero(p, pickHero(s, p)); emit(s, 'swap', p.x, p.y - 8, { slot: p.slot, h: p.hero }); }
     if (steward) p.spec = maxSpec(p) + 1;
@@ -122,7 +122,7 @@ export function stepProps(s: State): void {
   s.props = s.props.filter((o) => o.hp > 0);
 }
 
-function openGate(s: State, g: Prop): void {
+export function openGate(s: State, g: Prop): void {
   g.hp = 0;
   const x = Math.floor(g.x / TS), y = Math.floor(g.y / TS);
   for (let j = 1; j <= g.h / TS; j++) for (let i = 0; i < g.w / TS; i++) { const n = (y - j) * s.W + x + i; if (s.t[n] === T.DOOR) { s.t[n] = 0; wake(s, x + i, y - j); } }
@@ -175,7 +175,7 @@ export function grant(s: State, p: Player, k: string): void {
   if (k !== 'mech' && WEAPONS[k]) { if (p.mech <= 0) { p.gun = k; p.ammo = (WEAPONS[k].ammo ?? 50) * (p.perk === 'loot' ? 2 : 1); } return; }
   if (k === 'shield') { p.shield = true; p.shieldT = 0; }
   else if (k === 'ammo') p.spec = maxSpec(p) + 1;
-  else if (k === 'life') p.lives = Math.min(9, p.lives + 1);
+  else if (k === 'life' && s.rules.diff !== 2) p.lives = Math.min(9, p.lives + 1);
   else if (k === 'overtime') p.over = 480;
   else if (k === 'jetpack') p.jet = 420;
   else if (k === 'slowmo') s.slow = Math.max(s.slow, 360);

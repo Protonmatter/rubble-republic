@@ -10,7 +10,7 @@ export interface Hooks {
   canHost: boolean; app: boolean; info(): { online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const DIFF = [['Casual', 'Five lives, slower enemies'], ['Normal', 'Three lives, flags save progress'], ['Ironhard', 'One life, friendly fire, no flags']];
+const DIFF = [['Casual', 'Five reserves, slower enemies'], ['Normal', 'Three reserves, flags keep goals'], ['Ironhard', 'One life, friendly fire, no flags']];
 const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Taunt' };
 const keyName = (c: string): string => c.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('Numpad', 'Num ');
 export class Ui {
@@ -33,7 +33,7 @@ export class Ui {
     const h = this.h, s = h.save;
     switch (a) {
       case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': return h.start(false); case 'new': return h.start(true); case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
-      case 'diff': s.rules.diff = Number(v); s.rules.lives = [5, 3, 1][s.rules.diff]; h.persist(); return this.draw(); case 'lock': s.rules.lock = !s.rules.lock; h.persist(); return this.draw();
+      case 'diff': s.rules.diff = Number(v); s.rules.lives = [5, 3, 0][s.rules.diff]; h.persist(); return this.draw(); case 'lock': s.rules.lock = !s.rules.lock; h.persist(); return this.draw();
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
       case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; h.apply(); h.persist(); return this.draw();
       case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.wait = ''; h.erase(); this.draw(); this.say('Progress erased.'); } return;

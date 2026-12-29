@@ -7,7 +7,7 @@ import { settle, stepFires, stepGroups, stepRegrow } from './world.ts';
 import { hitPlayer, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
 import { newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
 import { spawnEnemy, stepEnemies } from './enemies.ts';
-import { stepPicks, stepProps } from './props.ts';
+import { openGate, stepPicks, stepProps } from './props.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HERO } from '../content/heroes.ts';
 import { heroesFor, hatsFor, perksFor, unlockedTo } from '../content/campaign.ts';
@@ -30,7 +30,7 @@ const PROP_SIZE: Record<string, [number, number, number]> = {
 
 export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: number[] = []): State {
   const s: State = {
-    rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
+    result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
     W: 0, H: 0, t: new Uint8Array(0), hp: new Uint8Array(0), bg: new Uint8Array(0), players: [0, 1, 2, 3].map(newPlayer), ents: [], shots: [], picks: [], props: [], groups: [], fires: [], blasts: [], plats: [],
     dq: [], regrow: [], goal: '', need: 0, done: 0, goalDone: false, timer: 0, bossOn: false, outT: 0, sx: 0, sy: 0, ex: 0, ey: 0, cp: -1, cpx: 0, cpy: 0,
     chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0,
@@ -45,7 +45,7 @@ const AFTER = new Map<number, Chaser | null>();
 export function loadMission(s: State, id: number, cp = -1): void {
   const b = buildLevel(id);
   AFTER.set(id, b.after);
-  s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
+  s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
   s.hp = new Uint8Array(b.t.length); for (let i = 0; i < b.t.length; i++) s.hp[i] = MATS[b.t[i]].hp;
   s.ents = []; s.shots = []; s.picks = []; s.props = []; s.groups = []; s.fires = []; s.blasts = []; s.dq = []; s.regrow = []; s.nid = 1;
   s.rng = (s.seed ^ Math.imul(id + 1, 2654435761)) | 0;
@@ -58,6 +58,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
     const [w, h, hp] = PROP_SIZE[q.k] ?? [16, 16, 1];
     const o: Prop = { id: s.nid++, k: q.k, x: q.x * TS + 8, y: q.y * TS, vx: q.vx ?? 0, vy: 0, ground: false, plat: 0, t: q.t ?? 0, hp: q.hp ?? hp, n: q.n ?? 0, w: q.w ?? w, h: q.h ?? h, s: q.s ?? '', on: false };
     if (q.k === 'gate') o.x = q.x * TS;
+    if (q.k === 'cp' && s.rules.diff === 2) continue;
     if (q.k === 'cp') { o.n = n++; if (cp >= 0 && o.n <= cp) o.on = true; if (o.n === cp) { s.cpx = o.x; s.cpy = o.y; } }
     if (q.k === 'cp' || q.k === 'spire') for (let i = -1; i <= 1; i++) { const at = q.y * s.W + q.x + i; if (q.y < s.H && SOLID[s.t[at]]) { s.t[at] = T.BEDROCK; s.hp[at] = 255; } } // A plinth that cannot be dug away.
     s.props.push(o);
@@ -67,7 +68,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
-    setHero(p, p.start); p.lives = id === 0 ? 9 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
+    setHero(p, p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
     p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 ? 0 : p.score; p.prev = 0xffff;
     spawnPlayer(s, p, s.cpx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11, s.cpy); i++;
   }
@@ -93,16 +94,42 @@ function startCut(s: State, id: string, then: number): void { s.phase = 'cut'; s
 export function applyCmd(s: State, c: Cmd): void {
   if (c.c === 'join') {
     const p = newPlayer(c.slot); s.players[c.slot] = p;
-    p.on = true; p.bot = !!c.bot;
+    p.joined = s.tick; p.on = true; p.bot = !!c.bot;
     p.start = c.hero && HERO[c.hero] && heroesFor(s.cleared).includes(c.hero) ? c.hero : 'mags';
     p.hat = c.hat && hatsFor(s.cleared).includes(c.hat) ? c.hat : 0;
-    setHero(p, p.start); p.lives = s.phase === 'hub' ? 9 : s.rules.lives;
+    setHero(p, p.start); p.lives = s.phase === 'hub' ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives;
     const m = s.players.find((q) => q.on && q.alive && q !== p && !q.out);
     if (s.phase !== 'cut') spawnPlayer(s, p, m ? m.x : s.cpx, m ? m.y : s.cpy);
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
   } else if (c.c === 'leave') { const p = s.players[c.slot]; if (p.on) emit(s, 'left', p.x, p.y - 20, { slot: c.slot }); s.players[c.slot] = newPlayer(c.slot); }
   else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (c.m >= 1 && c.m <= 32 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 32 : 0)) launch(s, c.m); }
-  else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut') loadMission(s, s.mission, s.rules.diff === 2 ? -1 : s.cp);
+  else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut') restart(s);
+}
+
+// Restore completed work by stable builder IDs, while rebuilding destructible terrain.
+function restart(s: State): void {
+  const cp = s.rules.diff === 2 ? -1 : s.cp;
+  const { props, ents, done, goalDone, time } = s;
+  const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
+  loadMission(s, s.mission, cp);
+  s.time = time;
+  s.players.forEach((p,i) => Object.assign(p,stats[i]));
+  if (cp < 0) return;
+  const remaining = new Map(props.map(o => [o.id, o]));
+  s.props = s.props.filter(o => {
+    const old = remaining.get(o.id);
+    if (o.k === 'gate' && !old) openGate(s, o);
+    if (o.k === 'spire' && old?.on) o.on = true;
+    if (o.k === 'cart' && old) { o.x = old.x; o.y = old.y; }
+    return !!old || !['cap','key','gate','target'].includes(o.k);
+  });
+  if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
+  s.done = done;
+  if (!goalDone) return;
+  s.goalDone = true;
+  if (s.goal === 'boss') s.ents = s.ents.filter(e => !ENEMIES[e.k].boss);
+  addShip(s);
+  setChaser(s, AFTER.get(s.mission) ?? null);
 }
 
 export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
@@ -110,14 +137,21 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
   if (cmds) for (const c of cmds) applyCmd(s, c);
   if (s.phase === 'cut') return stepCut(s, inputs);
   if (s.phase === 'lost') {
-    if (--s.pt <= 0) loadMission(s, s.mission, s.rules.diff === 2 ? -1 : s.cp);
+    if (--s.pt <= 0) restart(s);
     return;
+  }
+  if (s.phase === 'won') {
+    let pressed = 0;
+    for (const p of s.players) if (p.on) {
+      const bits = inputs[p.slot] | 0;
+      pressed |= bits & ~p.prev; p.prev = bits;
+    }
+    return stepWon(s, pressed);
   }
   s.time++;
   if (s.slow > 0) s.slow--;
   stepPlats(s);
-  let pressed = 0;
-  for (const p of s.players) if (p.on) { pressed |= inputs[p.slot] & ~p.prev; if (p.work > 0) p.work--; stepPlayer(s, p, inputs[p.slot] | 0); }
+  for (const p of s.players) if (p.on) { if (p.work > 0) p.work--; stepPlayer(s, p, inputs[p.slot] | 0); }
   stepEnemies(s);
   stepShots(s);
   stepProps(s);
@@ -129,7 +163,7 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
   if (s.regrow.length) stepRegrow(s);
   if (s.phase === 'play') stepGoal(s);
   else if (s.phase === 'hub') stepHub(s);
-  else if (s.phase === 'won') stepWon(s, pressed);
+
 }
 
 function crush(s: State, g: State['groups'][number], vy: number): void {
@@ -188,7 +222,10 @@ function stepGoal(s: State): void {
     }
   }
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
-    if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0; s.tally = on.reduce((a, p) => a + p.score, 0); for (const p of on) if (!p.alive || !p.out) p.out = true; emit(s, 'won', s.ex, s.ey); return; }
+    if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
+      s.result = {tick: s.tick, mission: s.mission, elapsed: s.time,
+        crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills}) => ({slot, joined, hero, bot, rescues, deaths, kills}))};
+      s.tally = on.reduce((a, p) => a + p.score, 0); for (const p of on) if (!p.alive || !p.out) p.out = true; emit(s, 'won', s.ex, s.ey); return; }
   }
   if (on.length && on.every((p) => !p.alive && p.deadT <= 0 && p.lives <= 0)) { s.phase = 'lost'; s.pt = 130; emit(s, 'lost', 0, 0); }
 }

@@ -5,7 +5,7 @@ export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 
 
 export interface Body { x: number; y: number; vx: number; vy: number; ground: boolean; plat: number }
 export interface Player extends Body {
-  slot: number; on: boolean; bot: boolean; hero: string; start: string; perk: string; hat: number;
+  slot: number; joined: number; on: boolean; bot: boolean; hero: string; start: string; perk: string; hat: number;
   face: number; alive: boolean; out: boolean; lives: number; deadT: number; inv: number;
   prev: number; coyote: number; buf: number; wall: number; climb: boolean; air: number; dashT: number;
   cool: number; spin: number; spec: number; melT: number; melD: number; shield: boolean; shieldT: number; armor: boolean;
@@ -29,7 +29,13 @@ export interface Wave { t: number; k: string; n: number; x: number; y: number }
 export interface Mods { grav: number; dark: boolean; wind: number; ice: boolean; weather: string }
 export interface Rules { diff: number; lock: boolean; lives: number }
 
+export interface Finish {
+  tick: number; mission: number; elapsed: number;
+  crew: { slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
+}
 export interface State extends HasRng {
+  // Completed results are replaced as a whole so rollback snapshots can share them.
+  result: Finish | null;
   tick: number; seed: number; mission: number; phase: 'hub' | 'cut' | 'play' | 'won' | 'lost'; pt: number;
   cutId: string; cutLine: number; cutT: number; cutThen: number;
   W: number; H: number; t: Uint8Array; hp: Uint8Array; bg: Uint8Array;
