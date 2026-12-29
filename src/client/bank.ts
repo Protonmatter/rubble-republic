@@ -17,13 +17,20 @@ export class SoundBank {
 
   async load(): Promise<void> {
     try {
-      const response = await fetch(window.RR_ASSETS?.['yard.mp3'] ?? 'assets/yard.mp3');
-      if (!response.ok) return;
-      this.buffer = await this.ac.decodeAudioData(await response.arrayBuffer());
+      this.buffer = await this.ac.decodeAudioData(await this.bytes());
       this.changeScene(this.scene);
     } catch {
       // The live synth stays available while loading and on devices without a decoder.
     }
+  }
+
+  // Unpack the embedded copy by hand. A page that hosts the single file may forbid fetching data: links.
+  private async bytes(): Promise<ArrayBuffer> {
+    const inline = window.RR_ASSETS?.['yard.mp3'];
+    if (inline) return Uint8Array.from(atob(inline.split(',')[1]), (c) => c.charCodeAt(0)).buffer;
+    const response = await fetch('assets/yard.mp3');
+    if (!response.ok) throw new Error(`yard.mp3 ${response.status}`);
+    return response.arrayBuffer();
   }
 
   // Returns the synth level to mix with this sound. While loading use the full synth.

@@ -1,6 +1,7 @@
 // Probe the game's final mix before Chromium's muted output. No microphone needed.
 import type { Browser } from 'playwright-core';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { clips } from '../src/client/clips.ts';
 
 declare const probe: { sounds: number[]; loops: number[]; level: () => number };
@@ -67,8 +68,19 @@ export async function checkAudio(browser: Browser, url: string): Promise<void> {
     await test();
     await page.waitForFunction(() => probe.level() > 0.02);
     assert.deepEqual(await page.evaluate(() => probe.sounds), []);
+
+    // The single file must play its embedded sounds on hosts that forbid every connection.
+    const single = readFileSync(new URL('../dist/rubble-republic.html', import.meta.url));
+    await page.route('**/single.html', route => route.fulfill({
+      body: single, contentType: 'text/html',
+      headers: { 'content-security-policy': "default-src 'unsafe-inline' data: blob:; connect-src 'none'" },
+    }));
+    await page.goto(new URL('single.html', url).href);
+    await options();
+    await volume('ambience', 0.7);
+    await page.waitForFunction(() => probe.loops.length >= 1, null, { timeout: 10000 });
     assert.deepEqual(errors, []);
-    console.log('Audio playback, saved mute, ambient loops and synth fallback passed');
+    console.log('Audio playback, saved mute, ambient loops, synth fallback and the single file passed');
   } finally {
     await page.close();
   }
