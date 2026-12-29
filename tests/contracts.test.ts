@@ -42,6 +42,25 @@ test('the low route rescues and revives once, even after a checkpoint retry', ()
   loadMission(s, 4);
   assert.equal(s.wipes + s.saved + s.revives, 0);
 });
+test('a shared screen credits every hero once and records one run', () => {
+  const s = run(5);
+  applyCmd(s, { c: 'join', slot: 1, hero: 'ton' });
+  Object.assign(s.players[1], { alive: true, hero: 'ton' });
+  for (const p of s.players.slice(0, 2)) Object.assign(p, { x: s.ex, y: s.ey });
+  s.players[0].hero = 'mags';
+  for (let i = 0; i < 500 && !s.result; i++) step(s, [0, 0]);
+  const f = s.result!,
+    seats = f.crew.map((p) => ({ slot: p.slot, joined: p.joined })),
+    profile = { book: bookFrom(undefined), cleared: [] as number[] };
+  assert.equal(f.crew.length, 2);
+  assert.equal(award(profile, f, seats), true);
+  assert.deepEqual(profile.book.mastery, { [f.crew[0].hero]: 1, [f.crew[1].hero]: 1 });
+  assert.equal(Object.keys(profile.book.runs).length, 1);
+  assert.deepEqual(profile.cleared, [5]);
+  const guest = { book: bookFrom(undefined), cleared: [] as number[] };
+  award(guest, f, [seats[1]]);
+  assert.deepEqual(guest.book.mastery, { [f.crew[1].hero]: 1 });
+});
 test('replaying with an experienced host credits only this win and participant', () => {
   const s = run(5);
   s.cleared = [1, 2, 5, 6];
@@ -50,11 +69,11 @@ test('replaying with an experienced host credits only this win and participant',
   step(s, [0]);
   const f = s.result!,
     profile = { book: bookFrom(undefined), cleared: [3] };
-  assert.equal(award(profile, f, 0, 123), false);
-  assert.equal(award(profile, f, 0, 0), true);
+  assert.equal(award(profile, f, [{ slot: 0, joined: 123 }]), false);
+  assert.equal(award(profile, f, [{ slot: 0, joined: 0 }]), true);
   assert.deepEqual(profile.cleared, [3, 5]);
-  award(profile, { ...f, elapsed: 900, deaths: 1 }, 0, 0);
-  award(profile, { ...f, assisted: true }, 0, 0);
+  award(profile, { ...f, elapsed: 900, deaths: 1 }, [{ slot: 0, joined: 0 }]);
+  award(profile, { ...f, assisted: true }, [{ slot: 0, joined: 0 }]);
   assert.equal(Object.keys(profile.book.runs).length, 2);
   assert.equal(Object.values(profile.book.runs)[0].best, 1);
   assert.deepEqual(bookFrom(JSON.parse(JSON.stringify(profile.book))), profile.book);

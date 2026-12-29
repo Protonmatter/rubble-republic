@@ -38,4 +38,7 @@ export const T = {
   GRATE: 23, CONCRETE: 24,
 } as const;
 export const SOLID = MATS.map((x) => x.solid);
+/** Man-made tiles. Only these topple; natural ground anchors them. */
+const NATURAL = new Set(['air', 'dirt', 'rock', 'bedrock', 'ladder', 'plank', 'ice', 'sand', 'spike', 'lava', 'acid', 'flesh', 'door']);
+export const BUILT = MATS.map((x) => !NATURAL.has(x.name));
 export const FLUID = MATS.map((x) => !!x.fluid);

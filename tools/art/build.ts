@@ -2,17 +2,20 @@
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { Px } from './px.ts';
-import { FOE_LOOK, FRAMES, HERO_LOOK, SLATE, hat, person, portrait, weapon } from './people.ts';
+import { FOE_LOOK, FRAMES, HERO_LOOK, SLATE, hat, person, portrait, tool, weapon } from './people.ts';
+import { RISE } from '../../src/client/theme.ts';
+import { DECOR } from './decor.ts';
 import { BOSS, CREATURES, POWER_ICON, PROPS, SHOT, boom, flame, slash, smoke } from './things.ts';
 import { BIOMES, THEME, TILES, WALLS, backdrop, cap, crack, fontSheet, logo } from './scenery.ts';
 import { MATS } from '../../src/sim/tiles.ts';
 const out = fileURLToPath(new URL('../../assets/', import.meta.url)); mkdirSync(out, { recursive: true });
 const items: { n: string; p: Px }[] = [], add = (n: string, p: Px) => { items.push({ n, p }); };
 
-for (const [k, L] of Object.entries(HERO_LOOK)) { FRAMES.forEach((f, i) => add(`h/${k}/${i}`, person(L, f))); add(`p/${k}`, portrait(L)); }
-add('p/slate', portrait(SLATE, true)); FRAMES.forEach((f, i) => add(`h/slate/${i}`, person(SLATE, f))); add('p/guard', portrait(FOE_LOOK.guard));
+for (const [k, L] of Object.entries(HERO_LOOK)) { FRAMES.forEach((f, i) => add(`h/${k}/${i}`, person(L, f, false, RISE[k] ?? 0))); add(`p/${k}`, portrait(L)); add(`m/${k}`, tool(k)); }
+add('p/slate', portrait(SLATE, true)); FRAMES.forEach((f, i) => add(`h/slate/${i}`, person(SLATE, f, false, RISE.slate))); add('p/guard', portrait(FOE_LOOK.guard));
 { const q = new Px(60, 60); q.box(8, 14, 44, 36, '#3a3f58').ell(24, 32, 12, 12, '#17111f').ell(24, 32, 9, 9, '#5a6480').ell(24, 32, 4, 4, '#17111f').rect(40, 20, 8, 3, '#ff4040').rect(40, 27, 8, 2, '#8c96ae').rect(40, 32, 8, 2, '#8c96ae').rect(40, 37, 8, 2, '#8c96ae').rect(44, 2, 2, 12, '#8c96ae').ell(45, 3, 3, 3, '#ff4040').outline(); add('p/radio', q); }
-for (const [k, L] of Object.entries(FOE_LOOK)) { ['idle0', 'run0', 'run1', 'run3', 'run4'].forEach((f, i) => add(`e/${k}/${i}`, person(L, f))); add(`e/${k}/5`, person(L, 'idle0', true)); }
+for (const [k, L] of Object.entries(FOE_LOOK)) { const z = RISE[k] ?? 0; ['idle0', 'run0', 'run1', 'run3', 'run4'].forEach((f, i) => add(`e/${k}/${i}`, person(L, f, false, z))); add(`e/${k}/5`, person(L, 'idle0', true, z)); ['flail0', 'flail1'].forEach((f, i) => add(`e/${k}/${6 + i}`, person(L, f, false, z))); }
+for (const [k, [w, h, n, d]] of Object.entries(DECOR)) for (let i = 0; i < n; i++) { const p = new Px(w, h); d(p, i); add(`d/${k}/${i}`, p.outline()); }
 for (const [k, d] of Object.entries(CREATURES)) for (let i = 0; i < 6; i++) { const p = new Px(48, 40); d(p, i ? (i - 1) % 4 : 0, i === 5); add(`e/${k}/${i}`, p.outline()); }
 for (const [k, d] of Object.entries(BOSS)) for (let i = 0; i < 4; i++) { const p = new Px(128, 120); d(p, i % 2 ? 1 : 0, i > 1); add(`b/${k}/${i}`, p.outline()); }
 for (const [k, [w, h, n, d]] of Object.entries(PROPS)) for (let i = 0; i < n; i++) { const p = new Px(w, h); d(p, i, false); add(`o/${k}/${i}`, k === 'lift' ? p : p.outline()); }
@@ -49,13 +52,15 @@ const sheet = (name: string, rows: string[][], cw: number, ch: number, z = 3, bg
 const H = Object.keys(HERO_LOOK), E = [...Object.keys(FOE_LOOK), ...Object.keys(CREATURES)];
 sheet('heroes', H.map((h) => FRAMES.map((_, i) => `h/${h}/${i}`)), 34, 34);
 sheet('portraits', [H.slice(0, 7).map((h) => `p/${h}`), [...H.slice(7), 'slate', 'radio'].map((h) => `p/${h}`)], 62, 62);
-const half = (a: string[]) => a.map((e) => [0, 1, 2, 3, 4, 5].map((i) => `e/${e}/${i}`));
+const half = (a: string[]) => a.map((e) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `e/${e}/${i}`));
 sheet('enemies-people', half(Object.keys(FOE_LOOK)), 34, 34); sheet('enemies-creatures', half(Object.keys(CREATURES)), 50, 42); void E;
 sheet('bosses', [0, 1, 2].map((r) => Object.keys(BOSS).slice(r * 3, r * 3 + 3).flatMap((b) => [`b/${b}/0`, `b/${b}/2`])), 130, 122, 2);
-sheet('props', [['cap/0', 'cap/1', 'cp/0', 'cp/1', 'spire/0', 'target/0', 'barrel/0', 'gas/0', 'crate/0'], ['key/0', 'key/1', 'key/2', 'sign/0', 'dart/0', 'boulder/0', 'icicle/0', 'vent/1', 'cart/0'], ['ship/0', 'portal/0', 'portal/1', 'portal/2', 'perk/0', 'hat/0', 'mechsuit/0', 'car/0', 'stand/1']].map((r) => r.map((n) => `o/${n}`)), 88, 102, 2);
+sheet('props', [['cap/0', 'cap/1', 'cp/0', 'cp/1', 'spire/0', 'target/0', 'barrel/0', 'gas/0', 'crate/0'], ['key/0', 'key/1', 'key/2', 'sign/0', 'dart/0', 'boulder/0', 'icicle/0', 'vent/1', 'cart/0'], ['ship/0', 'portal/0', 'portal/1', 'portal/2', 'perk/0', 'hat/0', 'mechsuit/0', 'car/0', 'stand/1'], ['load/0', 'load/1', 'load/2', 'load/3', 'tank/0', 'tank/1', 'roller/0', 'board/0', 'spore/0', 'anchor/0', 'spire/2']].map((r) => r.map((n) => `o/${n}`)), 88, 102, 2);
 const wp = ['rivet', 'nail', 'arc', 'pellet', 'lob', 'harpoon', 'saw', 'rico', 'shock', 'rail', 'beam', 'bean', 'flame', 'chain', 'bazooka', 'frost', 'laser', 'well', 'acid', 'buzz'];
 sheet('weapons', [wp.slice(0, 7), wp.slice(7, 14), wp.slice(14)].map((r) => r.map((n) => `w/${n}`)).concat([Object.keys(POWER_ICON).map((n) => `i/${n}`), ['cone', 'crown', 'pan', 'propeller', 'plant', 'halo'].map((n) => `hat/${n}`)]), 32, 20, 5);
 const sk = Object.keys(SHOT); sheet('shots', [0, 1, 2, 3, 4].map((r) => sk.slice(r * 8, r * 8 + 8).map((n) => `s/${n}/0`)).concat([[0, 1, 2, 3, 4, 5].map((i) => `fx/fire/${i}`)]), 28, 28, 4); sheet('explosion', [[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `fx/boom/${i}`)], 74, 74, 2);
+sheet('tools', [H.slice(0, 7), H.slice(7)].map((q) => q.map((h) => `m/${h}`)), 32, 28, 5);
+sheet('decor', Array.from({ length: Math.ceil(Object.keys(DECOR).length / 9) }, (_, j) => Object.keys(DECOR).slice(j * 9, j * 9 + 9).map((k) => `d/${k}/0`)), 52, 46, 3);
 sheet('logo', [['logo']], 340, 120, 3, '#4a2f58');
 sheet('tiles', [...BIOMES.map((b) => ['dirt', 'rock', 'brick'].flatMap((k) => [0, 1, 2, 3].map((v) => `t/${b}/${k}/${v}`))), Object.keys(TILES).filter((k) => !['dirt', 'rock', 'brick'].includes(k)).map((k) => `t/${k}/0`)], 18, 18, 4);
 console.log(`${items.length} sprites, atlas ${atlas.w}x${atlas.h}`);

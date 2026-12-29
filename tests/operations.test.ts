@@ -31,7 +31,7 @@ test('weekly job rolls on Monday UTC and old weeks stay separate', () => {
   const s = job('weekly'),
     f = finish(s),
     profile = { book: bookFrom(null), cleared: [5] };
-  award(profile, f, 0, 0);
+  award(profile, f, [{ slot: 0, joined: 0 }]);
   assert.deepEqual(profile.cleared, [5]);
   assert.ok(Object.keys(profile.book.runs)[0].startsWith(week.key + '/'));
   assert.equal(s.job, null);
@@ -105,7 +105,7 @@ test('construction grid validates, survives retry and cannot earn medals', () =>
   applyCmd(s, { c: 'retry' });
   assert.deepEqual(s.t, before);
   const profile = { book: bookFrom(null), cleared: [] };
-  assert.equal(award(profile, finish(s), 0, 0), false);
+  assert.equal(award(profile, finish(s), [{ slot: 0, joined: 0 }]), false);
   assert.deepEqual(profile.book, bookFrom(null));
 });
 test('weekly kit ignores hub perks, and going home restores the original rules and seed', () => {

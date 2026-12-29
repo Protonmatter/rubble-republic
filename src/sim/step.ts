@@ -1,12 +1,12 @@
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
-import { B, emit, type Mods, type Prop, type Rules, type State } from './state.ts';
+import { B, emit, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
 import { levelFor, RUSH, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
-import { settle, stepFires, stepGroups, stepRegrow } from './world.ts';
-import { hitPlayer, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
-import { newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
+import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
+import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
+import { bufferActions, newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
 import { spawnEnemy, stepEnemies } from './enemies.ts';
 import { openGate, stepPicks, stepProps } from './props.ts';
 import { ENEMIES } from '../content/enemies.ts';
@@ -26,6 +26,7 @@ const NOMODS: Mods = { grav: 1, dark: false, wind: 0, ice: false, weather: '' };
 const PROP_SIZE: Record<string, [number, number, number]> = {
   cap: [12, 16, 1], cp: [10, 40, 1], spire: [30, 90, 1], target: [26, 34, 16], barrel: [12, 16, 3], gas: [9, 18, 2], crate: [16, 16, 4], key: [12, 14, 1], gate: [16, 48, 1],
   sign: [16, 16, 1], dart: [16, 14, 1], boulder: [28, 28, 40], laser: [6, 64, 1], train: [230, 40, 1], icicle: [8, 16, 1], vent: [24, 120, 1], cart: [28, 18, 1], ship: [60, 44, 1],
+  load: [30, 24, 3], tank: [34, 30, 6], roller: [26, 22, 2],
   portal: [26, 36, 1], stand: [20, 34, 1], perk: [22, 34, 1], hat: [22, 34, 1], mechsuit: [22, 32, 1],
 };
 
@@ -39,7 +40,7 @@ export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: num
     ...emptyStats, job:null, homeRules:rules, homeSeed:seed, runTicks:0, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
     W: 0, H: 0, t: new Uint8Array(0), hp: new Uint8Array(0), bg: new Uint8Array(0), players: [0, 1, 2, 3].map(newPlayer), ents: [], shots: [], picks: [], props: [], groups: [], fires: [], blasts: [], plats: [],
     dq: [], regrow: [], goal: '', need: 0, done: 0, goalDone: false, timer: 0, bossOn: false, outT: 0, sx: 0, sy: 0, ex: 0, ey: 0, cp: -1, cpx: 0, cpy: 0,
-    chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0,
+    chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0, stop: 0, stopAt: -99,
   };
   loadMission(s, 0);
   return s;
@@ -63,11 +64,15 @@ export function loadMission(s: State, id: number, cp = -1): void {
   s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
   s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
   s.hp = new Uint8Array(b.t.length); for (let i = 0; i < b.t.length; i++) s.hp[i] = MATS[b.t[i]].hp;
+  s.stop = 0; s.stopAt = s.tick - 99;
   s.ents = []; s.shots = []; s.picks = []; s.props = []; s.groups = []; s.fires = []; s.blasts = []; s.dq = []; s.regrow = []; s.nid = 1;
   s.rng = (s.seed ^ Math.imul(id + 1, 2654435761)) | 0;
   s.plats = b.plats.map((p, i) => ({ id: i + 1, x: p.x * TS, y: p.y * TS, w: p.w * TS, ax: p.x * TS, ay: p.y * TS, bx: p.bx * TS, by: p.by * TS, spd: p.spd, dir: 1, vx: 0, vy: 0, wait: 0, k: p.k }));
   s.goal = b.goal; s.need = b.need; s.done = 0; s.goalDone = false; s.timer = 0; s.bossOn = false; s.outT = 0; s.slow = 0; s.vote = 0; s.voteT = 0;
-  s.mods = b.mods; s.waves = b.waves; s.wi = 0;
+  s.mods = b.mods;
+  // Mission and operation builders can append waves independently. Dispatch in time order.
+  s.waves = b.waves.sort((a, b) => a.t - b.t);
+  s.wi = 0;
   s.sx = b.start.x * TS + 8; s.sy = b.start.y * TS; s.ex = b.exit.x * TS + 8; s.ey = b.exit.y * TS; s.cp = cp; s.cpx = s.sx; s.cpy = s.sy;
   let n = 0;
   for (const q of b.props) {
@@ -80,7 +85,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
     s.props.push(o);
   }
   if (b.goal === 'escape') addShip(s);
-  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); if (ENEMIES[e.k].boss) o.t = 60; }
+  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) o.t = 60; }
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
@@ -143,6 +148,7 @@ function restart(s: State): void {
     return !!old || !['cap','key','gate','target','booth'].includes(o.k);
   });
   if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
+  if (s.goal === 'hunt') s.ents = s.ents.filter(e => !e.mark || ents.some(old => old.id === e.id && old.hp > 0));
   s.done = done;
   if (!goalDone) return;
   s.goalDone = true;
@@ -167,6 +173,11 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
     }
     return stepWon(s, pressed);
   }
+  if (s.stop > 0) {
+    for (const p of s.players) if (p.on && p.alive && !p.out) bufferActions(p, inputs[p.slot] | 0);
+    s.stop--;
+    return;
+  }
   s.time++;
   if (s.slow > 0) s.slow--;
   stepPlats(s);
@@ -186,6 +197,7 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
 }
 
 function crush(s: State, g: State['groups'][number], vy: number): void {
+  if (g.tip) return sweep(s, g);
   const x0 = g.x0 * TS, x1 = (g.x1 + 1) * TS, y0 = g.y0 * TS + g.off, y1 = (g.y1 + 1) * TS + g.off;
   const over = (x: number, y: number, w: number, h: number): boolean => {
     if (x + w / 2 <= x0 || x - w / 2 >= x1 || y <= y0 || y - h >= y1) return false;
@@ -194,7 +206,8 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
     return false;
   };
   if (vy < 1.6 || g.cells.length < 12) return; // One or two loose tiles bounce off.
-  for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
+  // A ceiling that has only just let go does not kill the hero touching it. There is a moment to get out.
+  if (g.off >= 13) for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', -1, 0); }
   for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
     s.contract = s.goal !== 'demolition' || s.saved===2;
@@ -203,6 +216,20 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
   }
   for (const o of s.props) if ((o.k === 'barrel' || o.k === 'gas' || o.k === 'crate') && over(o.x, o.y, o.w, o.h)) o.hp = 0;
 }
+/** Everything under the arc of a toppling structure. Harmless for the first moments, so people can move. */
+function sweep(s: State, g: Group): void {
+  if (g.ang < 26) return;
+  const under = (x: number, y: number, w: number, h: number): boolean => {
+    for (let n = 0; n < g.cells.length; n += 4) { const [cx, cy] = tipAt(g, n); if (Math.abs(cx - x) < w / 2 + 6 && cy + 6 > y - h && cy - 6 < y && tipSpeed(g, cx, cy) > 1.1) return true; }
+    return false;
+  };
+  for (const p of s.players) if (p.on && p.alive && p.inv <= 0 && under(p.x, p.y, pw(p) - 3, ph(p))) hitPlayer(s, p, 'crush', g.tip);
+  let by = -1, near = 400;
+  for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - g.px) < near) { near = Math.abs(p.x - g.px); by = p.slot; }
+  for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && e.toss <= 0 && !e.held && e.hurt <= 0 && under(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 9 : 12, 'crush', by, g.tip); }
+  for (const o of s.props) if (SMASHABLE.has(o.k) && o.hp > 0 && under(o.x, o.y, o.w, Math.min(o.h, 30))) hitProp(s, o, 40, by, g.tip);
+}
+const SMASHABLE = new Set(['barrel', 'gas', 'crate', 'tank', 'roller', 'target', 'load']);
 
 function stepPlats(s: State): void {
   for (const p of s.plats) {
@@ -237,6 +264,7 @@ function stepGoal(s: State): void {
   if (!s.goalDone) {
     if (s.goal === 'boss') { if (s.bossOn && !s.ents.some((e) => ENEMIES[e.k].boss && e.hp > 0)) s.done = s.need; }
     else if (s.goal === 'nests') s.done = s.need - s.ents.filter((e) => e.k === 'nest').length;
+    else if (s.goal === 'hunt') s.done = s.need - s.ents.filter((e) => e.mark && e.hp > 0).length;
     else if (s.goal === 'survive') s.done = Math.min(s.need, Math.floor(s.timer / 60));
     if (s.goal !== 'escape' && s.done >= s.need) {
       s.goalDone = true; addShip(s); emit(s, 'goal', s.ex, s.ey);
@@ -273,6 +301,7 @@ function stepChaser(s: State): void {
   const hit = (x: number, y: number) => (up ? y > s.chP + 6 : d > 0 ? x < s.chP - 4 : x > s.chP + 4);
   for (const p of live) if (hit(p.x, p.y)) { p.inv = 0; killPlayer(s, p, s.chK === 'acid' ? 'acid' : s.chK === 'lava' ? 'fire' : 'crush'); }
   for (const e of s.ents) if (!ENEMIES[e.k].boss && hit(e.x, e.y)) e.hp = 0;
+  if (!up && s.tick % 6 === 0) flatten(s, Math.floor(s.chP / TS), d);
   s.ents = s.ents.filter((e) => e.hp > 0);
 }
 

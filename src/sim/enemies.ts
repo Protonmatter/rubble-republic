@@ -1,9 +1,9 @@
 // Enemy perception and behaviour. Data lives in content/enemies.ts.
 import { TS, approach, clamp, len, rnd, sign } from './math.ts';
 import { MATS } from './tiles.ts';
-import { emit, type Enemy, type Player, type State } from './state.ts';
-import { HIT, los, moveBody, solidPx, tileAt } from './world.ts';
-import { aim, has, hitPlayer, hurtEnemy, killEnemy, ph, pw, shoot } from './combat.ts';
+import { emit, freeze, type Enemy, type Player, type State } from './state.ts';
+import { HIT, damageTile, los, moveBody, solidPx, tileAt } from './world.ts';
+import { WILD, aim, has, hitPlayer, hurtEnemy, killEnemy, ph, pw, shoot } from './combat.ts';
 import { ENEMIES, type EnemyDef } from '../content/enemies.ts';
 import { SHOTS } from '../content/weapons.ts';
 import { stepBoss } from './bosses.ts';
@@ -15,8 +15,9 @@ export function spawnEnemy(s: State, k: string, x: number, y: number, face = -1)
   const hp = d.boss ? Math.round(d.hp * (1 + 0.55 * (n - 1)) * (s.rules.diff === 0 ? 0.75 : s.rules.diff === 2 ? 1.2 : 1)) : d.hp;
   const e: Enemy = {
     id: s.nid++, k, x, y, vx: 0, vy: 0, ground: false, plat: 0, hp, max: hp, face, al: 0, lost: 0, cool: 40, burst: 0, t: Math.floor(rnd(s) * 90), st: 0,
-    froz: 0, stun: 0, burn: 0, cloak: d.ai === 'cloaker', down: 0, a: 0, b: d.boss ? y : 0, hurt: 0, src: d.boss ? x : 0,
+    froz: 0, stun: 0, burn: 0, cloak: d.ai === 'cloaker', down: 0, a: 0, b: d.boss ? y : 0, hurt: 0, src: d.boss ? x : 0, fear: 0, run: 0, toss: 0, by: -1, held: 0, mark: false,
   };
+  if (d.ai === 'dummy') { e.rackX = x; e.rackY = y; }
   s.ents.push(e);
   return e;
 }
@@ -24,7 +25,7 @@ export function spawnEnemy(s: State, k: string, x: number, y: number, face = -1)
 const seen = (s: State, e: Enemy, d: EnemyDef, p: Player): boolean => {
   if (p.cloak > 0) return false;
   const dx = p.x - e.x, dy = p.y - e.y, q = len(dx, dy);
-  if (q > (d.range ?? 200) * 1.25) return false;
+  if (q > Math.min(300, (d.range ?? 200) * 1.25)) return false; // Nobody shoots from beyond the edge of the screen.
   if (e.al === 0 && q > 56 && sign(dx) !== e.face && !d.fly) return false;
   return q < 26 || los(s, e.x, e.y - d.h * 0.7, p.x, p.y - ph(p) / 2);
 };
@@ -42,11 +43,23 @@ export function stepEnemies(s: State): void {
     if (e.hp <= 0) continue;
     const d = ENEMIES[e.k];
     if (e.hurt > 0) e.hurt--;
+    if (e.held) { const q = s.players[e.held - 1]; if (q.on && q.alive && q.hold === e.id) continue; e.held = 0; }
+    if (e.toss > 0) {
+      flight(s, e, d);
+      if (d.ai === 'dummy') e.st = 60;
+      continue;
+    }
+    // Return thrown targets even if the crew has left the range. Keep their entity IDs.
+    if (d.ai === 'dummy' && e.st > 0 && --e.st === 0) {
+      e.x = e.rackX!; e.y = e.rackY!; e.hp = e.max;
+      e.vx = e.vy = e.stun = e.froz = e.burn = e.plat = 0;
+      e.by = -1;
+    }
     const p = nearest(s, e.x, e.y);
     const wake = d.boss ? s.bossOn : !!p && Math.abs(p.x - e.x) < 440 && Math.abs(p.y - e.y) < 300;
     if (!wake && (e.ground || d.fly || d.ai === 'nest')) continue;
     if (slow) continue;
-    if (e.burn > 0) { e.burn--; if (e.burn % 26 === 0) { e.hp -= d.boss ? 0 : 1; emit(s, 'singe', e.x, e.y - 8); if (e.hp <= 0) { killEnemy(s, e, 'fire', -1, 0); continue; } } }
+    if (e.burn > 0) { if (d.fear && e.fear < 6) { if (!e.fear) emit(s, 'panic', e.x, e.y - 20, { k: e.k }); e.fear = 24; e.run = e.run || -e.face; } e.burn--; if (e.burn % 26 === 0) { e.hp -= d.boss ? 0 : 1; emit(s, 'singe', e.x, e.y - 8); if (e.hp <= 0) { killEnemy(s, e, 'fire', -1, 0); continue; } } }
     for (const f of s.fires) if (!d.boss && Math.abs(f.x * TS + 8 - e.x) < 12 && Math.abs(f.y * TS + 12 - e.y) < 12) { if (d.res?.fire !== 0 && !d.mech) e.burn = Math.max(e.burn, 60); break; }
     if (e.down > 0) { if (--e.down === 0) { emit(s, 'rise', e.x, e.y); } e.vx = approach(e.vx, 0, 0.15); e.vy = Math.min(e.vy + 0.29 * s.mods.grav, 6.5); moveBody(s, e, d.w, d.h); continue; }
     if (e.froz > 0 || e.stun > 0) {
@@ -56,7 +69,7 @@ export function stepEnemies(s: State): void {
       if (!d.boss) continue;
     }
     if (d.boss) { if (p) stepBoss(s, e, d, p); touchPlayers(s, e, d); continue; }
-    if (p) think(s, e, d, p, react);
+    if (e.fear > 0) flee(s, e, d); else if (p) think(s, e, d, p, react);
     if (d.fly && !(e.k === 'jet' && e.stun > 0)) { e.x += e.vx; e.y += e.vy; if (solidPx(s, e.x, e.y - 4) || solidPx(s, e.x, e.y - d.h)) { e.x -= e.vx; e.y -= e.vy; e.vx *= -0.7; e.vy = e.vy > 0 ? -0.8 : 0.8; if (solidPx(s, e.x, e.y - d.h / 2)) e.y -= 1; } }
     else if (d.ai !== 'nest' && !(d.ai === 'burrow' && e.st === 1) && d.ai !== 'crawler') {
       e.vy = Math.min(e.vy + 0.29 * s.mods.grav, 6.5);
@@ -72,6 +85,48 @@ export function stepEnemies(s: State): void {
     touchPlayers(s, e, d);
   }
   s.ents = s.ents.filter((e) => e.hp > 0);
+}
+
+/** Someone thrown or knocked off a height. Hurts whatever is hit. */
+function flight(s: State, e: Enemy, d: EnemyDef): void {
+  e.toss--;
+  const vx = e.vx, vy = e.vy + 0.27 * s.mods.grav, v = len(vx, vy), dir = sign(vx) || e.face;
+  e.vy = Math.min(vy, 7.5);
+  const hit = moveBody(s, e, d.w, d.h);
+  if (e.burn > 0) e.burn--;
+  if (v > 2.4) for (const o of s.ents) {
+    const f = ENEMIES[o.k];
+    if (o === e || o.hp <= 0 || o.held || o.down > 0 || o.hurt > 0 || Math.abs(o.x - e.x) > (d.w + f.w) / 2 + 2 || o.y < e.y - d.h || o.y - f.h > e.y) continue;
+    emit(s, 'smack', e.x, e.y - 8);
+    hurtEnemy(s, o, 5, 'crush', e.by, dir);
+    if (o.hp > 0 && f.light) { o.toss = 40; o.by = e.by; o.vx = vx * 0.6; o.vy = -2.4; o.ground = false; }
+    freeze(s, 3);
+    hurtEnemy(s, e, 2, 'crush', e.by, -dir);
+    if (e.hp <= 0) return;
+  }
+  let slam = 0;
+  if (hit & (HIT.L | HIT.R) && Math.abs(vx) > 2.2) {
+    for (const y of [4, 12]) damageTile(s, Math.floor((e.x + dir * (d.w / 2 + 3)) / TS), Math.floor((e.y - y) / TS), 3, 'crush', e.by);
+    e.vx = -dir * 1.2; slam = 4;
+  }
+  if (hit & HIT.DOWN) { if (vy > 4.8 || Math.abs(vx) > 4) slam = 4; e.toss = 0; e.stun = 46; e.vx = vx * 0.4; }
+  if (slam) { emit(s, 'smack', e.x, e.y - 8); hurtEnemy(s, e, slam, 'crush', e.by, dir); }
+  if (e.y > s.H * TS + 40) killEnemy(s, e, 'crush', e.by, 0);
+}
+/** Blind panic: runs from the cause, ignores ledges, trips, and fires at nothing in particular. */
+function flee(s: State, e: Enemy, d: EnemyDef): void {
+  if (--e.fear <= 0) { e.vx *= 0.5; e.run = 0; return; }
+  if (e.a) { e.a = 0; e.run = -e.run; }
+  e.face = e.run || 1; e.t++;
+  if (!e.ground) return;
+  e.vx = approach(e.vx, e.face * (1.1 + d.spd * 0.9), 0.22);
+  if (e.fear % 30 === 0 && rnd(s) < 0.16) { e.stun = 38; e.vy = -1.8; emit(s, 'trip', e.x, e.y); return; }
+  if (d.shot && e.fear % 19 === 7 && rnd(s) < 0.45) {
+    const f = rnd(s) < 0.5 ? 1 : -1, k = d.shot === 'eflame' || d.shot === 'erocket' || d.shot === 'egrenade' ? 'epellet' : d.shot;
+    shoot(s, k, e.x + f * 8, e.y - d.h * 0.6, f * SHOTS[k].spd, (rnd(s) - 0.6) * 2.4, WILD);
+    s.shots[s.shots.length - 1].last = e.id;
+    emit(s, 'eshot', e.x + f * 8, e.y - d.h * 0.6, { k, d: f });
+  }
 }
 
 function touchPlayers(s: State, e: Enemy, d: EnemyDef): void {
@@ -106,7 +161,7 @@ function think(s: State, e: Enemy, d: EnemyDef, p: Player, rm: number): void {
   const react = Math.round((d.react ?? 30) * rm), dx = p.x - e.x, dy = p.y - e.y, q = len(dx, dy), dir = sign(dx) || 1;
   const see = seen(s, e, d, p);
   if (d.ai === 'dummy') { e.vx = approach(e.vx, 0, 0.2); return; }
-  if (see) { if (e.al === 0) { emit(s, 'alert', e.x, e.y - d.h - 6); } if (e.al < react) e.al++; e.lost = 0; }
+  if (see) { if (e.al === 0) { emit(s, 'alert', e.x, e.y - d.h - 6); if (d.fear && e.ground) e.vy = -2; } if (e.al < react) e.al++; e.lost = 0; }
   else if (e.al > 0 && ++e.lost > 200) { e.al = 0; e.lost = 0; }
   const hot = e.al >= react;
   if (e.cool > 0) e.cool--;

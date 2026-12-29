@@ -68,3 +68,52 @@ The [implementation plan](superpowers/plans/2026-12-29-demolition-playtest.md) r
 - Two packaged Linux x64 instances joined the same room. Leaving the built-in server closed the session and returned the guest to the title. The five other native platforms still need their matrix runs.
 - A clean Docker build failed during the npm install step here. Mounting the local package cache for an offline install allowed the same build and runtime to be tested. The health endpoint initially worked while root-owned assets returned 404 under the unprivileged server. The runtime now grants read access. The page, script, stylesheet, atlas and font all returned 200.
 - Both workflow files were parsed locally. Tagged builds now stage artifacts before the six native checks. Only the final publish job has write permission. GitHub Actions, real internet sessions, hardware input, listening tests and human playtests remain outstanding.
+
+## 2026-12-29 weight and chaos
+
+The [design](superpowers/specs/2026-12-29-weight-and-chaos-design.md) answers the note that shooting, reactions, impact, levels and chain reactions felt flat.
+
+What changed:
+
+- **Structures topple.** Cut the feet on one side and the whole thing turns about the last foot, sweeps through what is in the way and sets off the next one.
+- **Chain props.** Loads on ropes, gas tanks that jet before they blow, pipe racks that roll, and a survey spire that falls after its charge.
+- **People react.** Staff panic, trip, get thrown and hit each other. Office temps, porters and landlords are new.
+- **Fourteen melees**, each with its own tool, reach and effect. Hold to lift, let go to throw.
+- **Every mission** has a set piece, a crowd and, in several, a different goal. Mission 7 is now a hunt.
+- **Picture.** Closer camera with look-ahead, distinct outlines for every hero and enemy, a run of their own for every hero, tumbling bodies, blood and soot that stay on the tiles, tracers, bigger muzzle flashes and explosions, camera punch, furniture and plants.
+- **Interface.** Hero cards, drawn site plans, goal wording that names the thing to break, and a lower-profile mission banner.
+
+Bugs found on the way:
+
+- A billboard that broke by falling, or was hit late in a tick, vanished without being counted. That could leave a mission impossible to finish. Fixed, with a test.
+- Only the first local player earned hero mastery on a shared screen. Fixed, with a test.
+- Loose ceilings killed heroes who merely touched them. A straight fall must now drop 13 px first.
+- The bot followed stale routes while bouncing on a cap. It now walks off and replans.
+- Mission 19 asked for near-perfect jumps between its rest pylons. They are wider and closer, and three drones and a sniper are gone.
+
+Measured on the build container:
+
+- 115 tests pass. The bot finishes 32 of 32 missions at the CI settings, each on the first try.
+- Normal with 3 lives, one bot, three seeds: 27, 24 and 26 of 32 on the first try. After four tries each seed missed one mission (21, 30 and 28). Two bots: 28 first time, all 32 within four tries.
+- A step takes 0.15 ms or less at the 99th percentile. Rare single steps reach 20 to 35 ms with four processes running.
+- In Chromium with software rendering, a three-tower collapse and twelve overlapping blasts both held 60 frames per second. No frame took longer than 34 ms.
+- The menu playtest, the three-browser online run and two packaged Linux x64 copies playing together all pass. Ten shared state hashes matched.
+
+Not verified: sound by ear, physical gamepads and phones, real internet play, the macOS, Windows and Linux arm64 packages, and how it feels to a person.
+
+## 2026-12-29 backflips and blasts out of sight
+
+Playtest notes: a special thrown and then left behind seemed to vanish without exploding, and heroes need a second jump.
+
+- **What was wrong.** A survey threw every lobbed special from many spots in 31 missions while walking away. All 445 sticks of dynamite went off, but off screen there was nothing to see and the sound was faint. Three cases really did end in silence: bottles, bombs and rockets that ran out of flight time in the air, and anything that fell out of the bottom of the map.
+- **Now** nothing explosive fizzles. Lobbed ones fall until they land, the rest burst where they are. Your own live charge shows at the edge of the picture with its fuse, and its blast lights up that edge, shakes the view and stays loud.
+- **Backflip.** Every hero can jump once more in mid-air, drawn as a full backwards turn. Hook gets a third jump and Whisper a dash after the flip. A press just before landing still counts as a normal jump. Hold Down to skip the flip.
+- The protocol is now 4. Six tests cover both changes.
+- 121 tests pass. The bot finishes 32 of 32 at the CI settings, 29 on the first try (11, 17 and 32 took two). On Normal with 3 lives, one bot and one seed, it cleared 25 first time and missed two after four tries. Mission 11 failed 4 of 8 single tries against 3 of 8 before the change.
+
+## 2026-12-29 PR 3 regression checks
+
+- Cutting a crane rope no longer swallows an impact explosion. A porter's lit bottle survives the blast that releases it. Reinforcements arrive in time order, and distant debris is culled again.
+- Hit freeze pauses hazard clocks and keeps short button presses through rollback. The practice targets can be grabbed, thrown and used again. Hosts, guests and the relay now use protocol 5.
+- Missions 21, 30 and 32 have checkpoints on the approach to the fight. The lift in 28 moves faster and two overlapping drone attacks are gone.
+- All 150 tests passed locally. On Normal with three reserves, the default seeds and up to four 300-second attempts per mission, solo bots went from 30 to 32 clears and pairs from 31 to 32. First attempts improved from 25 to 29 solo and from 29 to 30 in pairs. These runs measure bot completion. Human playtesting is still needed.

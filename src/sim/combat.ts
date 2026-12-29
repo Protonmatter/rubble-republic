@@ -1,12 +1,16 @@
 // Damage rules, explosions and projectiles. See RR-0001 section 4.
 import { TS, len, sign, rnd, clamp, icos, isin } from './math.ts';
 import { MATS, T } from './tiles.ts';
-import { emit, type Enemy, type Player, type State } from './state.ts';
-import { blastTiles, damageTile, ignite, solidPx, tileAt } from './world.ts';
+import { emit, freeze, type Enemy, type Player, type Prop, type State } from './state.ts';
+import { blastTiles, damageTile, ignite, scare, solidPx, tileAt } from './world.ts';
 import { SHOTS, type Dmg } from '../content/weapons.ts';
 import { HERO } from '../content/heroes.ts';
 import { ENEMIES } from '../content/enemies.ts';
 
+/** Owner of a panicked shot. It hurts anyone. */
+export const WILD = -3;
+/** Props that react to shots and blasts. */
+export const SHOOTABLE = new Set(['barrel', 'gas', 'target', 'crate', 'load', 'tank', 'roller']);
 export const PW = 10, PH = 15, MW = 18, MH = 28;
 export const pw = (p: Player): number => (p.mech > 0 ? MW : PW);
 export const ph = (p: Player): number => (p.mech > 0 ? MH : PH);
@@ -55,6 +59,10 @@ export function killEnemy(s: State, e: Enemy, type: Dmg, own: number, dir: numbe
     for (let i = 0; i < 14; i++) s.blasts.push({ x: e.x + (rnd(s) - 0.5) * def.w * 1.3, y: e.y - rnd(s) * def.h, r: 26, d: 4, own: 9, t: 6 + i * 7 });
     s.shots = s.shots.filter((q) => q.own >= 0);
   } else if (def.mech || e.k === 'jet') s.blasts.push({ x: e.x, y: e.y - def.h / 2, r: def.hp > 20 ? 44 : 22, d: 5, own: 9, t: 4 });
+  if (e.k === 'porter') s.props.push({ id: s.nid++, k: 'gas', x: e.x, y: e.y - 6, vx: 0, vy: 0, ground: false, plat: 0, t: 70, hp: 1, n: -1, w: 9, h: 18, s: '', on: true });
+  if (own >= 0 && (type === 'melee' || type === 'crush')) freeze(s, 2);
+  if (def.boss) freeze(s, 5);
+  if (!def.mech) scare(s, e.x, e.y - 8, 74, 70);
   if (e.k === 'bomber') s.blasts.push({ x: e.x, y: e.y - 8, r: 40, d: 9, own: 9, t: 5 });
   if (e.k === 'payloader' && rnd(s) < 0.5) s.picks.push({ id: s.nid++, k: 'shield', x: e.x, y: e.y - 12, vy: -3, t: 0 });
 }
@@ -80,12 +88,13 @@ export function hitPlayer(s: State, p: Player, type: Dmg, dir = 0): boolean {
 }
 export function killPlayer(s: State, p: Player, type: Dmg, dir = 0): void {
   if (!p.alive) return;
-  p.alive = false; p.deadT = 72; p.deaths++; s.deaths++; p.streak = 0; p.mech = 0; p.gun = ''; p.ammo = 0; p.jet = 0; p.over = 0; p.rush = 0; p.cloak = 0; p.shield = false; p.grap = 0; p.quake = false; p.burn = 0;
+  p.alive = false; p.deadT = 72; p.deaths++; s.deaths++; p.streak = 0; p.mech = 0; p.gun = ''; p.ammo = 0; p.jet = 0; p.over = 0; p.rush = 0; p.cloak = 0; p.shield = false; p.grap = 0; p.quake = false; p.burn = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
+  freeze(s, 3);
   emit(s, 'pdie', p.x, p.y - 8, { slot: p.slot, h: p.hero, d: dir, ty: type });
 }
 
 export function explode(s: State, x: number, y: number, r: number, d: number, own: number): void {
-  emit(s, 'boom', x, y, { r });
+  emit(s, 'boom', x, y, { r, own });
   blastTiles(s, x, y, r, d, own);
   for (const e of s.ents) {
     const def = ENEMIES[e.k], cx = clamp(x, e.x - def.w / 2, e.x + def.w / 2), cy = clamp(y, e.y - def.h, e.y), q = len(cx - x, cy - y);
@@ -102,13 +111,26 @@ export function explode(s: State, x: number, y: number, r: number, d: number, ow
     if ((own >= 0 && own < 4 && s.rules.diff < 2) || own === 9 || has(p, 'blastproof')) { if (q > 1) { p.vx += ((p.x - x) / q) * 2.4; p.vy = Math.min(p.vy, -2.2); } continue; }
     if (q < r * 0.82) hitPlayer(s, p, 'blast', sign(p.x - x));
   }
-  for (const o of s.props) if (len(o.x - x, o.y - 8 - y) < r + 8) hitProp(s, o, Math.max(1, d), own);
+  for (const o of s.props) if (len(o.x - x, o.y - 8 - y) < r + 8) hitProp(s, o, Math.max(1, d), own, sign(o.x - x));
+  scare(s, x, y, r + 90, 100);
+  if (r >= 40 && s.players.some((p) => p.on && p.alive && len(p.x - x, p.y - y) < 230)) freeze(s, 3);
 }
 
-export function hitProp(s: State, o: State['props'][number], d: number, own: number): void {
+export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1): void {
   if (o.hp <= 0) return;
-  if (o.k === 'barrel' || o.k === 'gas' || o.k === 'target' || o.k === 'crate') {
+  if (SHOOTABLE.has(o.k)) {
+    // A porter's lit bottle is already in the blast that killed its carrier.
+    // Let its flight end on contact or fuse expiry, even through overlapping blasts.
+    if (o.on && (o.k === 'gas' || o.k === 'load' || o.k === 'tank' || o.k === 'roller')) return;
     o.hp -= d;
+    if (o.k === 'load' || o.k === 'tank' || o.k === 'roller') {
+      if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 12); return; }
+      o.on = true; o.hp = 1; o.n = own;
+      if (o.k === 'load') emit(s, 'snap', o.x, o.y - o.h - 6);
+      else if (o.k === 'tank') { o.t = 44; emit(s, 'hiss', o.x, o.y); }
+      else { o.vx = (dir || 1) * 1.2; o.t = 260; emit(s, 'snap', o.x, o.y - 10); }
+      return;
+    }
     if (o.k === 'gas' && !o.on) { o.on = true; o.t = 70; o.hp = 1; emit(s, 'hiss', o.x, o.y); return; }
     if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 8); return; }
     o.n = own; // Consumed by stepProps, which spawns the effect.
@@ -163,9 +185,10 @@ export function stepShots(s: State): void {
               hitPlayer(s, p, d.type, sign(q.vx)); if (!d.pierce) dead = true;
             }
           }
-        } else {
+        }
+        if (!dead && (q.own >= 0 || q.own === WILD)) {
           for (const e of s.ents) {
-            if (e.hp <= 0 || e.down > 0 || e.id === q.last) continue;
+            if (e.hp <= 0 || e.down > 0 || e.held || e.id === q.last) continue;
             const f = ENEMIES[e.k];
             if (Math.abs(e.x - q.x) > f.w / 2 + d.size / 2 || q.y < e.y - f.h - d.size / 2 || q.y > e.y + d.size / 2) continue;
             if (f.ai === 'shield' && e.froz <= 0 && e.stun <= 0 && (d.type === 'bullet' || d.type === 'melee') && !d.ghost && sign(q.vx) === -e.face) {
@@ -181,17 +204,25 @@ export function stepShots(s: State): void {
             if (++q.hits > (d.pierce ?? 0)) { dead = true; break; }
           }
           if (!dead) for (const o of s.props) {
-            if ((o.k === 'barrel' || o.k === 'gas' || o.k === 'target' || o.k === 'crate') && o.hp > 0 && Math.abs(o.x - q.x) < o.w / 2 + 2 && q.y > o.y - o.h && q.y < o.y) {
-              if (d.blast && !d.fuse) boom = true; else if (!d.fuse) hitProp(s, o, Math.max(1, d.dmg * q.mul), q.own);
+            if (o.k === 'load' && !o.on && o.hp > 0 && Math.abs(o.x - q.x) < 6 && q.y <= o.y - o.h && q.y > o.y - o.h - o.t) {
+              hitProp(s, o, 99, q.own);
+              if (d.fuse || d.pierce) continue;
+              dead = true;
+              boom = !!d.blast;
+              break;
+            }
+            if (SHOOTABLE.has(o.k) && o.hp > 0 && (!o.on || o.k === 'barrel') && Math.abs(o.x - q.x) < o.w / 2 + 2 && q.y > o.y - o.h && q.y < o.y) {
+              if (d.blast && !d.fuse) boom = true; else if (!d.fuse) hitProp(s, o, Math.max(1, d.dmg * q.mul), q.own, sign(q.vx));
               if (!d.pierce && !d.fuse) { dead = true; break; }
             }
           }
         }
-        if (q.y > s.H * TS + 40 || q.x < 0 || q.x > s.W * TS || q.y < -400) dead = true;
+        if (q.y > s.H * TS + 40 || q.x < 0 || q.x > s.W * TS || q.y < -400) { dead = true; if (d.blast) boom = true; }
         if (!dead && d.fire && s.tick % 5 === 0 && MATS[k].flam) ignite(s, tx, ty);
       }
     }
-    if (q.life <= 0) { dead = true; if (d.fuse || (d.blast && d.homing)) boom = true; }
+    // Nothing explosive fizzles out. A lobbed one keeps falling until it lands, anything else bursts where it is.
+    if (q.life <= 0) { if (d.blast && d.g && !d.fuse) q.life = 1; else { dead = true; if (d.blast) boom = true; } }
     if (q.k === 'well' && !dead) pull(s, q.x, q.y, 70);
     if (dead && boom) {
       if (d.r) explode(s, q.x, q.y, d.r, (d.blast ?? 4) * (q.mul > 1 ? 1.5 : 1), q.own);

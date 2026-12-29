@@ -19,9 +19,9 @@ export const HEROES: HeroDef[] = [
   h('vega', 'Dolores Vega', 'Demolitions poet', 'Roses are red. Duck.', 'lob', 'sticky', 'Sticky Notes', 6, 'Charges that cling, then burst',
     'blastproof', 'Blast Jockey', 'Your own blasts launch you upward', 2.1, 5.2, '#ff6fb0'),
   h('hook', 'Hook Halloran', 'Crane operator', 'Going up.', 'harpoon', 'grapple', 'Tow Cable', 9, 'Zips you to what it hits',
-    'doublejump', 'Second Wind', 'Jump again in mid-air', 2.2, 5.1, '#3fd6c0'),
+    'doublejump', 'Second Wind', 'A third jump in mid-air', 2.2, 5.1, '#3fd6c0'),
   h('whisper', 'Whisper', 'Night-shift roofer', '...', 'saw', 'cloak', 'Off The Clock', 3, 'Invisible for 4 seconds',
-    'airdash', 'Shingle Slide', 'Jump in mid-air to dash', 2.45, 5.3, '#b48cff'),
+    'airdash', 'Shingle Slide', 'Jump a third time to dash', 2.45, 5.3, '#b48cff'),
   h('doc', 'Doc Ricochet', 'Site medic', 'This may bounce a bit.', 'rico', 'bubble', 'Quarantine Dome', 3, 'Dome that stops shots and revives a teammate',
     'triage', 'Triage', 'Every 8 kills returns one special', 2.15, 5.2, '#7dff8a'),
   h('jill', 'Jackhammer Jill', 'Road crew legend', 'Knock knock.', 'shock', 'quake', 'Pothole Maker', 4, 'Slam that digs and flattens',
@@ -39,6 +39,24 @@ HERO.pip=h('pip','Pip Rafter','Crane operator','Mind the load.','buzz','brace','
   'hardhat','Load Rated','Falling rubble cannot crush you',2.1,5.2,'#60ebd1');
 HERO.etta=h('etta','Etta Core','Boring engineer','Going down.','flame','bore','Core Sample',6,'Bore a deep shaft beneath your boots',
   'rigging','Reinforced Cab','Your drill rig has 50 percent more armor',2.15,5.3,'#ff9966');
+/** One melee per hero. rx and ry are the reach in pixels, tile is damage to terrain, toss sends light enemies flying at that speed. */
+export interface Melee { name: string; desc: string; dmg: number; tile: number; rx: number; ry: number; toss?: number; lift?: number; act?: string }
+export const MELEE: Record<string, Melee> = {
+  mags: { name: 'Pry Bar', desc: 'Bats people across the yard', dmg: 5, tile: 3, rx: 26, ry: 18, toss: 6, lift: 2.6 },
+  ton: { name: 'Shoulder Charge', desc: 'Runs through walls and people', dmg: 6, tile: 5, rx: 22, ry: 22, toss: 5.5, lift: 3, act: 'ram' },
+  sparks: { name: 'Jumper Cables', desc: 'Shock jumps to two more', dmg: 4, tile: 3, rx: 28, ry: 18, act: 'chain' },
+  fuse: { name: 'Road Flare', desc: 'Sets them alight and running', dmg: 1, tile: 3, rx: 30, ry: 18, act: 'torch' },
+  vega: { name: 'Steel-Toe Kick', desc: 'Kicks them sky high', dmg: 2, tile: 3, rx: 24, ry: 18, toss: 2.4, lift: 7 },
+  hook: { name: 'Gaff Hook', desc: 'Yanks a distant enemy to you', dmg: 3, tile: 3, rx: 84, ry: 16, act: 'yank' },
+  whisper: { name: 'Shingle Cut', desc: 'Dashes clean through', dmg: 9, tile: 3, rx: 44, ry: 18, act: 'dash' },
+  doc: { name: 'Sedative', desc: 'Puts a crowd to sleep', dmg: 2, tile: 3, rx: 34, ry: 26, act: 'sleep' },
+  jill: { name: 'Jackhammer', desc: 'Digs a tall, deep hole', dmg: 7, tile: 6, rx: 24, ry: 26 },
+  pigeon: { name: 'Coat Flap', desc: 'A gust that clears the room', dmg: 1, tile: 3, rx: 66, ry: 34, toss: 4.6, lift: 3.2, act: 'gust' },
+  unit: { name: 'Piston Fist', desc: 'Punches three tiles deep', dmg: 6, tile: 5, rx: 26, ry: 18, toss: 8, lift: 1.4, act: 'piston' },
+  intern: { name: 'Stapler', desc: 'Very fast, very many', dmg: 3, tile: 3, rx: 24, ry: 18, act: 'quick' },
+  pip: { name: 'Load Swing', desc: 'Swings a pallet overhead', dmg: 6, tile: 4, rx: 34, ry: 34, toss: 5, lift: 4 },
+  etta: { name: 'Core Auger', desc: 'Drills forward and down', dmg: 7, tile: 6, rx: 24, ry: 24, act: 'auger' },
+};
 export const START_HEROES = ['mags', 'ton', 'sparks'];
 
 export const PERKS: Record<string, { name: string; desc: string }> = {

@@ -22,6 +22,10 @@ export function spr(c: Ctx, n: string, x: number, y: number, flip = false): void
   c.save(); c.translate(Math.round(x) + r[2], Math.round(y)); c.scale(-1, 1); c.drawImage(atlas, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); c.restore();
 }
 export function sprAt(c: Ctx, n: string, x: number, y: number, ang: number, sx = 1, sy = 1): void { const r = idx[n]; if (!r) return; c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(ang); c.scale(sx, sy); c.drawImage(atlas, r[0], r[1], r[2], r[3], -r[2] / 2, -r[3] / 2, r[2], r[3]); c.restore(); }
+/** Anchored at the feet, with squash and stretch. */
+export function sprFeet(c: Ctx, n: string, x: number, y: number, flip: boolean, sx: number, sy: number, ang = 0): void { const r = idx[n]; if (!r) return; c.save(); c.translate(Math.round(x), Math.round(y)); if (ang) c.rotate(ang); c.scale(flip ? -sx : sx, sy); c.drawImage(atlas, r[0], r[1], r[2], r[3], -r[2] / 2, -r[3], r[2], r[3]); c.restore(); }
+/** One region of a sprite, spun about its own centre. */
+export function sprPart(c: Ctx, n: string, q: readonly [number, number, number, number], x: number, y: number, ang: number, flip: boolean): void { const r = idx[n]; if (!r) return; c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(ang); if (flip) c.scale(-1, 1); c.drawImage(atlas, r[0] + q[0], r[1] + q[1], q[2], q[3], -q[2] / 2, -q[3] / 2, q[2], q[3]); c.restore(); }
 /** Solid colour silhouette, for hit flashes and freezing. */
 export function sprTint(c: Ctx, n: string, color: string, x: number, y: number, flip: boolean, a: number): void {
   const k = n + color; let t = tints.get(k); const r = idx[n]; if (!r) return;

@@ -20,7 +20,7 @@ function hub(): Builder {
   b.prop('perk', 45, 22).prop('hat', 49, 22);
   // Range.
   b.rect(68, 21, 1, 1, T.CRATE).rect(69, 20, 1, 2, T.CRATE).foe('dummy', 62, 22).foe('dummy', 65, 22);
-  b.sign(56, 'Range: go wild', 22);
+  b.sign(56, 'Range: hold {melee} to lift and throw', 22);
   // Six region wings, each a small set piece with its portals.
   const REG = [[1, 6], [7, 11], [12, 16], [17, 21], [22, 26], [27, 32]];
   REG.forEach(([a, z], r) => {
@@ -38,26 +38,30 @@ function hub(): Builder {
 function m1(): Builder {
   const b = B(168, 36, 101);
   b.land([[0, 22], [22, 22], [30, 20], [46, 20], [54, 24], [74, 24], [84, 18], [100, 18], [112, 25], [140, 25], [152, 21], [168, 21]], { rough: 0.04 });
-  b.begin(5).sign(9, '{move} move. {jump} jump. Hold into a wall to climb.').sign(17, '{fire} fires. {melee} digs. Try the tunnel.');
+  b.begin(5).sign(9, '{jump} jumps. Again in the air: backflip. Hold into a wall to climb.').sign(17, '{fire} fires. {melee} digs. Try the tunnel.');
   b.rect(24, 15, 4, 7, T.WOOD).clear(24, 20, 3, 2).foe('guard', 26, 15).sign(33, 'Stand near a captive to rescue them.');
-  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50);
+  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50).sign(47, 'Hold {melee} to lift someone. Let go to throw.');
   b.foes('guard', [60, 71]).cave(66, 28, 9, 3).cap(66, 31).crate(62, 'ammo', 31).tunnel(56, 25, 60, 29, 3);
   b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, '{spec} special. Limited. Loud.');
   b.tower(90, 18, 6, 'guard').barrels([95, 97]).foe('guard', 98);
   b.house(114, 25, 12, 2, { wall: T.WOOD, foe: ['guard', 'guard'] }).foe('guard', 122, 25).crate(131, 'shield').cage(136);
   b.foes('guard', [142, 147]).sign(153, 'Stand by the spire to plant the charge').spire(158).end(163);
+  // Shoot the rope, loose the pipes, light the tank.
+  b.crane(64, 24, 9, 6, 5, '', T.WOOD).pipes(101).foes('temp', [106, 109, 112]).tank(128, 25);
   return b;
 }
 function m2(): Builder {
   const b = B(186, 40, 102);
   b.land([[0, 30], [20, 30], [28, 27], [60, 27], [66, 30], [90, 30], [98, 25], [130, 25], [138, 30], [160, 30], [168, 26], [186, 26]], { rough: 0.03 });
   b.begin(4).tower(16, 30, 9, 'guard').sign(11, 'Cut BOTH striped feet. Flatten the booth.').prop('booth',18,30,{h:18,w:14}).foe('guard', 23);
-  b.tower(33, 27, 12, 'lobber').tower(43, 27, 8, 'guard').bridge(39, 43, 18, 0).cage(52);
+  b.billboard(33, 27, 12, 'lobber').tower(43, 27, 8, 'guard').bridge(39, 43, 18, 0).cage(52);
   b.cp(62).crate(57, 'flame').rect(66, 26, 14, 4, T.WOOD).foes('guard', [70, 77]).back(64, 24, 18, 6, 5);
-  b.tower(84, 30, 14, 'lobber', 6).cp(92);
-  b.tower(102, 25, 15, 'lobber').tower(111, 25, 15, 'guard').tower(120, 25, 15, 'lobber').bridge(108, 110, 9, 0).bridge(117, 119, 9, 0).cap(113, 25).barrels([106, 115, 124]);
+  b.billboard(84, 30, 14, 'lobber', 6).cp(92);
+  b.tower(102, 25, 15, 'lobber').tower(111, 25, 15, 'guard').billboard(120, 25, 15, 'lobber').bridge(108, 110, 9, 0).bridge(117, 119, 9, 0).cap(113, 25).barrels([106, 115, 124]);
   b.house(141, 30, 14, 3, { wall: T.WOOD, foe: ['guard', 'lobber', 'guard'] }).cage(158).cp(166);
-  b.tower(171, 26, 10, 'guard').foe('lobber', 169).spire(179).end(183);
+  b.tower(171, 26, 10, 'guard').foe('lobber', 169).end(183); b.goal = 'targets'; b.need = 3;
+  // The last three towers stand close enough to fall like dominoes. The pipes roll into the house.
+  b.pipes(130).tank(139, 30);
   return b;
 }
 function m3(): Builder {
@@ -73,8 +77,11 @@ function m3(): Builder {
   b.tower(104, 18, 7, 'lobber').foe('bomber', 112).crate(115, '').cp(108);
   b.bridge(118, 142, 20, 2).bridge(118, 142, 13, 2).rect(117, 12, 1, 6, T.BEDROCK).rect(142, 12, 1, 12, T.BEDROCK).foe('guard', 130, 14).foe('bomber', 134, 21).foe('bomber', 126, 21);
   b.house(146, 24, 10, 2, { wall: T.WOOD, foe: ['bomber', 'lobber'] }).cap(151, 20);
-  b.bridge(160, 176, 23, 1).foe('bomber', 170, 23).foes('guard', [180, 184]).barrels([182]).spire(189).end(193);
+  b.bridge(160, 176, 23, 1).foe('bomber', 170, 23).foes('guard', [180, 184]).barrels([182]).end(193); b.goal = 'rescue'; b.need = 3;
   b.mods.wind = 0.2;
+  // Three riggers to bring home, and a crate of trouble over the last house.
+  for (const c of b.props) if (c.k === 'cap' && c.s !== 'detour') c.s = 'vip';
+  b.crane(158, 24, 13, -7, 10, 'tnt', T.WOOD).tank(110, 18);
   return b;
 }
 function m4(): Builder {
@@ -90,6 +97,7 @@ function m4(): Builder {
   b.crate(126, 'chain').ladder(160, 20, 31).end(168).foe('shield', 163);
   b.vein(T.TNT, 9, 24, 22, 130, 22, 1);
   b.goal = 'targets'; b.need = 4;
+  b.crane(76, 20, 9, -6, 5, '', T.WOOD).tank(50, 34).load(74, 42).load(106, 33).load(146, 28).pipes(126);
   return b;
 }
 function m5(): Builder {
@@ -101,6 +109,8 @@ function m5(): Builder {
   b.foe('hound', 124, 22).foes('hound', [134, 140]).cp(130).pit(144, 3).rect(152, 12, 3, 8, T.DIRT).foe('guard', 166).foe('shield', 172).cap(169).pit(182, 4).cp(188);
   b.tower(196, 22, 7, 'guard').foes('hound', [204, 210, 214]).rect(216, 15, 2, 7, T.WOOD).end(228);
   b.goal = 'escape'; b.chaser = { k: 'paver', d: 'right', at: -2, v: 1.12 }; b.mods.weather = 'dust';
+  // The Paver knocks these down on its way.
+  b.tower(24, 22, 9, 'temp').tower(62, 23, 11, 'guard').tower(98, 16, 10, 'temp').scaffold(173, 17, 2, ['temp', 'temp']).tank(206, 22);
   return b;
 }
 function arena(seed: number, w: number, floor: number, boss: string, main: number, sub: number, by = floor): Builder {
@@ -114,6 +124,8 @@ function m6(): Builder {
   const b = arena(106, 84, 24, 'crusher', T.DIRT, T.ROCK);
   b.rect(16, 18, 7, 1, T.WOOD).rect(17, 19, 1, 5, T.WOOD).rect(21, 19, 1, 5, T.WOOD).rect(60, 18, 7, 1, T.WOOD).rect(61, 19, 1, 5, T.WOOD).rect(65, 19, 1, 5, T.WOOD);
   b.plank(30, 15, 8).plank(44, 15, 8).plank(37, 11, 8).crate(10, 'chain').crate(74, 'ammo').cap(41, 11).cap(63, 18).barrels([25, 57]);
+  // Two loads hang over the arena.
+  b.crane(27, 24, 15, 13, 10, '', T.WOOD).crane(70, 24, 15, -14, 10, '', T.WOOD).tanks([33, 52]);
   return b;
 }
 
@@ -126,7 +138,9 @@ function m7(): Builder {
   b.pit(54, 3, 32).bridge(54, 57, 32, 0).house(60, 32, 16, 2, { foe: ['guard', 'guard'] }).foe('sniper', 72, 23).cage(82).cp(80);
   b.house(90, 32, 13, 5, { foe: ['guard', 'shield', 'guard', 'guard', 'sniper'] }).cap(96, 16).house(108, 32, 11, 3, { foe: ['lobber', 'guard', 'sniper'] }).bridge(103, 108, 20, 0);
   b.crate(105, 'jetpack', 32).cp(124).foes('guard', [122, 128]).house(132, 32, 18, 4, { foe: ['shield', 'guard', 'guard', 'sniper'] }).cap(140, 20).barrels([153, 155]);
-  b.foe('shield', 158).house(160, 32, 8, 3, { foe: ['guard', 'guard', 'sniper'] }).spire(173).end(177);
+  b.foe('shield', 158).house(160, 32, 8, 3, { foe: ['guard', 'guard', 'sniper'] }).end(177); b.goal = 'hunt'; b.need = 3;
+  // Three landlords hide upstairs. Dropping the building on them counts.
+  b.boss('landlord', 41, 20).boss('landlord', 98, 20).boss('landlord', 145, 20).crane(87, 32, 26, 9, 22, 'tnt').chimney(125, 32, 15).tanks([78, 156]);
   return b;
 }
 function m8(): Builder {
@@ -140,6 +154,7 @@ function m8(): Builder {
   b.foe('jet', 126, 18).foe('shield', 130, 28).foe('guard', 135, 28).cp(125, 28).foe('sniper', 149, 20).foe('jet', 157, 12).cap(146, 20);
   b.foe('guard', 166, 26).foe('shield', 170, 26).foe('jet', 176, 16).spire(182, 26).end(187, 26);
   b.mods.wind = -0.3; b.mods.weather = 'rain';
+  b.tanks([32, 104]).crane(137, 28, 13, 12, 10).tower(163, 26, 9, 'lobber');
   return b;
 }
 function m9(): Builder {
@@ -156,6 +171,7 @@ function m9(): Builder {
   b.tunnel(104, 25, 112, 34, 4, 3).cp(113, 34).foe('turret', 122, 40).foe('turret', 137, 40).foe('sniper', 156, 40).foe('guard', 146, 40).foe('guard', 141, 34).cap(155, 34).crate(127, '', 34).cp(140, 34);
   b.foe('turret', 172, 40).tunnel(184, 39, 194, 28, 4, 3).cave(200, 24, 9, 5, 3).rect(190, 29, 20, 1, T.CONCRETE).foe('shield', 197, 29).spire(200, 29).end(204, 29);
   b.mods.dark = true;
+  b.load(55, 22).load(146, 37).tanks([59, 150], 25).props.at(-1)!.y = 40;
   return b;
 }
 function m10(): Builder {
@@ -167,6 +183,9 @@ function m10(): Builder {
   b.goal = 'survive'; b.need = 75;
   b.wave(4, 'guard', 3, 18).wave(8, 'guard', 3, 101).wave(16, 'shield', 2, 20).wave(18, 'medic', 1, 17).wave(24, 'bomber', 3, 100).wave(30, 'jet', 2, 24, 14).wave(36, 'guard', 4, 99).wave(38, 'medic', 2, 102).wave(45, 'lobber', 3, 20).wave(50, 'hound', 3, 100).wave(56, 'jet', 3, 94, 14).wave(62, 'bomber', 4, 18).wave(66, 'shield', 3, 100);
   b.end(92); b.mods.weather = 'rain';
+  // Both cranes hang over the roads the waves use.
+  b.crane(34, 32, 12, -10, 9, 'tnt').crane(86, 32, 12, 10, 9, 'tnt').tanks([16, 103]);
+  b.wave(6, 'temp', 5, 20).wave(12, 'temp', 5, 99).wave(27, 'temp', 6, 20).wave(41, 'temp', 6, 100).wave(53, 'temp', 6, 20);
   return b;
 }
 function m11(): Builder {
@@ -174,6 +193,7 @@ function m11(): Builder {
   b.rect(18, 25, 8, 1, T.CONCRETE).rect(18, 26, 1, 4, T.BRICK).rect(25, 26, 1, 4, T.BRICK).rect(64, 25, 8, 1, T.CONCRETE).rect(64, 26, 1, 4, T.BRICK).rect(71, 26, 1, 4, T.BRICK);
   b.rect(40, 27, 3, 3, T.CONCRETE).rect(52, 27, 3, 3, T.CONCRETE).plank(30, 22, 8).plank(56, 22, 6).plank(42, 18, 10).crate(12, 'bazooka').crate(80, 'bazooka').crate(46, 'jetpack', 18).cap(22, 25).cap(67, 25);
   b.mods.weather = 'rain'; b.mods.wind = 0.3;
+  b.tanks([33, 61]);
   return b;
 }
 
@@ -189,6 +209,7 @@ function m12(): Builder {
   b.tunnel(158, 43, 175, 26, 3, 1).rect(158, 40, 1, 4, T.WOOD);
   b.foe('burrow', 124).foe('guard', 138, 44).foe('shield', 143, 44).foe('burrow', 134).cap(130, 44).crate(155, 'well', 44).spire(150, 44).end(168); b.foe('guard', 162);
   b.mods.weather = 'sand';
+  b.columns([53, 58], 18, 8).load(138, 40, 'stone').tank(146, 44);
   return b;
 }
 function m13(): Builder {
@@ -200,6 +221,7 @@ function m13(): Builder {
   b.foe('wrecker', 148).tower(156, 22, 9, 'sniper').foe('hound', 162).foe('hound', 166).crate(152, 'mech').cage(170).foe('wrecker', 176).cp(160);
   b.clear(184, 24, 5, 12).bridge(184, 189, 23, 0).foes('guard', [196, 200]).foe('shield', 204).foe('wrecker', 210).barrels([199, 206]).end(224);
   b.goal = 'escort'; b.mods.weather = 'sand';
+  b.crane(116, 26, 9, -5, 5, '', T.WOOD).chimney(201, 26, 12).pipes(178);
   return b;
 }
 function m14(): Builder {
@@ -218,6 +240,7 @@ function m14(): Builder {
   b.prop('boulder', 66, 42).foe('retiree', 80, 42).foe('retiree', 90, 42).cap(73, 42).crate(94, '', 42).prop('dart', 95, 33, { n: -1 }).cp(64, 34).foe('shield', 74, 34).foe('retiree', 88, 34).rect(68, 33, 2, 1, T.SPIKE);
   b.prop('boulder', 64, 26).foe('retiree', 69, 26).cp(78, 26).cap(86, 26).foe('retiree', 71, 18).spire(78, 18).end(134).foes('guard', [124, 128]);
   b.mods.weather = 'sand';
+  b.columns([14, 22], 50, 9).columns([120, 130], 50, 10).load(74, 48, 'stone').load(85, 40, 'stone').load(81, 32, 'stone');
   return b;
 }
 function m15(): Builder {
@@ -229,12 +252,14 @@ function m15(): Builder {
   b.cage(56).cp(60).foe('flamer', 66).pit(72, 4, 24).bridge(72, 76, 24, 0).foe('lobber', 80).foe('flamer', 86); rig(92, 24); b.cave(84, 34, 8, 3).cap(84, 36).crate(80, '', 36);
   b.cp(104).foe('burrow', 110).foe('flamer', 118).tower(124, 28, 8, 'sniper').foe('flamer', 130).cage(134).foe('wrecker', 138); rig(152, 24); b.foe('flamer', 158).foe('shield', 162).end(174).crate(142, 'frost');
   b.goal = 'targets'; b.need = 3; b.mods.weather = 'smoke';
+  b.tanks([33, 52, 147]).chimney(112, 28, 14);
   return b;
 }
 function m16(): Builder {
   const b = arena(116, 88, 26, 'auditor', T.SAND, T.DIRT);
   b.rect(20, 25, 4, 1, T.BEDROCK).rect(20, 20, 4, 5, T.BRICK).rect(42, 25, 4, 1, T.BEDROCK).rect(42, 18, 4, 7, T.BRICK).rect(64, 25, 4, 1, T.BEDROCK).rect(64, 20, 4, 5, T.BRICK).plank(26, 19, 14).plank(48, 19, 14);
   b.crate(10, 'bazooka').crate(44, 'overtime', 18).cap(33, 19).cap(55, 19).crate(78, 'ammo'); b.mods.weather = 'sand';
+  b.crane(31, 26, 14, 9, 9, 'stone').crane(60, 26, 14, -8, 9, 'stone');
   return b;
 }
 
@@ -250,6 +275,7 @@ function m17(): Builder {
   b.foe('skier', 122, 26, 1).foe('yeti', 108, 26, 1).cp(128, 26).clear(98, 26, 4, 4).foe('guard', 90, 26, 1).cap(86, 26).rect(78, 25, 2, 1, T.SPIKE).foe('yeti', 72, 26, 1).crate(94, '', 26);
   for (const x of [92, 106, 116, 124]) b.prop('icicle', x, 31);
   b.spire(66, 26).end(62, 26); b.mods.weather = 'snow';
+  b.tower(21, 58, 10, 'guard').tower(51, 52, 10, 'temp').crane(126, 38, 7, -8, 4, '', T.WOOD).tank(82, 26);
   return b;
 }
 function m18(): Builder {
@@ -260,6 +286,7 @@ function m18(): Builder {
   b.foes('skier', [90, 104, 112]).rect(122, 52, 2, 6, T.ICE).foe('yeti', 128).cp(126).crate(132, 'overtime').pit(140, 4).foes('skier', [152, 166]).cap(148);
   b.rect(182, 72, 2, 6, T.WOOD).foe('yeti', 192).cp(186).pit(202, 4).foes('skier', [212, 220, 226]).rect(230, 76, 2, 6, T.ICE).end(242);
   b.goal = 'escape'; b.chaser = { k: 'avalanche', d: 'right', at: -4, v: 1.3 }; b.mods.weather = 'snow';
+  b.tower(193, 78, 9, 'temp').tank(134, 56);
   return b;
 }
 function m19(): Builder {
@@ -267,12 +294,15 @@ function m19(): Builder {
   const peak = (x: number, w: number, y: number) => { for (let i = 0; i < w; i++) { const d = Math.min(i, w - 1 - i); b.rect(x + i, y, 1, Math.min(56 - y, 8 + d * 5), T.ROCK).set(x + i, y, T.ICE); } };
   peak(0, 24, 24); peak(50, 16, 26); peak(92, 18, 20); peak(136, 16, 28); peak(172, 24, 22); b.base(1);
   for (const x of [10, 57, 100, 143, 182]) b.set(x, b.top(x) + 7, T.BEDROCK);
-  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 36, 16).foe('drone', 42, 18);
-  b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 23, 3, 1, T.CONCRETE).rect(80, 24, 3, 2, T.BEDROCK).foe('drone', 80, 12);
+  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
+  b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 24, 3, 1, T.CONCRETE).rect(80, 25, 3, 2, T.BEDROCK).foe('drone', 80, 12);
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
-  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 126, 16).foe('drone', 130, 18).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
-  b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 160, 14).foe('drone', 166, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
+  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 129, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
+  b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
+  // Pylons to rest on under the long spans.
+  for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [120, 28, 5], [127, 30, 5], [156, 28, 6], [164, 25, 6]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
+  b.tower(8, 24, 8, 'temp').tower(143, 28, 9, 'guard').tank(180, 22);
   return b;
 }
 function m20(): Builder {
@@ -290,13 +320,16 @@ function m20(): Builder {
   b.foe('cloaker', 104, 38).foe('turret', 88, 38).foe('cloaker', 72, 38).foe('shield', 56, 38).foe('guard', 36, 38).foe('cloaker', 54, 48).foe('cloaker', 76, 48).foe('yeti', 98, 48).foe('turret', 108, 48).cap(84, 48).crate(48, '', 38).crate(64, 'slowmo', 48);
   for (const [x, y] of [[50, 24], [76, 24], [100, 34], [60, 34], [90, 44], [66, 44]]) b.prop('icicle', x, y);
   b.goal = 'rescue'; b.need = 5; b.end(142, 16).foe('skier', 138, 16); b.mods.dark = false; b.mods.weather = 'snow';
+  b.load(62, 26).load(98, 26).load(56, 36).load(98, 46).tank(70, 48).tank(80, 38);
   return b;
 }
 function m21(): Builder {
   const b = arena(121, 88, 26, 'frostbite', T.ICE, T.ROCK);
-  b.rect(18, 21, 6, 5, T.ICE).rect(64, 21, 6, 5, T.ICE).plank(28, 18, 10).plank(50, 18, 10).plank(39, 13, 10).crate(10, 'flame').crate(78, 'flame').cap(33, 18).cap(55, 18).crate(44, 'shield', 13);
+  b.rect(18, 21, 5, 5, T.ICE).rect(64, 21, 6, 5, T.ICE).plank(28, 18, 10).plank(50, 18, 10).plank(39, 13, 10).crate(10, 'flame').crate(78, 'flame').cap(33, 18).cap(55, 18).crate(44, 'shield', 13);
   for (const x of [30, 36, 48, 58, 66]) b.prop('icicle', x, 1);
   b.mods.weather = 'snow';
+  // Regroup between the ice bank and the first crane.
+  b.crane(27, 26, 15, 15, 9).crane(73, 26, 15, -17, 9).cp(24, 26);
   return b;
 }
 
@@ -309,7 +342,10 @@ function m22(): Builder {
   cap(30, 4); b.plank(34, 22, 8).cap(38, 22).foe('crawler', 44).foe('crawler', 50); cap(54, 3); b.rect(60, 18, 5, 16, T.DIRT).foe('crawler', 63, 18).cp(48);
   b.clear(68, 30, 1, 1).foe('spitter', 72); cap(80, 5); cap(90, 7); cap(100, 5); b.rect(84, 39, 2, 1, T.SPIKE).rect(94, 39, 2, 1, T.SPIKE).foe('jet', 92, 24).cp(106).plank(86, 22, 10).cap(92, 22).crate(88, 'acid', 22);
   b.foe('crawler', 104).foe('crawler', 112).foe('crawler', 116); cap(118, 2); b.rect(124, 20, 4, 14, T.DIRT).foe('crawler', 126, 20).foe('guard', 134).foe('spitter', 140).cage(146).cap(130);
-  b.foe('crawler', 152).foe('crawler', 157).foe('shield', 162).spire(168).end(172); b.mods.weather = 'spore';
+  b.foe('crawler', 152).foe('crawler', 157).foe('shield', 162).end(172); b.goal = 'targets'; b.need = 3; b.mods.weather = 'spore';
+  // Giant caps topple like towers. Three spore tanks to burst.
+  cap(46, 12); cap(70, 13); cap(110, 12);
+  for (const x of [57, 104, 154]) b.prop('target', x, undefined, { s: 'spore' });
   return b;
 }
 function m23(): Builder {
@@ -324,6 +360,7 @@ function m23(): Builder {
   b.foe('spitter', 34, 84).foe('crawler', 24, 84).foe('crawler', 44, 84).cp(24, 84).foe('spitter', 26, 68).foe('jet', 34, 64).cap(18, 68).cp(42, 68).foe('spitter', 30, 52).foe('leech', 40, 52).cap(50, 52).crate(22, 'jetpack', 52).cp(24, 52);
   b.foe('spitter', 24, 36).foe('spitter', 38, 36).cap(28, 36).cp(44, 36).foe('guard', 32, 20).foe('shield', 40, 20).ladder(55, 8, 19).end(30, 20);
   b.goal = 'escape'; b.chaser = { k: 'acid', d: 'up', at: 138, v: 0.27 }; b.mods.weather = 'spore';
+  b.load(26, 97, 'sac').load(26, 65, 'sac').load(38, 33, 'sac');
   return b;
 }
 function m24(): Builder {
@@ -335,6 +372,7 @@ function m24(): Builder {
   b.tunnel(90, 29, 100, 40, 3).cave(108, 41, 12, 5).rect(97, 46, 24, 1, T.ROCK).foe('nest', 114, 46).foe('leech', 104, 46).foe('spitter', 108, 46).cap(101, 46).cp(95, 36).crate(103, '', 46);
   b.foe('leech', 104).foe('spitter', 112).foe('crawler', 120).ladder(110, 22, 36).cp(126).foe('leech', 134).foe('nest', 150, 27).foe('spitter', 145).foe('leech', 156).cage(140).end(164);
   b.goal = 'nests'; b.need = 4; b.mods.weather = 'spore';
+  b.tank(78, 28).tank(147, 27).load(46, 36, 'sac').load(114, 41, 'sac');
   return b;
 }
 function m25(): Builder {
@@ -345,13 +383,16 @@ function m25(): Builder {
   b.cave(58, 26, 10, 6, 8).rect(48, 32, 20, 1, T.ACID).rect(48, 33, 20, 1, T.ROCK).plank(50, 28, 4).plank(56, 27, 4).plank(62, 28, 3).foe('spitter', 66, 27).cp(46, 27).clear(45, 24, 3, 3).rect(44, 27, 3, 1, T.DIRT);
   b.cave(84, 20, 11, 6, 8).foe('leech', 80, 25).foe('crawler', 88, 25).foe('spitter', 92, 24).cap(76, 23).cp(84, 26).crate(86, '', 26);
   b.cave(108, 30, 9, 7, 8).foe('nest', 108, 37).foe('leech', 114, 36).tunnel(116, 34, 128, 24, 4, 8).cave(136, 22, 10, 5, 8).cp(130, 26).foe('leech', 134, 27).foe('leech', 140, 27).foe('spitter', 144, 24).cap(138, 27);
-  b.cave(162, 26, 14, 7, 8).foe('crawler', 156, 32).foe('leech', 160, 33).foe('nest', 169, 32).rect(150, 33, 26, 1, T.DIRT).spire(163, 33).end(155, 33); b.mods.weather = 'spore';
+  b.cave(162, 26, 14, 7, 8).foe('crawler', 156, 32).foe('leech', 160, 33).foe('nest', 169, 32).rect(150, 33, 26, 1, T.DIRT).end(155, 33); b.goal = 'nests'; b.need = 2; b.mods.weather = 'spore';
+  // Something soft hangs over each heart.
+  b.load(108, 28, 'sac').load(168, 27, 'sac');
   return b;
 }
 function m26(): Builder {
   const b = arena(126, 86, 28, 'mother', T.DIRT, T.FLESH);
   b.ents[0].x = 43; b.plank(14, 22, 10).plank(62, 22, 10).plank(22, 17, 8).plank(56, 17, 8).rect(26, 27, 2, 1, T.ACID).rect(58, 27, 2, 1, T.ACID);
   b.crate(9, 'flame').crate(76, 'flame').cap(18, 22).cap(67, 22).crate(26, 'jetpack', 17).crate(60, 'ammo', 17).foe('spitter', 30).foe('spitter', 56); b.mods.weather = 'spore';
+  b.crane(33, 28, 17, 9, 14, '', T.WOOD).crane(54, 28, 17, -9, 14, '', T.WOOD);
   return b;
 }
 
@@ -374,6 +415,7 @@ function m27(): Builder {
   b.foe('consultant', 120, 42).foe('guard', 128, 42).foe('cloaker', 134, 42).prop('laser', 116, 42, { h: 144, n: 150 }).cp(110, 42).foe('enforcer', 124, 22, 1).foe('consultant', 104, 22, 1).prop('laser', 132, 22, { h: 144, n: 140 }).prop('key', 88, 22, { n: 3 }).cap(94, 22).crate(150, '', 42);
   b.cp(136, 22).foe('consultant', 60, 22, 1).foe('shield', 46, 22, 1).prop('laser', 52, 22, { h: 144, n: 120 }).foe('turret', 24, 22, 1);
   b.goal = 'keys'; b.need = 3; b.end(16, 22);
+  b.load(44, 37).load(60, 53).load(104, 17).tank(131, 42).tank(52, 58);
   return b;
 }
 function m28(): Builder {
@@ -384,10 +426,12 @@ function m28(): Builder {
   for (const [y, k] of [[128, 'guard'], [112, 'shield'], [96, 'enforcer'], [80, 'consultant'], [64, 'exo'], [48, 'enforcer'], [32, 'guard']] as [number, string][]) {
     b.clear(4, y - 5, 8, 5).back(4, y - 5, 8, 5, 9).clear(44, y - 5, 8, 5).back(44, y - 5, 8, 5, 9).foe(k, 8, y, 1).foe(k, 47, y);
   }
-  b.foe('drone', 20, 118).foe('drone', 36, 104).foe('drone', 26, 88).foe('jet', 34, 70).foe('drone', 20, 56).foe('drone', 38, 54).foe('jet', 28, 38).cap(6, 96).cap(49, 64).crate(48, 'buzz', 112).crate(6, 'shield', 48).cap(6, 128);
-  b.rect(14, 144, 28, 4, T.CONCRETE).begin(28, 144).plat(28, 144, 30, 28, 9, 0.62, 'rise').sign(20, 'Going up. Stay aboard.', 144);
+  // Leave a break between the two drone patrols and the jets above the offices.
+  b.foe('drone', 20, 118).foe('drone', 36, 104).foe('jet', 34, 70).foe('drone', 20, 56).foe('jet', 28, 38).cap(6, 96).cap(49, 64).crate(48, 'buzz', 112).crate(6, 'shield', 48).cap(6, 128);
+  b.rect(14, 144, 28, 4, T.CONCRETE).begin(28, 144).plat(28, 144, 30, 28, 9, 0.8, 'rise').sign(20, 'Going up. Stay aboard.', 144);
   b.foe('payloader', 48, 8).foe('payloader', 7, 8, 1).cp(28, 144).end(50, 8); b.goal = 'escape';
   b.ents = b.ents.filter((e) => !(e.k === 'payloader' && e.x === 48));
+  b.tank(5, 80).tank(50, 96);
   return b;
 }
 function m29(): Builder {
@@ -396,14 +440,19 @@ function m29(): Builder {
   isle(0, 34, 20, 8); isle(26, 30, 13); isle(46, 32, 15); isle(62, 28, 5); isle(69, 24, 10); isle(84, 32, 20, 6); isle(103, 27, 5); isle(110, 22, 10); isle(112, 38, 12); isle(130, 28, 14); isle(152, 34, 12); isle(166, 30, 4); isle(172, 26, 28, 8);
   b.begin(4).sign(8, 'Gravity: discontinued').foe('exo', 32).foe('exo', 54).foe('drone', 44, 18).cap(36).cp(50).foe('jet', 64, 16).crate(73, '').foe('exo', 71);
   b.house(88, 32, 12, 2, { wall: T.STEEL, foe: ['shield', 'exo'] }).cap(93, 28).cp(86).foe('drone', 106, 20).foe('drone', 108, 26).cap(114, 20).foe('exo', 116, 38).crate(120, 'overtime', 38);
-  b.foe('exo', 134).foe('enforcer', 140).cp(132).foe('drone', 148, 20).foe('exo', 156).cap(160).foe('jet', 166, 18).foe('enforcer', 180).foe('exo', 185).spire(191).end(196);
+  b.foe('exo', 134).foe('enforcer', 140).cp(132).foe('drone', 148, 20).foe('exo', 156).cap(160).foe('jet', 166, 18).foe('enforcer', 180).foe('exo', 185).end(196); b.goal = 'targets'; b.need = 3;
   b.mods.grav = 0.45; b.mods.weather = 'stars';
+  // Three gravity anchors.
+  for (const x of [57, 112, 138]) b.prop('target', x, undefined, { s: 'anchor' });
+  b.crane(175, 26, 10, 6, 5);
   return b;
 }
 function m30(): Builder {
   const b = arena(130, 96, 28, 'hrone', T.CONCRETE, T.STEEL);
   b.foe('hrtwo', 48, 15).plank(18, 23, 10).plank(68, 23, 10).plank(32, 18, 10).plank(54, 18, 10).rect(44, 24, 8, 1, T.GLASS).rect(44, 25, 1, 3, T.CONCRETE).rect(51, 25, 1, 3, T.CONCRETE);
   b.crate(9, 'laser').crate(86, 'bazooka').crate(37, 'shield', 18).cap(22, 23).cap(72, 23).cap(58, 18);
+  // A wipe should not force the crew back through the crane and fuel tank.
+  b.crane(29, 28, 16, 12, 9).crane(67, 28, 16, -11, 9).tank(12, 28).cp(35, 28);
   return b;
 }
 function m31(): Builder {
@@ -412,6 +461,7 @@ function m31(): Builder {
   b.begin(5).sign(8, 'Executive floor. Wipe your feet.').foe('enforcer', 18).house(24, 32, 14, 2, { wall: T.GLASS, floor: T.CONCRETE, foe: ['enforcer', 'consultant'] }).foe('enforcer', 44).prop('laser', 40, 32, { h: 200, n: 140 }).cap(33, 28);
   b.foe('payloader', 54).cage(62, undefined, T.GLASS).crate(58, 'mech').cp(70).crate(74, 'ammo');
   b.plank(92, 26, 10).plank(116, 26, 10).plank(104, 21, 10).cap(96, 26).cap(121, 26).crate(109, 'overtime', 21).foe('slate', 110, 32).end(142); b.goal = 'boss';
+  b.crane(48, 32, 11, 6, 6).crane(88, 32, 17, 14, 12).crane(130, 32, 17, -14, 12);
   return b;
 }
 function m32(): Builder {
@@ -419,13 +469,17 @@ function m32(): Builder {
   const f = 104;
   b.rect(0, f, 88, 14, T.CONCRETE).base(9).rect(0, 0, 2, 118, T.BEDROCK).rect(86, 0, 2, 118, T.BEDROCK).back(2, 14, 84, 90, 9);
   b.begin(6, f).plank(14, 98, 10).plank(64, 98, 10).plank(28, 93, 10).plank(50, 93, 10).crate(10, 'bazooka', f).crate(78, 'laser', f).crate(33, 'shield', 93).crate(55, 'overtime', 93).cap(18, 98).cap(69, 98).cap(44, f);
-  b.foe('monolith', 48, 96);
+  // Save a defeated Monolith even if the crew wipes before the first escape ledge.
+  b.cp(28, f).foe('monolith', 48, 96);
   b.rect(57, 87, 1, 15, T.BEDROCK); // A hanging column stays climbable after the fight wrecks the ladder.
   // The way out: a zigzag of ledges to the roof.
   let y = 86;
   for (let i = 0; y > 20; i++, y -= 7) { const L = i % 2 === 0; b.rect(L ? 2 : 30, y, 56, 1, i < 3 ? T.BEDROCK : i % 3 === 2 ? T.GRATE : T.CONCRETE).rect(L ? 57 : 31, y, 1, 5, T.BEDROCK); b.set(L ? 2 : 85, y, T.BEDROCK).ladder(L ? 56 : 32, y, i ? y + 6 : f - 1); if (i % 2) b.crate(L ? 20 : 66, '', y); if (i === 4 || i === 7) b.cp(44, y); b.foe(i % 3 === 0 ? 'enforcer' : i % 3 === 1 ? 'exo' : 'drone', L ? 24 : 62, y - (i % 3 === 2 ? 3 : 0)); }
   b.rect(20, 18, 48, 1, T.CONCRETE).set(20, 18, T.BEDROCK).set(67, 18, T.BEDROCK).end(44, 18); b.goal = 'boss'; b.after = { k: 'lava', d: 'up', at: 118, v: 0.36 };
+  b.load(39, 91).load(52, 91);
   return b;
 }
 
-export const LEVELS: (() => Builder)[] = [hub, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32];
+/** Temps per member of staff. Boss arenas stay clear, chases stay quick. */
+const CROWD = [0, 0.8, 1.3, 1.2, 1.2, 0.6, 0, 1.4, 1, 1.3, 0, 0, 1.5, 1.3, 1, 1.2, 0, 1.3, 0.6, 0.8, 1.1, 0, 1, 0.5, 1, 0.6, 0, 1.2, 0.4, 1, 0, 0, 0];
+export const LEVELS: (() => Builder)[] = [hub, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32].map((f, i) => () => CROWD[i] ? f().crowd(CROWD[i], i > 3) : f());

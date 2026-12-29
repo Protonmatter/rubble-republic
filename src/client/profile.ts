@@ -34,6 +34,7 @@ export function readProfile(raw: unknown): Save {
     opt: {
       sfx: level(s.opt?.sfx, 0.8),
       music: level(s.opt?.music, 0.55),
+      ambience: level(s.opt?.ambience, Math.min(0.6, level(s.opt?.sfx, 0.8))),
       shake: level(s.opt?.shake, 1),
       fps: s.opt?.fps === true,
       low: s.opt?.low === true,

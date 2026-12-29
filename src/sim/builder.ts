@@ -3,10 +3,12 @@ import { rnd, type HasRng } from './math.ts';
 import { MATS, T } from './tiles.ts';
 import type { Mods, Wave } from './state.ts';
 
-export interface EntSpec { k: string; x: number; y: number; f: number }
+export interface EntSpec { k: string; x: number; y: number; f: number; mark?: boolean }
 export interface PropSpec { k: string; x: number; y: number; n?: number; w?: number; h?: number; s?: string; hp?: number; t?: number; vx?: number }
 export interface PlatSpec { x: number; y: number; w: number; bx: number; by: number; spd: number; k: string }
 export interface Chaser { k: string; d: 'up' | 'right' | 'left'; at: number; v: number }
+
+const STAFF = new Set(['guard', 'lobber', 'bomber', 'shield', 'sniper', 'medic', 'wrecker', 'retiree', 'flamer', 'yeti', 'skier', 'cloaker', 'consultant', 'enforcer', 'exo', 'landlord', 'spitter']);
 
 export class Builder implements HasRng {
   rng: number; W: number; H: number; t: Uint8Array; bg: Uint8Array;
@@ -94,6 +96,54 @@ export class Builder implements HasRng {
   }
   /** Plank bridge hung between two banks. */
   bridge(x0: number, x1: number, y: number, sag = 1): this { for (let x = x0; x < x1; x++) { const q = (x - x0) / (x1 - x0), d = Math.round(sag * 4 * q * (1 - q)); this.set(x, y + d, T.PLANK); if (x > x0) { const p = (x - 1 - x0) / (x1 - x0), e = Math.round(sag * 4 * p * (1 - p)); if (e !== d) this.set(x, y + Math.min(d, e), T.PLANK).set(x, y + Math.max(d, e), T.PLANK); } } return this; }
+
+  /* ---------- Things made to come down ---------- */
+  /** Lattice crane. The arm points towards sign(arm) and holds a load that hangs gap rows above row g. */
+  crane(x: number, g: number, h: number, arm: number, gap = 6, s = '', mat: number = T.GRATE): this {
+    const d = Math.sign(arm), y = g - h;
+    this.rect(x, y, 1, h, mat).rect(d > 0 ? x - 2 : x + arm, y, Math.abs(arm) + 3, 1, mat).rect(d > 0 ? x - 2 : x + 1, y + 1, 2, 1, T.CONCRETE).set(x, y - 1, mat);
+    return this.load(x + arm, g - gap, s);
+  }
+  /** Crate on a rope. Its rope runs up to the first solid tile above. y is the row under the crate. */
+  load(x: number, y: number, s = ''): this {
+    let c = y - 3; while (c > 0 && !MATS[this.get(x, c)].solid) c--;
+    return this.prop('load', x, y, { s, t: Math.max(4, (y - c - 1) * 16 - 24) });
+  }
+  /** Brick chimney, three wide. Take out two bricks and it goes over. */
+  chimney(x: number, g: number, h: number, mat: number = T.BRICK): this { return this.rect(x, g - h, 3, h, mat).rect(x - 1, g - h, 5, 1, mat); }
+  /** Open scaffold with a deck every four rows. Two thin legs hold all of it. */
+  scaffold(x: number, g: number, floors: number, foes: string[] = [], w = 5, mat: number = T.WOOD): this {
+    const h = floors * 4;
+    this.rect(x, g - h, 1, h, mat).rect(x + w - 1, g - h, 1, h, mat).back(x, g - h, w, h, 5);
+    for (let f = 1; f <= floors; f++) { this.rect(x, g - f * 4, w, 1, mat); if (foes[f - 1]) this.foe(foes[f - 1], x + (w >> 1), g - f * 4); }
+    return this;
+  }
+  /** Free-standing pillars in a row, close enough to knock each other down. */
+  columns(xs: number[], g: number, h: number, mat: number = T.BRICK): this { for (const x of xs) this.rect(x, g - h, 2, h, mat).rect(x - 1, g - h - 1, 4, 1, mat); return this; }
+  /** A tower that carries something the crew must bring down. */
+  billboard(x: number, g: number, h: number, foe = '', w = 5): this { return this.tower(x, g, h, foe, w).prop('target', x + (w >> 1), g - h - 5, { s: 'board', hp: 14 }); }
+  tank(x: number, y?: number): this { return this.prop('tank', x, y); }
+  tanks(xs: number[], y?: number): this { for (const x of xs) this.prop('tank', x, y); return this; }
+  pipes(x: number, y?: number): this { return this.prop('roller', x, y); }
+  /** The person a hunt mission is about. */
+  boss(k: string, x: number, y = this.top(x), f = -1): this { this.ents.push({ k, x, y, f, mark: true }); return this; }
+  /** Fills the space around armed staff with temps, who are weak, many and easily upset. Runs last, so earlier numbering stays put. */
+  crowd(per: number, porters = false): this {
+    const at = new Set(this.ents.map((e) => `${e.x},${e.y}`)); let n = 0, extra = 0;
+    for (const e of this.ents.slice()) {
+      if (!STAFF.has(e.k) || Math.abs(e.x - this.start.x) < 13) continue;
+      extra += per;
+      for (const d of [2, -2, 3, -3, 5, -5, 6, -6, 4, -4, 7, -7]) {
+        if (extra < 1 || this.ents.length > 62) break;
+        const x = e.x + d, y = e.y, open = (i: number) => !this.get(i, y - 1) && !this.get(i, y - 2), floor = MATS[this.get(x, y)];
+        let clear = x > 2 && x < this.W - 2 && (floor.solid || floor.oneway) && !MATS[this.get(x, y)].falls && !at.has(`${x},${y}`);
+        for (let i = Math.min(x, e.x); i <= Math.max(x, e.x) && clear; i++) clear = open(i);
+        if (!clear || this.props.some((o) => o.y === y && Math.abs(o.x - x) < 2) || Math.abs(x - this.start.x) < 13) continue;
+        extra--; at.add(`${x},${y}`); this.ents.push({ k: porters && ++n % 6 === 0 ? 'porter' : 'temp', x, y, f: d > 0 ? 1 : -1 });
+      }
+    }
+    return this;
+  }
 
   /** y is the row the thing stands on. If omitted, uses the surface at x. */
   foe(k: string, x: number, y = this.top(x), f = -1): this { this.ents.push({ k, x, y, f }); return this; }

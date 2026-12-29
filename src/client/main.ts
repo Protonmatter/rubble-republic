@@ -3,7 +3,8 @@ import { loadAssets, spr, text } from './assets.ts';
 import { Renderer } from './render.ts';
 import { Hud } from './hud.ts';
 import { Input, type Device } from './input.ts';
-import { music, play, playEvent, setVolumes, unlockAudio, vol } from './audio.ts';
+import { music, play, playEvents, soundScene, setVolumes, unlockAudio, vol } from './audio.ts';
+import { listeners } from './soundscape.ts';
 import { Ui, type Save } from './ui.ts';
 import { LocalSession, NetSession, isHost, type Link, type Session } from '../net/session.ts';
 import { PORT, clean, type RoomInfo } from '../net/protocol.ts';
@@ -32,11 +33,11 @@ const cur = (): Session | null => sess ?? demo;
 
 function fit(): void { const r = innerWidth / innerHeight, tall = r < 1.2 && I.touchSeen; const w = Math.min(innerWidth, (tall ? innerHeight * 0.62 : innerHeight) * (16 / 9)), h = (w * 9) / 16; stage.style.width = `${w}px`; stage.style.height = `${h}px`; document.body.classList.toggle('tall', tall); const k = Math.max(1, Math.min(innerWidth / 640, innerHeight / 360)); document.documentElement.style.setProperty('--u', `${Math.max(1, Math.min(2.4, k)).toFixed(2)}px`); }
 addEventListener('resize', fit);
-const applyOpts = () => { vol.sfx = save.opt.sfx; vol.music = save.opt.music; setVolumes(); R.fx.shakeScale = save.opt.shake; R.low = save.opt.low; R.fx.quality = save.opt.low ? 0.5 : 1; };
+const applyOpts = () => { vol.sfx = save.opt.sfx; vol.ambience = save.opt.ambience; vol.music = save.opt.music; setVolumes(); R.fx.shakeScale = save.opt.shake; R.low = save.opt.low; R.fx.quality = save.opt.low ? 0.5 : 1; };
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess = null; paused = false; void window.rr?.stop(); builtIn=false; lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
-function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.bits = []; R.fx.bannerT=0;
+function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.clear(); R.fx.bannerT=0;
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 function startLocal(fresh: boolean, pair = false): void {
@@ -105,8 +106,9 @@ function pads(): void {
   if (ui.screen) { const v = I.pad(0), p = v & ~menuPad; menuPad = v; if (p & 8) ui.focus(1); if (p & 4) ui.focus(-1); if (p & 16) ui.press(); if (p & 128) { if (sess && ui.screen === 'pause') pause(); else if (ui.screen !== 'title') ui.back(); } }
 }
 function events(ev: Ev[], s: State, quiet: boolean): void {
+  if (!quiet && ev.length && sess) playEvents(ev, listeners(s, sess.slots, R.views, R.cx, R.cy));
   for (const e of ev) {
-    R.fx.event(e, s, R.cx, R.cy, R.biome); if (!quiet) playEvent(e, R.cx, R.cy);
+    R.fx.event(e, s, R.cx, R.cy, R.biome);
     if (quiet) continue;
     if ((e.e==='swap'||e.e==='spawn') && sess?.slots.includes(Number(e.slot))) {
       H.showKit(Number(e.slot),String(e.h),R.labels(Number(e.slot)),s.tick);
@@ -122,10 +124,10 @@ function tick(): void {
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
   if (sess) {
     const stable = c.online ? c.rb.confirmedState() : s;
-    const f = stable.result, slot = c.slots[0], me = stable.players[slot];
-    if (f && me?.on && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
+    const f = stable.result, seats = c.slots.map((i) => stable.players[i]).filter((p) => p?.on);
+    if (f && seats.length && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
       settledTick = f.tick;
-      if (award(save, f, slot, me.joined)) persist();
+      if (award(save, f, seats)) persist();
     }
   }
   if (sess && frame%12===0) {
@@ -144,8 +146,11 @@ function tick(): void {
   if (sess && s.players[sess.slots[0]] && s.phase === 'hub') { const h = s.players[sess.slots[0]].hat; if (h !== save.hat) { save.hat = h; persist(); } }
 }
 function draw(a: number): void {
-  const c = cur(); if (!c) return; const s = c.rb.s; if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
-  if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
+  const c = cur(); if (!c) return; const s = c.rb.s;
+  const active = sess && (s.phase === 'play' || s.phase === 'hub');
+  soundScene(active ? R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
+  if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, vw:R.vw, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
   else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { spr(h, 'logo', 40, 34 + Math.sin(frame * 0.03) * 2); text(h, 'v1.0', 632, 346, '#8c96ae', 1, 1); } }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];

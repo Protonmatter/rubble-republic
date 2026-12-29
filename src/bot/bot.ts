@@ -1,7 +1,7 @@
 // Plays the game through the same input bits a person uses. Used by tests, attract mode and AI teammates.
 import { TS, sign } from '../sim/math.ts';
 import { MATS, T } from '../sim/tiles.ts';
-import { B, type Player, type State } from '../sim/state.ts';
+import { B, hazardPhase, type Player, type State } from '../sim/state.ts';
 import { los, solidPx, tileAt } from '../sim/world.ts';
 import { ENEMIES } from '../content/enemies.ts';
 
@@ -71,7 +71,7 @@ function target(s: State, p: Player, m: BotMem): [number, number, number] {
   if (s.phase === 'hub') return cell(p.x, p.y);
   // Trains: hide in the nearest alcove until the train has gone past.
   for (const o of s.props) if (o.k === 'train') {
-    const c = (s.tick + o.t) % o.n, passed = o.on && (o.vx > 0 ? o.x - o.w / 2 > p.x + 30 : o.x + o.w / 2 < p.x - 30), up = Math.floor(o.y / TS) - 6;
+    const c = hazardPhase(s, o), passed = o.on && (o.vx > 0 ? o.x - o.w / 2 > p.x + 30 : o.x + o.w / 2 < p.x - 30), up = Math.floor(o.y / TS) - 6;
     const inLane = p.y > o.y - 110 && p.y < o.y + 20;
     if (!inLane || (o.on ? passed : o.n - c > 200)) continue;
     let b = -1, q = 1e9; for (let x = 0; x < s.W; x++) if (tileAt(s, x, up) === T.PLANK && tileAt(s, x, up - 1) === T.AIR && Math.abs(x * TS + 8 - p.x) < q) { q = Math.abs(x * TS + 8 - p.x); b = x; }
@@ -87,7 +87,8 @@ function target(s: State, p: Player, m: BotMem): [number, number, number] {
     case 'rescue': o = near(s.props.filter((q) => q.k === 'cap' && q.s === 'vip')); break;
     case 'keys': o = s.props.filter((q) => q.k === 'key').sort((a, b) => a.n - b.n)[0]; break;
     case 'nests': { o = near(s.ents.filter((e) => e.k === 'nest')); if (o) return cell(o.x, o.y, 4); break; }
-    case 'escort': { const c = s.props.find((q) => q.k === 'cart'); if (c) return cell(c.x - 26, c.y); break; }
+    case 'hunt': { o = near(s.ents.filter((e) => e.mark && e.hp > 0 && !e.held)); if (o) return cell(o.x, o.y, 4); break; }
+    case 'escort': { const c = s.props.find((q) => q.k === 'cart'); if (c) { const f = s.ents.find((e) => e.hp > 0 && Math.abs(e.x - c.x) < 36 && Math.abs(e.y - c.y) < 26); return f && c.vx < 0.1 ? cell(f.x, f.y) : cell(c.x - 26, c.y); } break; }
     case 'survive': return cell(s.sx, s.sy);
     case 'boss': { const e = near(s.ents.filter((q) => ENEMIES[q.k].boss)); if (e) { if (!s.bossOn) return cell(e.x - 200, s.cpy, 1); const away = Math.abs(e.x - p.x), hw = ENEMIES[e.k].w / 2; if (away > hw + 45 && away < 215 && p.y < s.cpy + 20) return cell(p.x, p.y, 1); const by = ENEMIES[e.k].move === 'ground' ? Math.min(e.y, s.cpy) : s.cpy; const d = sign(p.x - e.x) || -1; let tx = e.x + d * (ENEMIES[e.k].w / 2 + 84); if (tx < 60 || tx > s.W * TS - 60) tx = e.x - d * (ENEMIES[e.k].w / 2 + 84); return cell(tx, by, 1); } break; }
   }
@@ -117,12 +118,14 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   const settled = p.ground || p.climb || p.wall !== 0;
   const og = m.goal % s.W, moved = m.goal < 0 || Math.abs(og - gx) + Math.abs((m.goal - og) / s.W - gy) > 2;
   if (settled && (!m.path || s.tick - m.at > (s.goal === 'boss' ? 60 : 240) || moved)) { m.path = plan(s, cx, cy, gx, gy, reach, m.salt);
-    const n = m.path ? m.path.length : 9999; if (n < m.best - 3 || Math.abs(m.gkey - gk) > 3) { m.best = n; m.bestAt = s.tick; m.gkey = gk; } else if (s.tick - m.bestAt > 900) { m.salt = (m.salt * 31 + 17) & 0xffff; m.best = n; m.bestAt = s.tick; } m.i = 0; m.at = s.tick; m.goal = gk; if (!m.path) m.fail++; }
+    const n = m.path ? m.path.length : 9999; if (n < m.best - 3 || Math.abs(m.gkey - gk) > 3) { m.best = n; m.bestAt = s.tick; m.gkey = gk; } else if (s.tick - m.bestAt > 900) { m.salt = (m.salt * 31 + 17) & 0xffff; m.best = n; m.bestAt = s.tick; if (s.goal !== 'survive' || s.goalDone) { m.wig = 90; m.wigD = sign((gk % s.W) - (cell % s.W)) || 1; m.path = null; } } m.i = 0; m.at = s.tick; m.goal = gk; if (!m.path && m.wig <= 0) m.fail++; }
   const arrived = Math.abs(cx - gx) <= reach && Math.abs(cy - gy) <= 1;
   const plat = p.plat ? s.plats.find((q) => q.id === p.plat) : undefined;
+  // Bouncing on a cap never settles, so the route goes stale. Walk off it and think again.
+  if (m.path && m.wig <= 0 && s.tick - m.at > 420 && !plat && p.alive) { m.wig = 60; m.wigD = roll(m) < 0.6 ? sign(gx - cx) || 1 : -(sign(gx - cx) || 1); m.path = null; m.at = s.tick; }
   if (m.wig > 0) {
-    m.wig--; inp |= m.wigD > 0 ? B.R : B.L; if (m.wig % 14 < 9) inp |= B.JUMP; if (m.wig % 18 === 0) inp |= B.MELEE; if (roll(m) < 0.3) inp |= B.FIRE;
-  } else if (m.stuck > 110 && !(arrived || plat || s.goal === 'survive' || (s.goal === 'escort' && !s.goalDone))) { m.stuck = 0; m.wig = 26 + Math.floor(roll(m) * 26); m.wigD = roll(m) < 0.5 ? -1 : 1; m.path = null; }
+    m.wig--; inp |= m.wigD > 0 ? B.R : B.L; if (m.wig % 14 < 9) inp |= B.JUMP; if (m.wig % 18 === 0) inp |= B.MELEE; if (roll(m) < (m.wig > 40 ? 0.8 : 0.3)) inp |= B.FIRE;
+  } else if (m.stuck > 110 && !(arrived || plat || s.goal === 'survive' || (s.goal === 'escort' && !s.goalDone && s.props.some((o) => o.k === 'cart' && o.on)))) { m.stuck = 0; m.wig = 26 + Math.floor(roll(m) * 26); m.wigD = roll(m) < 0.5 ? -1 : 1; m.path = null; }
   else if (m.path && !(arrived && s.goal !== 'boss' && Math.abs(p.x - gx * TS - 8) < 8)) {
     const path = m.path;
     let bk = Math.max(0, m.i), bq = 1e9;
@@ -224,9 +227,12 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   } else if (tgt && m.wig <= 0) { const d = sign(tgt.x - p.x); if (p.face !== d) inp = (inp & ~3) | (d > 0 ? B.R : B.L); else inp |= B.FIRE; if (s.goal === 'targets') inp &= ~(p.face === d ? 3 : 0); }
   for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - p.x) < 44 && Math.abs(q.y - p.y + 7) < 16 && sign(q.vx) === sign(p.x - q.x) && p.ground && roll(m) < 0.35) inp |= p.prev & B.JUMP ? 0 : B.JUMP;
   for (const o of s.props) if (o.k === 'ray' && Math.abs(o.x - p.x) < 26) inp = (inp & ~3) | (p.x < o.x && p.x > 60 ? B.L : B.R);
-  for (const g of s.groups) if (g.cells.length > 12 && (g.x0 - 0.5) * TS < p.x && (g.x1 + 1.5) * TS > p.x && g.y1 * TS + g.off < p.y && p.y - g.y1 * TS - g.off < 150) inp = (inp & ~(B.L | B.R)) | (p.x - g.x0 * TS < (g.x1 + 1) * TS - p.x ? B.L : B.R);
+  // Structures going over: run past the base, or off to the side it is not falling to.
+  for (const g of s.groups) if (g.tip && g.ang < 200) { const far = (g.y1 - g.y0 + 3) * TS, d = (p.x - g.px) * g.tip; if (d > -30 && d < far && Math.abs(p.y - g.py - g.off) < 90) inp = (inp & ~(B.L | B.R)) | ((d < far * 0.45) === (g.tip > 0) ? B.L : B.R); }
+  for (const o of s.props) if (o.k === 'load' && o.on && Math.abs(o.x - p.x) < 28 && o.y < p.y) inp = (inp & ~(B.L | B.R)) | (p.x < o.x ? B.L : B.R); else if (o.k === 'tank' && o.on && Math.abs(o.x - p.x) < 100 && Math.abs(o.y - p.y) < 70) inp = (inp & ~(B.L | B.R)) | (p.x < o.x ? B.L : B.R);
+  for (const g of s.groups) if (!g.tip && g.cells.length > 12 && (g.x0 - 0.5) * TS < p.x && (g.x1 + 1.5) * TS > p.x && g.y1 * TS + g.off < p.y && p.y - g.y1 * TS - g.off < 150) inp = (inp & ~(B.L | B.R)) | (p.x - g.x0 * TS < (g.x1 + 1) * TS - p.x ? B.L : B.R);
   // Wait for gates and trains.
-  if (inp & (B.L | B.R) && p.ground) { const d = inp & B.R ? 1 : -1; for (const o of s.props) if (o.k === 'laser' && Math.abs(o.y - p.y) < o.h && (o.x - p.x) * d > 0 && Math.abs(o.x - p.x) < 26) { const c = (s.tick + o.t) % o.n; if (o.on || c > o.n - 30) inp &= ~3; } }
+  if (inp & (B.L | B.R) && p.ground) { const d = inp & B.R ? 1 : -1; for (const o of s.props) if (o.k === 'laser' && Math.abs(o.y - p.y) < o.h && (o.x - p.x) * d > 0 && Math.abs(o.x - p.x) < 26) { const c = hazardPhase(s, o); if (o.on || c > o.n - 30) inp &= ~3; } }
   if (p.jet > 0 && p.ground) inp &= ~0;
   return inp;
 }

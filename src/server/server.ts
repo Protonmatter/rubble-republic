@@ -13,7 +13,7 @@ interface Peer { ws: WebSocket; room: Room | null; slot: number; name: string; t
 interface Room { code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
 export interface ServerOptions { port?: number; host?: string; dir?: string; maxRooms?: number; quiet?: boolean }
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon' };
 
 export function startServer(o: ServerOptions = {}): Promise<{ port: number; close(): Promise<void>; http: Server; rooms: Map<string, Room> }> {
   const rooms = new Map<string, Room>(), peers = new Set<Peer>(), log = (...a: unknown[]) => { if (!o.quiet) console.log(new Date().toISOString(), ...a); };
