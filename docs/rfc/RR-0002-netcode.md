@@ -11,7 +11,7 @@ WebSocket (RFC 6455). Control frames are UTF-8 JSON text (RFC 8259). Input frame
 3. If the host leaves, the next lowest slot becomes host. The game continues, because every peer holds the full state.
 
 ## 3. Input frame (binary, little endian)
-`u8 type=1, u8 slot, u32 firstTick, u8 count, u16 bits[count]`. The server MUST overwrite `slot` with the sender's slot.
+`u8 type=1, u8 slot, u32 firstTick, i8 advantage, u8 count, u16 bits[count]`. The server MUST overwrite `slot` with the sender's slot.
 
 ## 4. Rollback
 1. A peer applies its own input after a delay of 2 ticks and predicts remote input by repeating the last known value.

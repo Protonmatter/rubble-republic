@@ -1,0 +1,210 @@
+// World renderer. Reads state, never writes it.
+import { bg, spr, sprAt, sprTint, text, size } from './assets.ts';
+import { Fx } from './fx.ts';
+import { SLOT_COLOR } from './theme.ts';
+import type { Enemy, Player, State } from '../sim/state.ts';
+import { MATS, SOLID, T } from '../sim/tiles.ts';
+import { ENEMIES } from '../content/enemies.ts';
+import { HATS, HERO } from '../content/heroes.ts';
+import { SHOTS, WEAPONS } from '../content/weapons.ts';
+import { META, REGIONS, unlockedTo, heroesFor } from '../content/campaign.ts';
+import { bossPhase } from '../sim/bosses.ts';
+const TS = 16, CH = 16, M = 8;
+type C2 = CanvasRenderingContext2D;
+const mk = (w: number, h: number): [HTMLCanvasElement, C2] => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!; x.imageSmoothingEnabled = false; return [c, x]; };
+const HUMAN = new Set(['guard', 'lobber', 'bomber', 'shield', 'sniper', 'jet', 'medic', 'wrecker', 'retiree', 'flamer', 'skier', 'cloaker', 'consultant', 'exo', 'enforcer', 'dummy']);
+interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
+
+export class Renderer {
+  cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
+  biome = 'hub'; a = 1; low = false;
+  constructor(cv: HTMLCanvasElement) {
+    this.cv = cv; this.c = cv.getContext('2d', { alpha: false })!; [this.dark, this.dc] = mk(640, 360);
+    const [g, gc] = mk(128, 128), r = gc.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); gc.fillStyle = r; gc.fillRect(0, 0, 128, 128); this.glow = g;
+    for (let i = 0; i < 70; i++) this.motes.push([Math.random() * 640, Math.random() * 360, 0.5 + Math.random()]);
+  }
+  setZoom(z: number): void { if (z === this.zoom) return; this.zoom = z; this.vw = Math.round(640 * z); this.vh = Math.round(360 * z); this.cv.width = this.vw; this.cv.height = this.vh; this.dark.width = this.vw; this.dark.height = this.vh; this.c.imageSmoothingEnabled = false; }
+  /** Remembers positions before a simulation step, for interpolation. */
+  mark(s: State): void { const m = this.prev; m.clear(); for (const p of s.players) if (p.on) m.set('p' + p.slot, [p.x, p.y]); for (const e of s.ents) m.set('e' + e.id, [e.x, e.y]); for (const q of s.shots) m.set('s' + q.id, [q.x, q.y]); for (const o of s.props) if (o.vx || o.vy) m.set('o' + o.id, [o.x, o.y]); for (const q of s.plats) m.set('l' + q.id, [q.x, q.y]); m.set('cam', [this.cx, this.cy]); }
+  private at(k: string, x: number, y: number): [number, number] { const p = this.prev.get(k); if (!p || this.a >= 1 || Math.abs(p[0] - x) > 40 || Math.abs(p[1] - y) > 40) return [x, y]; return [p[0] + (x - p[0]) * this.a, p[1] + (y - p[1]) * this.a]; }
+
+  camera(s: State, slots: number[]): void {
+    if (s.mission !== this.mission) { this.mission = s.mission; this.chunks.clear(); this.snap = true; this.trails.clear(); this.biome = s.mission ? META[s.mission].biome : 'hub'; }
+    let who = s.players.filter((p) => p.on && slots.includes(p.slot) && p.alive && !p.out); if (!who.length) who = s.players.filter((p) => p.on && p.alive && !p.out);
+    let x = this.cx, y = this.cy, z = 1;
+    if (who.length) { const xs = who.map((p) => p.x), ys = who.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); x = (x0 + x1) / 2; y = (y0 + y1) / 2 - 18; if (who.length === 1) x += who[0].face * 34 + who[0].vx * 8; const need = Math.max((x1 - x0 + 140) / 640, (y1 - y0 + 120) / 360); z = need > 1.3 ? 1.6 : need > 1 ? 1.3 : 1; }
+    if (s.bossOn && !s.goalDone) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b) { x = x * 0.7 + b.x * 0.3; y = Math.min(y, y * 0.8 + (b.y - 30) * 0.2); } }
+    if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
+    const W = s.W * TS, H = s.H * TS; x = W < this.vw ? W / 2 : Math.max(this.vw / 2, Math.min(W - this.vw / 2, x)); y = Math.min(H - this.vh / 2, Math.max(this.vh / 2 - 60, y));
+    if (this.snap) { this.cx = x; this.cy = y; this.snap = false; } else { this.cx += (x - this.cx) * 0.11; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.2 : 0.1); }
+  }
+
+  draw(s: State, slots: number[], alpha: number): void {
+    const c = this.c, f = ++this.frame; this.a = alpha;
+    const [cx, cy] = this.at('cam', this.cx, this.cy), k = this.fx.shake * this.fx.shakeScale;
+    const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k);
+    this.back(s, ox, oy);
+    this.tiles(s, ox, oy);
+    this.liquids(s, ox, oy, f);
+    for (const o of s.props) this.prop(s, o, ox, oy, f);
+    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') { c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
+    for (const q of s.picks) this.pick(q, ox, oy, f);
+    for (const e of s.ents) this.enemy(s, e, ox, oy, f);
+    for (const p of s.players) if (p.on && p.alive && !p.out) this.player(s, p, ox, oy, f, slots);
+    for (const g of s.groups) { const cc = g.cells; for (let n = 0; n < cc.length; n += 4) this.tile(c, cc[n + 2], cc[n], cc[n + 1], cc[n] * TS - ox, cc[n + 1] * TS + g.off - oy, 0, cc[n + 3]); }
+    for (const q of s.fires) spr(c, `fx/fire/${((f >> 2) + q.x * 3) % 6}`, q.x * TS - 2 - ox, q.y * TS - 9 - oy);
+    for (const q of s.shots) this.shot(q, ox, oy, f);
+    this.fx.draw(c, ox, oy);
+    this.chaser(s, ox, oy, f);
+    if (s.mods.dark) this.night(s, ox, oy); else if (!this.low) this.lights(s, ox, oy);
+    this.weather(s, f);
+    if (this.fx.flash > 0.03) { c.fillStyle = `rgba(255,250,230,${this.fx.flash})`; c.fillRect(0, 0, this.vw, this.vh); }
+    if (s.slow > 0) { c.fillStyle = 'rgba(80,140,255,0.10)'; c.fillRect(0, 0, this.vw, this.vh); }
+  }
+  back(s: State | null, ox: number, oy: number, biome = this.biome): void {
+    const c = this.c, h = s ? s.H * TS : 360, low = s ? Math.max(-40, Math.min(40, (h - this.vh - oy) * 0.08)) : 0;
+    for (let l = 0; l < 4; l++) { const im = bg(biome, l); if (!im) continue; const p = [0, 0.12, 0.26, 0.44][l], w = 640 * this.zoom, x = -(((ox * p) % w) + w) % w, y = l ? low * p * 3 : 0; for (let i = 0; i < 2; i++) c.drawImage(im, Math.round(x + i * w), Math.round(y), w + 1, this.vh + (l ? 40 : 1)); }
+  }
+  private tiles(s: State, ox: number, oy: number): void {
+    const px = CH * TS, x0 = Math.floor(ox / px), x1 = Math.floor((ox + this.vw) / px), y0 = Math.floor(oy / px), y1 = Math.floor((oy + this.vh) / px), W = s.W, H = s.H; let budget = 5;
+    for (let gy = Math.max(0, y0); gy <= y1 && gy * CH < H; gy++) for (let gx = Math.max(0, x0); gx <= x1 && gx * CH < W; gx++) {
+      let sum = 7; for (let y = gy * CH - 1; y <= gy * CH + CH; y++) { if (y < 0 || y >= H) continue; for (let x = Math.max(0, gx * CH - 1), e = Math.min(W - 1, gx * CH + CH); x <= e; x++) { const i = y * W + x; sum = (Math.imul(sum, 31) + s.t[i] * 7 + s.hp[i]) | 0; } }
+      const id = gy * 1000 + gx; let k = this.chunks.get(id);
+      if (!k) { const [cv] = mk(px + M * 2, px + M * 2); k = { solid: cv, sum: sum + 1, used: 0 }; this.chunks.set(id, k); if (this.chunks.size > 60) { let o = -1, u = Infinity; for (const [q, v] of this.chunks) if (v.used < u && q !== id) { u = v.used; o = q; } this.chunks.delete(o); } }
+      if (k.sum !== sum && (budget-- > 0 || k.used === 0)) { this.paint(s, k, gx, gy); k.sum = sum; } k.used = this.frame;
+      this.c.drawImage(k.solid, gx * px - M - ox, gy * px - M - oy);
+    }
+  }
+  private paint(s: State, k: Chunk, gx: number, gy: number): void {
+    const c = k.solid.getContext('2d')!; c.clearRect(0, 0, k.solid.width, k.solid.height);
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) { const tx = gx * CH + x, ty = gy * CH + y; if (tx >= s.W || ty >= s.H) continue; const b = s.bg[ty * s.W + tx]; if (b) { const v = this.v(tx, ty); spr(c, b === 1 ? `t/${this.biome}/wall1/${v}` : `t/wall${b}/${v}`, x * TS + M, y * TS + M); } }
+    const g = (x: number, y: number) => (x < 0 || x >= s.W || y >= s.H ? T.BEDROCK : y < 0 ? 0 : s.t[y * s.W + x]), sol = (x: number, y: number) => SOLID[g(x, y)] && g(x, y) !== T.GLASS;
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+      const tx = gx * CH + x, ty = gy * CH + y, t = g(tx, ty); if (!t || tx >= s.W || ty >= s.H || MATS[t].fluid) continue;
+      const e = MATS[t].solid ? (sol(tx, ty - 1) ? 0 : 1) | (sol(tx + 1, ty) ? 0 : 2) | (sol(tx, ty + 1) ? 0 : 4) | (sol(tx - 1, ty) ? 0 : 8) : 0;
+      this.tile(c, t, tx, ty, x * TS + M, y * TS + M, e, s.hp[ty * s.W + tx]);
+      // Darken with depth so open space reads clearly.
+      if (!e && MATS[t].solid) { let d = 3; for (let r = 1; r <= 2 && d === 3; r++) for (let j = -r; j <= r && d === 3; j++) for (let i = -r; i <= r; i++) if (!sol(tx + i, ty + j)) { d = r; break; } c.fillStyle = `rgba(14,8,26,${d === 1 ? 0.08 : d === 2 ? 0.2 : 0.32})`; c.fillRect(x * TS + M, y * TS + M, TS, TS); }
+    }
+  }
+  private v(x: number, y: number): number { return (Math.imul(x * 374761393 + y * 668265263, 1274126177) >>> 13) & 3; }
+  private tile(c: C2, t: number, tx: number, ty: number, x: number, y: number, e: number, hp: number): void {
+    const m = MATS[t], v = this.v(tx, ty), themed = t === T.DIRT || t === T.ROCK || t === T.BRICK; x = Math.round(x); y = Math.round(y);
+    spr(c, themed ? `t/${this.biome}/${m.name}/${v}` : `t/${m.name}/${v}`, x, y);
+    if (e && t !== T.GLASS && t !== T.GRATE) {
+      c.fillStyle = '#17111f'; if (e & 2) c.fillRect(x + 15, y, 1, 16); if (e & 8) c.fillRect(x, y, 1, 16); if (e & 4) c.fillRect(x, y + 15, 16, 1);
+      if (e & 1) { if (t === T.DIRT || t === T.ROCK) spr(c, `t/${this.biome}/cap/${v}`, x, y - 3); else { c.fillRect(x, y, 16, 1); c.fillStyle = 'rgba(255,245,220,0.35)'; c.fillRect(x + 1, y + 1, 14, 1); } }
+    }
+    if (m.hp > 1 && m.hp < 255 && hp < m.hp) spr(c, `t/crack/${Math.min(2, Math.floor((1 - hp / m.hp) * 3))}`, x, y);
+  }
+  private liquids(s: State, ox: number, oy: number, f: number): void {
+    const x0 = Math.max(0, Math.floor(ox / TS)), x1 = Math.min(s.W - 1, Math.floor((ox + this.vw) / TS)), y0 = Math.max(0, Math.floor(oy / TS)), y1 = Math.min(s.H - 1, Math.floor((oy + this.vh) / TS));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = s.t[y * s.W + x]; if (t !== T.LAVA && t !== T.ACID) continue; spr(this.c, `t/${MATS[t].name}/${((f >> 4) + x) & 3}`, x * TS - ox, y * TS - oy); if (y === 0 || s.t[(y - 1) * s.W + x] === 0) { this.c.fillStyle = t === T.LAVA ? '#fff3a0' : '#e8ffb0'; this.c.fillRect(x * TS - ox, y * TS - oy + (((f >> 3) + x) % 3 === 0 ? -1 : 0), 16, 2); } }
+  }
+  private player(s: State, p: Player, ox: number, oy: number, f: number, slots: number[]): void {
+    const c = this.c, [x, y] = this.at('p' + p.slot, p.x, p.y), X = x - ox, Y = y - oy, fl = p.face < 0; if (p.inv > 0 && p.inv < 200 && (f >> 2) % 2 && p.mech <= 0) return;
+    const col = SLOT_COLOR[p.slot];
+    if (p.mech > 0) { const fr = Math.abs(p.vx) > 0.3 ? 1 + ((s.tick >> 3) % 3) : 0; spr(c, `o/mechsuit/${fr}`, X - (fl ? 21 : 19), Y - 39, fl); }
+    else {
+      let fr = 0; if (p.melT > 6) fr = 12; else if (p.taunt > 0) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) fr = 2 + (Math.floor((s.tick * Math.abs(p.vx)) / 9) % 6); else fr = (s.tick >> 5) & 1;
+      if (p.cloak > 0) c.globalAlpha = 0.35; const n = `h/${p.hero}/${fr}`; spr(c, n, X - 16, Y - 30, fl);
+      if (p.over > 0 || (p.rush > 0 && p.hero === 'intern')) sprTint(c, n, '#ffe14a', X - 16, Y - 30, fl, 0.25 + 0.2 * Math.sin(f * 0.4));
+      const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 30 + (fr === 1 || fr === 3 ? 1 : 0), fl);
+      if (!p.climb && !p.wall && p.melT <= 6 && p.taunt <= 0) { const w = p.gun || HERO[p.hero].weapon, kick = p.shotT > 3 ? -2 : 0; spr(c, `w/${w}`, X + (fl ? -22 - kick : -6 + kick), Y - 15 + (fr === 1 ? 1 : 0), fl); }
+      c.globalAlpha = 1;
+    }
+    if (p.shield) { c.strokeStyle = p.shieldT > 0 && p.shieldT < 90 && (f >> 2) % 2 ? '#ffffff' : '#ffb13d'; c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); c.arc(X, Y - 9, 14 + Math.sin(f * 0.15), 0, 6.283); c.stroke(); c.globalAlpha = 1; }
+    if (p.jet > 0) { c.fillStyle = '#c4562e'; c.fillRect(Math.round(X - p.face * 8 - 2), Math.round(Y - 14), 4, 8); }
+    if (p.burn > 4) spr(c, `fx/fire/${(f >> 2) % 6}`, X - 10, Y - 26);
+    if (p.grap > 0) { c.strokeStyle = '#c8b48a'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y - 9); c.lineTo(p.gx - ox, p.gy - oy - 9); c.stroke(); }
+    if (s.players.filter((q) => q.on).length > 1) { c.fillStyle = col; c.fillRect(Math.round(X) - 3, Math.round(Y) - 42 - (p.mech ? 12 : 0), 6, 2); c.fillRect(Math.round(X) - 2, Math.round(Y) - 40 - (p.mech ? 12 : 0), 4, 2); c.fillRect(Math.round(X) - 1, Math.round(Y) - 38 - (p.mech ? 12 : 0), 2, 2); }
+    void slots;
+  }
+  private enemy(s: State, e: Enemy, ox: number, oy: number, f: number): void {
+    const c = this.c, d = ENEMIES[e.k], [x, y] = this.at('e' + e.id, e.x, e.y), X = x - ox, Y = y - oy, fl = e.face < 0; if (X < -90 || X > this.vw + 90 || Y < -20 || Y > this.vh + 130) return;
+    if (d.boss) {
+      const act = e.a === 1 ? (f >> 2) % 2 : e.a === 2 ? 1 : 0, n = `b/${e.k}/${((s.tick >> 3) & 1) + act * 2}`;
+      if (e.k === 'auditor') { let t = this.trails.get(e.id); if (!t) this.trails.set(e.id, (t = [])); if (!t.length || Math.hypot(t[0][0] - x, t[0][1] - y) > 6) t.unshift([x, y]); if (t.length > 26) t.pop(); for (let i = Math.min(t.length - 1, 24); i > 3; i -= 4) { c.fillStyle = i % 8 ? '#a8442a' : '#c4562e'; c.beginPath(); c.arc(t[i][0] - ox, t[i][1] - oy - 12, 15 - i * 0.35, 0, 6.283); c.fill(); c.strokeStyle = '#17111f'; c.lineWidth = 1; c.stroke(); } }
+      const up = e.k === 'auditor' && e.vy > 1; if (up) { c.save(); c.translate(Math.round(X), Math.round(Y - 20)); c.scale(1, -1); spr(c, n, -64, -98); c.restore(); } else spr(c, n, X - 64, Y - 118, fl);
+      if (e.hurt > 2) sprTint(c, n, '#ffffff', X - 64, Y - 118, fl && !up, 0.55); if (bossPhase(e, d) > 0 && s.tick % 9 === 0) this.fx.puff(x + (Math.random() - 0.5) * d.w, y - d.h * Math.random(), 1, 1); return;
+    }
+    const hum = HUMAN.has(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
+    if (e.burst > 0 || (e.k === 'sniper' && e.st > 0) || (e.k === 'bomber' && e.st > 0 && (f >> 2) % 2)) fr = 5; else if (Math.abs(e.vx) > 0.15 || e.k === 'drone' || e.k === 'crawler' || e.k === 'nest') fr = 1 + ((s.tick >> (Math.abs(e.vx) > 1.4 ? 2 : 3)) & 3);
+    const n = `e/${e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
+    if (e.cloak) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);
+    if (e.down > 0) { c.save(); c.translate(Math.round(X), Math.round(Y - 4)); c.rotate((fl ? -1 : 1) * Math.PI / 2); spr(c, n, -16, -16); c.restore(); }
+    else if (e.k === 'crawler' && e.a & 3) { c.save(); c.translate(Math.round(X), Math.round(Y - d.h / 2)); c.rotate([0, -Math.PI / 2, Math.PI, Math.PI / 2][e.a & 3]); spr(c, n, -24, -38 + d.h / 2, fl); c.restore(); }
+    else spr(c, n, X - w / 2, Y - fy, fl);
+    c.globalAlpha = 1;
+    if (e.hurt > 2) sprTint(c, n, '#ffffff', X - w / 2, Y - fy, fl, 0.75); if (e.froz > 0) sprTint(c, n, '#a8e4ff', X - w / 2, Y - fy, fl, 0.6); if (e.stun > 0 && (f >> 2) % 3 === 0) sprTint(c, n, '#9ff3ff', X - w / 2, Y - fy, fl, 0.5);
+    if (e.burn > 0) spr(c, `fx/fire/${(f >> 2) % 6}`, X - 10, Y - 26); if (e.k === 'sniper' && e.st > 6) { const p = s.players.find((q) => q.on && q.alive); if (p) { c.strokeStyle = `rgba(255,64,96,${0.25 + 0.5 * (e.st / 46)})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X + e.face * 8, Y - 9); c.lineTo(p.x - ox, p.y - oy - 8); c.stroke(); } }
+    if (e.k === 'payloader' || e.k === 'nest') { c.fillStyle = '#17111f'; c.fillRect(Math.round(X - 15), Math.round(Y - d.h - 9), 30, 4); c.fillStyle = '#e5383b'; c.fillRect(Math.round(X - 14), Math.round(Y - d.h - 8), Math.round(28 * Math.max(0, e.hp / e.max)), 2); }
+  }
+  private shot(q: State['shots'][number], ox: number, oy: number, f: number): void {
+    const [x, y] = this.at('s' + q.id, q.x, q.y), X = x - ox, Y = y - oy, d = SHOTS[q.k]; if (X < -20 || X > this.vw + 20 || Y < -20 || Y > this.vh + 20) return;
+    const n = `s/${q.k}/${(f >> 2) & 1}`; if (d.trail === 'smoke' && f % 3 === 0) this.fx.puff(q.x, q.y, 1, 0.2);
+    if (q.k === 'flame' || q.k === 'eflame' || q.k === 'frost') { const z = 0.6 + (1 - q.life / d.life) * 1.1; this.c.globalAlpha = Math.min(1, q.life / 8); sprAt(this.c, n, X, Y, q.id, z, z); this.c.globalAlpha = 1; return; }
+    const spin = ['dynamite', 'molotov', 'egrenade', 'buzz', 'saw', 'esnow', 'sticky'].includes(q.k) && !q.stuck; sprAt(this.c, n, X, Y, spin ? f * 0.2 + q.id : q.stuck ? 0 : Math.atan2(q.vy, q.vx));
+    if ((q.k === 'dynamite' || q.k === 'sticky' || q.k === 'egrenade') && q.life < 30 && (f >> 1) % 2) { this.c.fillStyle = '#ffffff'; this.c.fillRect(Math.round(X) - 3, Math.round(Y) - 3, 6, 6); }
+  }
+  private pick(q: State['picks'][number], ox: number, oy: number, f: number): void {
+    if (q.t > 1300 && (f >> 3) % 2) return; const X = q.x - ox, Y = q.y - oy - 10 + Math.sin(f * 0.08) * 2, c = this.c;
+    c.fillStyle = 'rgba(255,240,180,0.25)'; c.beginPath(); c.arc(X, Y, 11 + Math.sin(f * 0.1), 0, 6.283); c.fill(); if (q.k !== 'mech' && WEAPONS[q.k]) spr(c, `w/${q.k}`, X - 14, Y - 7); else spr(c, `i/${q.k}`, X - 8, Y - 8);
+  }
+  private prop(s: State, o: State['props'][number], ox: number, oy: number, f: number): void {
+    const c = this.c, [x, y] = this.at('o' + o.id, o.x, o.y), X = Math.round(x - ox), Y = Math.round(y - oy); if (o.k !== 'train' && (X < -90 || X > this.vw + 90 || Y < -20 || Y > this.vh + 210) && o.k !== 'ray') return;
+    const put = (n: string, flip = false) => { const [w, h] = size(n); spr(c, n, X - w / 2, Y - h + 1, flip); };
+    switch (o.k) {
+      case 'cap': put(`o/cap/${(f >> 4) & 1}`); if ((f >> 5) % 3 === 0) text(c, 'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
+      case 'cp': put(`o/cp/${o.on ? 1 : 0}`); break;
+      case 'spire': put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
+      case 'target': put(`o/target/${(f >> 4) & 1}`); text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
+      case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) this.bubble(o.s, X, Y - 30); } break;
+      case 'key': put(`o/key/${(o.n - 1) % 3}`); text(c, 'v', X, Y - 26 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
+      case 'boulder': sprAt(c, 'o/boulder/0', X, Y - 15, o.x / 14); break;
+      case 'icicle': spr(c, 'o/icicle/0', X - 6 + (o.on && o.t > 0 ? (f & 1) * 2 - 1 : 0), Y - 18); break;
+      case 'vent': put(`o/vent/${o.on ? 1 : 0}`); break;
+      case 'cart': put(`o/cart/${(Math.floor(o.x / 4)) & 1}`); if (!s.goalDone) { if (!o.on) text(c, 'WAITING', X, Y - 40, '#ffb13d', 1, 0.5); this.bar(X, Y - 32, o.x / o.n, '#7dff8a', 30); } break;
+      case 'ship': { const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, 'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
+      case 'laser': { c.fillStyle = '#4a5268'; c.fillRect(X - 5, Y - o.h, 10, 5); c.fillRect(X - 5, Y - 5, 10, 5); const n = (s.tick + o.t) % o.n; if (o.on) { c.fillStyle = 'rgba(255,64,96,0.4)'; c.fillRect(X - 4, Y - o.h + 5, 8, o.h - 10); c.fillStyle = '#ffd1dc'; c.fillRect(X - 1, Y - o.h + 5, 2, o.h - 10); } else if (n > o.n - 24 && (f >> 1) % 2) { c.fillStyle = 'rgba(255,64,96,0.5)'; c.fillRect(X, Y - o.h + 5, 1, o.h - 10); } break; }
+      case 'ray': if (o.on) { const w = o.w * (0.7 + 0.3 * Math.sin(f)); c.fillStyle = 'rgba(255,90,60,0.5)'; c.fillRect(X - w, 0, w * 2, this.vh); c.fillStyle = '#ffd08a'; c.fillRect(X - w / 2, 0, w, this.vh); c.fillStyle = '#fff'; c.fillRect(X - 2, 0, 4, this.vh); } else { c.fillStyle = `rgba(255,64,96,${(f >> 2) % 2 ? 0.55 : 0.2})`; c.fillRect(X - 1, 0, 2, this.vh); c.fillStyle = 'rgba(255,64,96,0.12)'; c.fillRect(X - o.w / 2, 0, o.w, this.vh); } break;
+      case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;
+      case 'dome': c.globalAlpha = 0.22; c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(X, Y - 8, 40, 0, 6.283); c.fill(); c.globalAlpha = o.t < 60 && (f >> 2) % 2 ? 0.3 : 0.9; c.strokeStyle = '#d8ffe0'; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; break;
+      case 'mechsuit': put('o/mechsuit/4'); text(c, 'UP', X, Y - 50, '#ff9d2e', 1, 0.5); break;
+      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - UP to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
+      case 'stand': { const own = heroesFor(s.cleared).includes(o.s); put(`o/stand/${own ? 1 : 0}`); if (own) spr(c, `h/${o.s}/${(s.tick >> 5) & 1}`, X - 16, Y - 38); else sprTint(c, `h/${o.s}/0`, '#17111f', X - 16, Y - 38, false, 0.9); const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) { const h = HERO[o.s]; this.bubble(own ? `${h.name}: ${h.specName}. ${h.pasDesc}. UP to pick` : '??? Clear missions to recruit', X, Y - 44); } break; }
+      case 'perk': case 'hat': { put(`o/${o.k}/0`); const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 15); if (p) this.bubble(o.k === 'perk' ? 'UP: change perk' : 'UP: change hat', X, Y - 46); break; }
+    }
+  }
+  private bar(x: number, y: number, v: number, col: string, w = 22): void { const c = this.c; c.fillStyle = '#17111f'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); c.fillStyle = col; c.fillRect(x - w / 2, y, Math.round(w * Math.min(1, v)), 3); }
+  private bubble(s: string, x: number, y: number): void { const c = this.c, w = Math.min(200, s.length * 6 + 10), n = Math.floor((w - 8) / 6), L: string[] = []; let l = ''; for (const k of s.split(' ')) { if ((l + ' ' + k).trim().length > n) { L.push(l); l = k; } else l = (l + ' ' + k).trim(); } L.push(l); const h = L.length * 10 + 6; x = Math.max(w / 2 + 4, Math.min(this.vw - w / 2 - 4, x)); c.fillStyle = '#17111f'; c.fillRect(Math.round(x - w / 2) - 1, y - h - 1, w + 2, h + 2); c.fillStyle = '#fff3e0'; c.fillRect(Math.round(x - w / 2), y - h, w, h); L.forEach((q, i) => text(c, q, x, y - h + 4 + i * 10, '#2a1c36', 1, 0.5, '')); }
+  private chaser(s: State, ox: number, oy: number, f: number): void {
+    if (!s.chK) return; const c = this.c;
+    if (s.chD === 'up') { const y = Math.round(s.chP - oy); if (y > this.vh + 10) return; const l = s.chK === 'lava'; c.globalAlpha = 0.9; c.fillStyle = l ? '#e5482e' : '#7ac04a'; c.fillRect(0, y, this.vw, this.vh - y + 4); c.globalAlpha = 1; for (let x = 0; x < this.vw; x += 8) { const h = Math.sin(x * 0.05 + f * 0.08) * 4 + Math.sin(x * 0.021 - f * 0.05) * 3; c.fillStyle = l ? '#ffd23f' : '#e8ffb0'; c.fillRect(x, Math.round(y - 3 + h), 8, 3); c.fillStyle = l ? '#ff7a3c' : '#9be04a'; c.fillRect(x, Math.round(y + h), 8, 6); } return; }
+    const d = s.chD === 'right' ? 1 : -1, x = Math.round(s.chP - ox); if (d > 0 ? x < -60 : x > this.vw + 60) return;
+    if (s.chK === 'avalanche') { c.fillStyle = '#e8f4ff'; c.fillRect(d > 0 ? 0 : x, 0, d > 0 ? Math.max(0, x - 14) : this.vw, this.vh); for (let i = 0; i < 26; i++) { const y = (i * 53 + f * 5) % (this.vh + 60) - 30, r = 16 + (i * 7) % 18; c.fillStyle = i % 3 ? '#ffffff' : '#c8e0f4'; c.beginPath(); c.arc(x - d * (12 + (i * 11) % 22) + Math.sin(f * 0.2 + i) * 4, y, r, 0, 6.283); c.fill(); } if (f % 2) this.fx.puff(s.chP, oy + Math.random() * this.vh, 1, 2); }
+    else { c.fillStyle = '#3a3f58'; c.fillRect(d > 0 ? 0 : x, 0, d > 0 ? Math.max(0, x - 30) : this.vw, this.vh); c.fillStyle = '#e0a030'; c.fillRect(x - 44, 0, 30, this.vh); for (let y = -((f * 2) % 32); y < this.vh; y += 32) { c.fillStyle = '#2a2230'; c.beginPath(); c.moveTo(x - 44, y); c.lineTo(x - 14, y + 16); c.lineTo(x - 14, y + 30); c.lineTo(x - 44, y + 14); c.fill(); } for (let y = 14; y < this.vh; y += 44) { c.save(); c.translate(x - 8, y); c.rotate(f * 0.25); c.fillStyle = '#aab4c8'; for (let i = 0; i < 6; i++) { c.rotate(1.047); c.fillRect(6, -4, 14, 8); } c.fillStyle = '#566078'; c.beginPath(); c.arc(0, 0, 11, 0, 6.283); c.fill(); c.restore(); } this.fx.kick(0.12, 0); }
+  }
+  private spots(s: State, ox: number, oy: number): [number, number, number, string][] {
+    const L: [number, number, number, string][] = [];
+    for (const q of s.fires) L.push([q.x * TS + 8 - ox, q.y * TS + 4 - oy, 62, '#ff9d2e']); for (const b of this.fx.booms) L.push([b.x - ox, b.y - oy, 150 * b.z * (1 - b.t / 24), '#ffd08a']);
+    for (const q of s.shots) if (L.length < 90) { const d = SHOTS[q.k]; if (d.type !== 'crush' && !['harpoon', 'saw', 'buzz', 'edart', 'epaper'].includes(q.k)) L.push([q.x - ox, q.y - oy, d.type === 'fire' || d.type === 'shock' ? 40 : 26, q.own < 0 ? '#ff4060' : d.type === 'shock' ? '#6fe3ff' : '#ffd23f']); }
+    return L;
+  }
+  private lights(s: State, ox: number, oy: number): void { const c = this.c; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2; for (const [x, y, r, col] of this.spots(s, ox, oy)) this.blob(c, x, y, r, col); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  private tg = new Map<string, HTMLCanvasElement>();
+  private blob(c: C2, x: number, y: number, r: number, col: string): void { let g = this.tg.get(col); if (!g) { const [cv, q] = mk(128, 128); q.drawImage(this.glow, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, 128, 128); g = cv; this.tg.set(col, g); } if (r > 1) c.drawImage(g, x - r, y - r, r * 2, r * 2); }
+  private night(s: State, ox: number, oy: number): void {
+    const d = this.dc; d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, this.vw, this.vh); d.fillStyle = 'rgba(6,4,18,0.9)'; d.fillRect(0, 0, this.vw, this.vh); d.globalCompositeOperation = 'destination-out';
+    const hole = (x: number, y: number, r: number) => d.drawImage(this.glow, x - r, y - r, r * 2, r * 2);
+    for (const p of s.players) if (p.on && p.alive) { hole(p.x - ox, p.y - oy - 8, 92); hole(p.x - ox + p.face * 70, p.y - oy - 8, 80); hole(p.x - ox + p.face * 130, p.y - oy - 8, 70); } for (const o of s.props) if (['cp', 'spire', 'ship', 'cap', 'crate'].includes(o.k)) hole(o.x - ox, o.y - oy - 20, o.k === 'crate' ? 34 : 64); else if (o.k === 'train' && o.on) { hole(o.x - ox, o.y - oy - 20, 170); hole(o.x + Math.sign(o.vx) * 190 - ox, o.y - oy - 20, 130); }
+    for (const [x, y, r] of this.spots(s, ox, oy)) hole(x, y, r * 1.3); for (const e of s.ents) if (e.al > 0 || e.k === 'turret') hole(e.x - ox, e.y - oy - 9, 30);
+    this.c.drawImage(this.dark, 0, 0); this.lights(s, ox, oy);
+  }
+  private weather(s: State, f: number): void {
+    const w = s.mods.weather, c = this.c; if (!w || (this.low && w !== 'rain')) return; const wind = s.mods.wind;
+    const K: Record<string, [string, number, number, number, number]> = { snow: ['#ffffff', 2, 2, -0.6 - wind * 2, 1.1], rain: ['rgba(170,200,255,0.5)', 1, 9, wind * 3, 9], sand: ['rgba(255,226,160,0.5)', 7, 1, 7, 0.6], dust: ['rgba(255,230,190,0.35)', 2, 2, 0.4, 0.1], spore: ['rgba(200,255,120,0.55)', 2, 2, 0.3, -0.4], smoke: ['rgba(60,50,60,0.45)', 4, 3, 1.2, -0.3], stars: ['rgba(200,220,255,0.4)', 1, 1, -0.1, 0] };
+    const k = K[w]; if (!k) return; c.fillStyle = k[0]; for (const m of this.motes) { m[0] = (m[0] + k[3] * m[2] - (this.cx - (this.lastCx ?? this.cx)) * 0.9 + this.vw * 2) % this.vw; m[1] = (m[1] + k[4] * m[2] - (this.cy - (this.lastCy ?? this.cy)) * 0.9 + this.vh * 2) % this.vh; c.fillRect(Math.round(m[0] + (w === 'snow' || w === 'spore' ? Math.sin(f * 0.03 + m[2] * 9) * 6 : 0)), Math.round(m[1]), k[1], k[2]); } this.lastCx = this.cx; this.lastCy = this.cy;
+  }
+  private lastCx?: number; private lastCy?: number;
+}

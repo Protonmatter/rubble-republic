@@ -142,7 +142,7 @@ function cart(s: State, o: Prop): void {
   if (o.on && v > 0 && Math.abs(o.x - x0) < 0.01 && o.ground) {
     // Climb one tile, or grind through soft tiles.
     const y = Math.floor((o.y - 2) / TS), x = Math.floor((o.x + 16) / TS);
-    if (!solidPx(s, o.x + 16, o.y - TS - 2) && !solidPx(s, o.x, o.y - TS - 12)) { o.y -= TS + 0.01; o.x += 1.2; o.vx = 0.6; } else if (s.tick % 14 === 0) { damageTile(s, x, y, 2, 'crush', -1); damageTile(s, x, y - 1, 2, 'crush', -1); }
+    if (!solidPx(s, o.x + 16, o.y - TS - 2) && !solidPx(s, o.x, o.y - TS - 12)) { o.y -= TS + 0.01; o.x += 1.2; o.vx = 0.6; } else if (s.tick % 14 === 0) for (let q = Math.floor((o.x - 14) / TS); q <= x; q++) for (let r = 0; r < 3; r++) damageTile(s, q, y - r, 2, 'crush', -1); // Also grinds debris that landed on it.
   }
   if (o.y > s.H * TS + 20) { o.x = s.cpx; o.y = s.cpy - 4; o.vy = 0; }
   if (o.x >= o.n && !s.goalDone) { s.done = s.need; emit(s, 'planted', o.x, o.y - 10); }
@@ -172,7 +172,7 @@ export function stepPicks(s: State): void {
 
 export function grant(s: State, p: Player, k: string): void {
   emit(s, 'get', p.x, p.y - 22, { s: k });
-  if (WEAPONS[k]) { if (p.mech <= 0) { p.gun = k; p.ammo = (WEAPONS[k].ammo ?? 50) * (p.perk === 'loot' ? 2 : 1); } return; }
+  if (k !== 'mech' && WEAPONS[k]) { if (p.mech <= 0) { p.gun = k; p.ammo = (WEAPONS[k].ammo ?? 50) * (p.perk === 'loot' ? 2 : 1); } return; }
   if (k === 'shield') { p.shield = true; p.shieldT = 0; }
   else if (k === 'ammo') p.spec = maxSpec(p) + 1;
   else if (k === 'life') p.lives = Math.min(9, p.lives + 1);

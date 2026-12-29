@@ -17,7 +17,7 @@
     "start": "npm run build && electron .",
     "serve": "node dist/server/server.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-reporter=spec \"tests/*.test.ts\"",
+    "test": "node --test --test-force-exit --test-reporter=spec \"tests/*.test.ts\"",
     "test:missions": "node tools/bot-run.ts",
     "check": "npm run typecheck && npm run test && npm run test:missions",
     "dist": "npm run build && node tools/package.ts"

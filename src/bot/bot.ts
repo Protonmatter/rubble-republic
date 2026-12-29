@@ -165,7 +165,7 @@ export function botInput(s: State, slot: number, m: BotMem): number {
     else if (plat) {
       const fin = at(path.length - 1), far = (x: number, y: number) => Math.abs(x - fin[0] * TS) + Math.abs(y - fin[1] * TS);
       const bEnd = far(plat.bx, plat.by) < far(plat.ax, plat.ay), ex = bEnd ? plat.bx : plat.ax, ey = bEnd ? plat.by : plat.ay;
-      if (Math.abs(plat.x - ex) + Math.abs(plat.y - ey) > 6) { const o = plat.x - p.x; inp |= Math.abs(o) > 6 ? (o > 0 ? B.R : B.L) : 0; if (foe) { inp |= B.FIRE; if (sign(foe.x - p.x) !== p.face) inp = (inp & ~3) | (foe.x > p.x ? B.R : B.L); } return inp; }
+      if (Math.abs(plat.x - ex) + Math.abs(plat.y - ey) > 6) { const o = plat.x - p.x; inp |= Math.abs(o) > 6 ? (o > 0 ? B.R : B.L) : 0; if (foe && Math.abs(o) < 14) { inp |= B.FIRE; if (sign(foe.x - p.x) !== p.face) inp = (inp & ~3) | (foe.x > p.x ? B.R : B.L); } return inp; }
     }
     // Kick off a wall when the route leads away from it over open air.
     const kick = p.wall !== 0 && nx !== cx && sign(nx - cx) === -p.wall && !MATS[tileAt(s, nx, cy)].solid && !MATS[tileAt(s, nx, cy + 1)].solid;

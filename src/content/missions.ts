@@ -53,10 +53,10 @@ function m2(): Builder {
   b.land([[0, 30], [20, 30], [28, 27], [60, 27], [66, 30], [90, 30], [98, 25], [130, 25], [138, 30], [160, 30], [168, 26], [186, 26]], { rough: 0.03 });
   b.begin(4).tower(16, 30, 9, 'guard').sign(11, 'Shoot a leg. Watch it fall.').foe('guard', 23);
   b.tower(33, 27, 12, 'lobber').tower(43, 27, 8, 'guard').bridge(39, 43, 18, 0).cage(52);
-  b.crate(57, 'flame').rect(66, 26, 14, 4, T.WOOD).foes('guard', [70, 77]).back(64, 24, 18, 6, 5);
+  b.cp(62).crate(57, 'flame').rect(66, 26, 14, 4, T.WOOD).foes('guard', [70, 77]).back(64, 24, 18, 6, 5);
   b.tower(84, 30, 14, 'lobber', 6).cp(92);
   b.tower(102, 25, 15, 'lobber').tower(111, 25, 15, 'guard').tower(120, 25, 15, 'lobber').bridge(108, 110, 9, 0).bridge(117, 119, 9, 0).cap(113, 25).barrels([106, 115, 124]);
-  b.house(141, 30, 14, 3, { wall: T.WOOD, foe: ['guard', 'lobber', 'guard'] }).cage(158);
+  b.house(141, 30, 14, 3, { wall: T.WOOD, foe: ['guard', 'lobber', 'guard'] }).cage(158).cp(166);
   b.tower(171, 26, 10, 'guard').foe('lobber', 169).spire(179).end(183);
   return b;
 }
@@ -70,7 +70,7 @@ function m3(): Builder {
   b.foe('bomber', 40, 22, -1).foes('bomber', [58, 66]).cage(70).cp(62);
   b.bridge(74, 100, 21, 4).foe('bomber', 88, 25).foe('guard', 82, 24).rect(85, 33, 6, 1, T.BEDROCK).cap(88, 33);
   b.tower(104, 18, 7, 'lobber').foe('bomber', 112).crate(115, '').cp(108);
-  b.bridge(118, 142, 20, 2).bridge(118, 142, 13, 2).foe('guard', 130, 14).foe('bomber', 134, 21).foe('bomber', 126, 21);
+  b.bridge(118, 142, 20, 2).bridge(118, 142, 13, 2).rect(117, 12, 1, 6, T.BEDROCK).rect(142, 12, 1, 12, T.BEDROCK).foe('guard', 130, 14).foe('bomber', 134, 21).foe('bomber', 126, 21);
   b.house(146, 24, 10, 2, { wall: T.WOOD, foe: ['bomber', 'lobber'] }).cap(151, 20);
   b.bridge(160, 176, 23, 1).foe('bomber', 170, 23).foes('guard', [180, 184]).barrels([182]).spire(189).end(193);
   b.mods.wind = 0.2;
@@ -153,7 +153,7 @@ function m9(): Builder {
   for (const x of [96, 112, 126, 140, 154, 168]) b.clear(x, 30, 4, 4).back(x, 30, 4, 4, 3).plank(x, 34, 4).ladder(x + 1, 34, 39);
   b.foe('turret', 45, 25).foe('turret', 71, 25).foe('guard', 55, 25).foe('guard', 64, 19).cap(49, 19).cp(62, 19).foe('shield', 82, 25).cap(93, 19);
   b.tunnel(104, 25, 112, 34, 4, 3).cp(113, 34).foe('turret', 122, 40).foe('turret', 137, 40).foe('sniper', 156, 40).foe('guard', 146, 40).foe('guard', 141, 34).cap(155, 34).crate(127, '', 34).cp(140, 34);
-  b.foe('turret', 172, 40).tunnel(184, 39, 194, 28, 4, 3).cave(200, 24, 9, 5, 3).rect(190, 29, 20, 1, T.CONCRETE).foe('shield', 197, 29).spire(202, 29).end(206, 29);
+  b.foe('turret', 172, 40).tunnel(184, 39, 194, 28, 4, 3).cave(200, 24, 9, 5, 3).rect(190, 29, 20, 1, T.CONCRETE).foe('shield', 197, 29).spire(200, 29).end(204, 29);
   b.mods.dark = true;
   return b;
 }
@@ -207,14 +207,15 @@ function m14(): Builder {
   for (let i = 0; i < 42; i++) b.rect(33 + i, 49 - i, 84 - i * 2, 1, T.BRICK);
   // Zigzag galleries, bottom to crown.
   const hall = (x0: number, x1: number, y: number) => b.clear(x0, y - 4, x1 - x0, 4).back(x0, y - 4, x1 - x0, 4, 2);
-  b.clear(33, 46, 6, 4); hall(36, 108, 50); hall(48, 104, 42); hall(52, 96, 34); hall(60, 90, 26); hall(68, 82, 18);
-  b.clear(100, 38, 4, 9).ladder(102, 41, 49).back(100, 38, 4, 9, 2).clear(52, 30, 4, 9).ladder(54, 33, 41).back(52, 30, 4, 9, 2).clear(86, 22, 4, 9).ladder(88, 25, 33).back(86, 22, 4, 9, 2).clear(68, 14, 4, 9).ladder(70, 17, 25).back(68, 14, 4, 9, 2);
+  b.clear(33, 46, 6, 4); hall(36, 108, 50); hall(48, 104, 42); hall(54, 96, 34); hall(62, 88, 26); hall(70, 80, 18);
+  const shaft = (x: number, y: number) => b.clear(x, y - 12, 4, 9).back(x, y - 12, 4, 9, 2).ladder(x + 2, y - 8, y - 1);
+  shaft(100, 50); shaft(56, 42); shaft(80, 34); shaft(72, 26);
   // Bedrock beside each shaft keeps a climbable wall even if the pyramid comes down.
-  b.rect(104, 38, 1, 12, T.BEDROCK).rect(51, 30, 1, 12, T.BEDROCK).rect(90, 22, 1, 12, T.BEDROCK).rect(67, 14, 1, 12, T.BEDROCK);
+  b.rect(104, 42, 1, 5, T.BEDROCK).rect(60, 34, 1, 5, T.BEDROCK).rect(84, 26, 1, 5, T.BEDROCK).rect(76, 18, 1, 5, T.BEDROCK);
   b.begin(5).foes('burrow', [18, 26]).sign(30, 'Pyramid Scheme: early investors rise again', 50);
-  b.prop('dart', 107, 48, { n: -1 }).foe('retiree', 58, 50).foe('retiree', 70, 50).foe('retiree', 84, 50).rect(64, 49, 2, 1, T.SPIKE).rect(77, 49, 2, 1, T.SPIKE).cap(92, 50).cp(98, 50);
-  b.prop('boulder', 60, 42).foe('retiree', 80, 42).foe('retiree', 90, 42).cap(73, 42).crate(94, '', 42).prop('dart', 53, 32, { n: 1 }).cp(58, 34).foe('shield', 74, 34).foe('retiree', 82, 34).rect(66, 33, 2, 1, T.SPIKE);
-  b.prop('boulder', 64, 26).foe('retiree', 80, 26).cp(84, 26).cap(66, 26).foe('retiree', 77, 18).spire(75, 18).end(134).foes('guard', [124, 128]);
+  b.prop('dart', 107, 49, { n: -1 }).foe('retiree', 58, 50).foe('retiree', 70, 50).foe('retiree', 84, 50).rect(64, 49, 2, 1, T.SPIKE).rect(77, 49, 2, 1, T.SPIKE).cap(92, 50).cp(97, 50);
+  b.prop('boulder', 66, 42).foe('retiree', 80, 42).foe('retiree', 90, 42).cap(73, 42).crate(94, '', 42).prop('dart', 95, 33, { n: -1 }).cp(64, 34).foe('shield', 74, 34).foe('retiree', 88, 34).rect(68, 33, 2, 1, T.SPIKE);
+  b.prop('boulder', 64, 26).foe('retiree', 69, 26).cp(78, 26).cap(86, 26).foe('retiree', 71, 18).spire(78, 18).end(134).foes('guard', [124, 128]);
   b.mods.weather = 'sand';
   return b;
 }
@@ -265,7 +266,7 @@ function m19(): Builder {
   const peak = (x: number, w: number, y: number) => { for (let i = 0; i < w; i++) { const d = Math.min(i, w - 1 - i); b.rect(x + i, y, 1, Math.min(56 - y, 8 + d * 5), T.ROCK).set(x + i, y, T.ICE); } };
   peak(0, 24, 24); peak(50, 16, 26); peak(92, 18, 20); peak(136, 16, 28); peak(172, 24, 22); b.base(1);
   for (const x of [10, 57, 100, 143, 182]) b.set(x, b.top(x) + 7, T.BEDROCK);
-  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 47, 26, 0.9, 'cable').foe('drone', 36, 16).foe('drone', 42, 18);
+  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 36, 16).foe('drone', 42, 18);
   b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 23, 3, 1, T.CONCRETE).rect(80, 24, 3, 2, T.BEDROCK).foe('drone', 80, 12);
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
   b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 126, 16).foe('drone', 130, 18).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
@@ -328,9 +329,9 @@ function m24(): Builder {
   const b = B(172, 54, 124, T.DIRT, T.ROCK);
   b.land([[0, 24], [36, 24], [48, 28], [90, 28], [100, 22], [130, 22], [142, 27], [172, 27]], { depth: 9 });
   b.begin(5).foe('guard', 16).foe('crawler', 26).sign(10, 'Burn 4 nests').crate(20, 'flame');
-  b.cave(42, 36, 11, 5).tunnel(30, 25, 36, 34, 3).rect(33, 41, 18, 1, T.ROCK).foe('nest', 46, 41).foe('spitter', 38, 41).cap(35, 41);
+  b.cave(42, 36, 11, 5).tunnel(30, 25, 36, 34, 3).rect(33, 41, 18, 1, T.ROCK).foe('nest', 46, 41).foe('spitter', 38, 41).cap(36, 40);
   b.house(56, 28, 13, 2, { wall: T.FLESH, floor: T.FLESH, foe: ['spitter', 'crawler'], win: false }).foe('nest', 76, 28).cp(72).cage(84).foe('crawler', 80);
-  b.tunnel(90, 29, 100, 40, 3).cave(108, 41, 12, 5).rect(97, 46, 24, 1, T.ROCK).foe('nest', 114, 46).foe('leech', 104, 46).foe('spitter', 108, 46).cap(99, 46).cp(96, 40).crate(118, '', 46);
+  b.tunnel(90, 29, 100, 40, 3).cave(108, 41, 12, 5).rect(97, 46, 24, 1, T.ROCK).foe('nest', 114, 46).foe('leech', 104, 46).foe('spitter', 108, 46).cap(101, 46).cp(95, 36).crate(103, '', 46);
   b.foe('leech', 104).foe('spitter', 112).foe('crawler', 120).ladder(110, 22, 36).cp(126).foe('leech', 134).foe('nest', 150, 27).foe('spitter', 145).foe('leech', 156).cage(140).end(164);
   b.goal = 'nests'; b.need = 4; b.mods.weather = 'spore';
   return b;

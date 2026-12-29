@@ -126,7 +126,7 @@ export function stepFires(s: State): void {
       damageTile(s, f.x, f.y, 1, 'crush', -1);
       for (let d = 0; d < 4; d++) {
         const nx = f.x + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = f.y + (d === 2 ? -1 : d === 3 ? 1 : 0);
-        if (MATS[tileAt(s, nx, ny)].flam && rnd(s) < (d === 2 ? 0.55 : 0.3)) ignite(s, nx, ny);
+        if (MATS[tileAt(s, nx, ny)].flam && rnd(s) < (d === 2 ? 0.8 : 0.6)) ignite(s, nx, ny);
       }
     }
   }
