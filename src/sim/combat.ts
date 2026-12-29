@@ -65,6 +65,7 @@ export const maxSpec = (p: Player): number => HERO[p.hero].ammo + (p.perk === 'x
 export function hitPlayer(s: State, p: Player, type: Dmg, dir = 0): boolean {
   if (!p.alive || p.inv > 0 || p.out || s.phase === 'won' || s.phase === 'hub') return false;
   if (type === 'shock' && has(p, 'insulated')) return false;
+  if (type === 'crush' && has(p, 'hardhat')) return false;
   if (type === 'fire' && has(p, 'fireproof')) return false;
   if (p.rush > 0 && p.hero === 'intern') return false;
   if (p.mech > 0) {

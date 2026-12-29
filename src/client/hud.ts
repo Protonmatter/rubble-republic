@@ -79,7 +79,7 @@ export class Hud {
       const n = Math.min(12, Math.max(maxSpec(p), p.spec)); for (let k = 0; k < n; k++) { c.fillStyle = k < p.spec ? '#ffd23f' : '#4a4058'; c.fillRect(x + 40 + k * 7, y + 15, 5, 7); if (k < p.spec) { c.fillStyle = '#fff3a0'; c.fillRect(x + 40 + k * 7, y + 15, 5, 1); } }
       if (s.mission > 0) { spr(c, 'i/life', x + 38, y + 22); text(c, `x${p.lives}`, x + 54, y + 27, '#fff3e0'); }
       let ix = x + 74; const chip = (icon: string, v: number) => { spr(c, icon, ix, y + 22); c.fillStyle = '#7dff8a'; c.fillRect(ix + 1, y + 36, Math.round(14 * Math.min(1, v)), 1); ix += 17; };
-      if (p.gun && p.gun !== 'mech') { spr(c, `w/${p.gun}`, x + 72, y + 23); text(c, String(p.ammo), x + 122, y + 27, '#ffe14a', 1, 1); } else { if (p.shield) chip('i/shield', p.shieldT ? p.shieldT / 480 : 1); if (p.over > 0) chip('i/overtime', p.over / 480); if (p.jet > 0) chip('i/jetpack', p.jet / 420); if (p.mech > 0) chip('i/mech', p.mech / 24); }
+      if (p.gun && p.gun !== 'mech') { spr(c, `w/${p.gun}`, x + 72, y + 23); text(c, String(p.ammo), x + 122, y + 27, '#ffe14a', 1, 1); } else { if (p.shield) chip('i/shield', p.shieldT ? p.shieldT / 480 : 1); if (p.over > 0) chip('i/overtime', p.over / 480); if (p.jet > 0) chip('i/jetpack', p.jet / 420); if (p.mech > 0) chip('i/mech', p.mech / (H.pas==='rigging'?36:24)); }
     }); void f;
   }
   /** Points at the goal when it is off screen. */

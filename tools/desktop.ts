@@ -12,4 +12,9 @@ await a.p.click('[data-a=go][data-v=friends]'); ok((await a.p.locator('[data-a=h
 const code = await G<string>(a.p, '__rr.sess.code'), b = await start(); await b.p.click('[data-a=go][data-v=friends]'); await b.p.fill('#server', '127.0.0.1:7777'); await b.p.fill('#code', code); await b.p.click('form [data-a=join]'); ok(await until(async () => (await on(b.p)) === 2), 'second copy joins ' + code);
 await G(a.p, '__rr.go(1)'); ok(await until(async () => G<boolean>(b.p, `__rr.s.phase==='cut'||__rr.s.mission===1`)), 'both enter mission 1');
 const t = await G<number>(a.p, '__rr.s.tick'); await a.p.waitForTimeout(3000); const r = ((await G<number>(a.p, '__rr.s.tick')) - t) / 3; ok(r > 50, `simulation rate ${r.toFixed(1)} per second`);
+await a.p.keyboard.press('Escape');
+ok((await a.p.locator('#ui').innerText()).includes('Leaving closes this server'), 'host sees shutdown warning');
+await a.p.click('[data-a=quit]');
+ok(await until(async()=>G<boolean>(b.p,'!__rr.sess?.online')), 'leaving the built-in server ends the online session');
+console.log('Guest after shutdown',await G<string>(b.p,'__rr.ui.screen||__rr.s.phase'));
 await a.app.close(); await b.app.close(); console.log(bad ? `${bad} failed` : 'desktop build works'); process.exit(bad ? 1 : 0);

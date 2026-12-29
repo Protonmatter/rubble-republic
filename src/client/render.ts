@@ -19,6 +19,7 @@ interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
 
 export class Renderer {
   cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
+  lamp=false;
   workers=0;
   mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
@@ -161,6 +162,11 @@ export class Renderer {
       if (!p.climb && !p.wall && p.melT <= 6 && p.taunt <= 0) { const w = p.gun || HERO[p.hero].weapon, kick = p.shotT > 3 ? -2 : 0; spr(c, `w/${w}`, X + (fl ? -22 - kick : -6 + kick), Y - 15 + (fr === 1 ? 1 : 0), fl); }
       c.globalAlpha = 1;
     }
+    if(slots.includes(p.slot) && this.lamp && !p.mech) {
+      c.fillStyle='#17111f';c.fillRect(X+p.face*6-3,Y-24,6,6);
+      c.fillStyle='#6fe3ff';c.fillRect(X+p.face*6-2,Y-23,4,4);
+      c.fillStyle='#ffffff';c.fillRect(X+p.face*6-1,Y-23,2,2);
+    }
     if (slots.includes(p.slot) && this.mastery[p.hero]>=3) {
       c.fillStyle='#ffd23f';
       for(let k=-4;k<=4;k++) c.fillRect(Math.round(X)+k,Math.round(Y)-32-Math.abs(k),1,3);
@@ -245,10 +251,10 @@ export class Renderer {
       case 'ray': if (o.on) { const w = o.w * (0.7 + 0.3 * Math.sin(f)); c.fillStyle = 'rgba(255,90,60,0.5)'; c.fillRect(X - w, 0, w * 2, this.vh); c.fillStyle = '#ffd08a'; c.fillRect(X - w / 2, 0, w, this.vh); c.fillStyle = '#fff'; c.fillRect(X - 2, 0, 4, this.vh); } else { c.fillStyle = `rgba(255,64,96,${(f >> 2) % 2 ? 0.55 : 0.2})`; c.fillRect(X - 1, 0, 2, this.vh); c.fillStyle = 'rgba(255,64,96,0.12)'; c.fillRect(X - o.w / 2, 0, o.w, this.vh); } break;
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;
       case 'dome': c.globalAlpha = 0.22; c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(X, Y - 8, 40, 0, 6.283); c.fill(); c.globalAlpha = o.t < 60 && (f >> 2) % 2 ? 0.3 : 0.9; c.strokeStyle = '#d8ffe0'; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; break;
-      case 'mechsuit': put('o/mechsuit/4'); text(c, 'UP', X, Y - 50, '#ff9d2e', 1, 0.5); break;
-      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - UP to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
-      case 'stand': { const own = heroesFor(s.cleared).includes(o.s); put(`o/stand/${own ? 1 : 0}`); if (own) spr(c, `h/${o.s}/${(s.tick >> 5) & 1}`, X - 16, Y - 38); else sprTint(c, `h/${o.s}/0`, '#17111f', X - 16, Y - 38, false, 0.9); const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) { const h = HERO[o.s]; this.bubble(own ? `${h.name}: ${h.specName}. ${h.pasDesc}. UP to pick` : '??? Clear missions to recruit', X, Y - 44); } break; }
-      case 'perk': case 'hat': { put(`o/${o.k}/0`); const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 15); if (p) this.bubble(o.k === 'perk' ? 'UP: change perk' : 'UP: change hat', X, Y - 46); break; }
+      case 'mechsuit': put('o/mechsuit/4'); text(c, this.labels(slots[0]??0).up, X, Y - 50, '#ff9d2e', 1, 0.5); break;
+      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - ${this.labels(p.slot).up} to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
+      case 'stand': { const own = heroesFor(s.cleared).includes(o.s); put(`o/stand/${own ? 1 : 0}`); if (own) spr(c, `h/${o.s}/${(s.tick >> 5) & 1}`, X - 16, Y - 38); else sprTint(c, `h/${o.s}/0`, '#17111f', X - 16, Y - 38, false, 0.9); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) { const h = HERO[o.s]; this.bubble(own ? `${h.name}: ${h.specName}. ${h.pasDesc}. ${this.labels(p.slot).up} to pick` : '??? Clear missions to recruit', X, Y - 44); } break; }
+      case 'perk': case 'hat': { put(`o/${o.k}/0`); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15); if (p) this.bubble(o.k === 'perk' ? this.labels(p.slot).up+' change perk' : this.labels(p.slot).up+' change hat', X, Y - 46); break; }
     }
   }
   private bar(x: number, y: number, v: number, col: string, w = 22): void { const c = this.c; c.fillStyle = '#17111f'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); c.fillStyle = col; c.fillRect(x - w / 2, y, Math.round(w * Math.min(1, v)), 3); }

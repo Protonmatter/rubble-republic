@@ -25,6 +25,13 @@ h2 { font-size: calc(8 * var(--u)); color: var(--orange); font-weight: 400; disp
 .duo button,.regions button { padding-inline:calc(4 * var(--u));text-align:center; }
 .regions { grid-template-columns:repeat(6,1fr); }
 .regions button { min-height:26px; }
+.s-board .board { gap:calc(3 * var(--u)); }
+.s-board button[data-a="launch"] { padding-block:calc(2 * var(--u)); }
+.s-board .board button small { display:inline; margin-left:1em; font-size:calc(7 * var(--u)); }
+.s-board .board button:has(span br) small { display:block;margin:0; }
+@media(max-width:760px) {
+  .s-board .board button small { display:block;margin:0; }
+}
 .board button span { float:right;color:var(--gold);text-align:right;font-size:calc(7 * var(--u)); }
 .board button:hover span,.board button:focus-visible span { color:inherit; }
 .board button small { clear:left; }

@@ -15,7 +15,7 @@ function hub(): Builder {
   // Barracks: hero stands on two levels.
   HEROES.forEach((h, i) => { const up = i >= 6, x = 7 + (i % 6) * 5; b.prop('stand', x, up ? 17 : 22, { s: h.id }); });
   b.plank(4, 17, 32).ladder(37, 17, 21).ladder(3, 17, 21);
-  b.sign(20, 'UP: pick a hero', 13); b.plank(18, 13, 5);
+  b.sign(20, '{up} pick a hero', 13); b.plank(18, 13, 5);
   b.begin(41);
   b.prop('perk', 45, 22).prop('hat', 49, 22);
   // Range.
