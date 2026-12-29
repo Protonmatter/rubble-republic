@@ -117,3 +117,11 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - Hit freeze pauses hazard clocks and keeps short button presses through rollback. The practice targets can be grabbed, thrown and used again. Hosts, guests and the relay now use protocol 5.
 - Missions 21, 30 and 32 have checkpoints on the approach to the fight. The lift in 28 moves faster and two overlapping drone attacks are gone.
 - All 150 tests passed locally. On Normal with three reserves, the default seeds and up to four 300-second attempts per mission, solo bots went from 30 to 32 clears and pairs from 31 to 32. First attempts improved from 25 to 29 solo and from 29 to 30 in pairs. These runs measure bot completion. Human playtesting is still needed.
+
+## 2026-12-29 PR 4 review fixes
+
+- **Mission 32.** The new wall stood between the last ladder and the new one, so the only way out was to shoot through the roof. The last ladder now carries on to the roof, with the wall on its closed side for when it breaks, and the ledge is open again. The level, the arrow and the marker share one column (`FINAL_CLIMB`).
+- **Mission 3.** The rescue ladder ended above spikes and cut a hole in the bridge. It now starts under the planks and ends on the captive's ledge. The sign says how to drop through.
+- **Mission 1.** The cave shaft swallowed a guard and anyone walking past. A plank covers it. Down and jump opens it, up and jump leads out.
+- **Saves.** Erase and New republic reported success over a damaged save that was never replaced. A confirmed fresh start now replaces it, keeps the original in `rubble-republic.save.damaged` and leaves the readable backup alone. An erase that cannot be stored says so and changes nothing.
+- These bugs passed the bot runs, so the new tests walk each route with plain movement and no weapons. The figures in `docs/playtests/next-build.md` predate these edits.

@@ -7,6 +7,7 @@ import { spawnEnemy } from '../src/sim/enemies.ts';
 import { arena } from './arena.ts';
 import { Fx } from '../src/client/fx.ts';
 import { T } from '../src/sim/tiles.ts';
+import { FINAL_CLIMB } from '../src/content/campaign.ts';
 
 function mission(id: number) {
   const s = newGame(123);
@@ -184,12 +185,66 @@ test('Mother Compost gives a dry route to fire after retry',()=>{
  for(let x=flag.x;x<=flame.x;x+=16)assert.notEqual(s.t[(flag.y/16-1)*s.W+Math.floor(x/16)],T.ACID);
 });
 
-test('final roof has a marked ladder onto the ship deck and a permanent climb alongside it',()=>{
- const s=mission(32);
- for(let y=18;y<23;y++){
-  assert.equal(s.t[s.W*y+34],T.LADDER);
-  assert.equal(s.t[s.W*y+33],T.BEDROCK);
- }
+/** Places the first player on a tile, with nobody around to interfere. */
+function stand(s: State, x: number, y: number) {
+  s.ents = [];
+  Object.assign(s.players[0], { x: x * 16 + 8, y: y * 16, vx: 0, vy: 0, alive: true, climb: false });
+  return s.players[0];
+}
+test('the last turn of the final climb reaches the roof on foot, by ladder, by wall or the long way round', () => {
+  const top = 18 * 16 + 1;
+  const ladder = mission(32), a = stand(ladder, 32, 23);
+  for (let i = 0; i < 200 && a.y > 17 * 16 + 8; i++) step(ladder, [B.U]);
+  advance(ladder, 40, B.R);
+  assert.ok(a.y <= top && a.ground, 'holding up, then right, ends on the roof');
+
+  const broken = mission(32), b = stand(broken, 33, 23);
+  for (let y = 17; y < 23; y++) broken.t[y * broken.W + 32] = T.AIR;
+  for (let i = 0; i < 240 && b.y > top; i++) step(broken, [B.L | B.U | (i % 40 < 15 ? B.JUMP : 0)]);
+  assert.ok(b.y <= top, 'the wall still works without the ladder');
+
+  const ledge = mission(32), c = stand(ledge, 32, 23);
+  advance(ledge, 600, B.R);
+  assert.ok(c.x > 80 * 16, 'nothing blocks the ledge');
+});
+test('the final arrow and marker point at the ladder', () => {
+  const s = mission(32);
+  for (let y = 17; y < 30; y++) assert.equal(s.t[y * s.W + FINAL_CLIMB], T.LADDER);
+});
+test('the first cave has a covered way up that does not swallow guards or passers-by', () => {
+  const start = mission(1);
+  advance(start, 120);
+  assert.equal(start.ents.filter(e => e.k === 'guard' && e.x > 64 * 16 && e.x < 76 * 16 && e.y > 25 * 16).length, 0);
+
+  const s = mission(1), p = stand(s, 66, 24);
+  let low = 0;
+  for (let i = 0; i < 240 && p.x < 73 * 16; i++) { step(s, [B.R]); low = Math.max(low, p.y); }
+  assert.ok(p.x >= 73 * 16 && low <= 24 * 16 + 1, 'the surface is walkable');
+
+  const down = mission(1), d = stand(down, 71, 24);
+  advance(down, 5);
+  advance(down, 2, B.D | B.JUMP);
+  advance(down, 120, B.D);
+  assert.ok(d.y > 30 * 16, 'down and jump opens the shaft');
+  for (let i = 0; i < 240 && !(d.ground && d.y <= 24 * 16 + 1); i++) step(down, [B.U | (i % 30 < 15 ? B.JUMP : 0)]);
+  assert.ok(d.y <= 24 * 16 + 1, 'and it leads back up');
+});
+test('the ladder under the first bridge ends beside the captive, not on the spikes', () => {
+  const s = mission(3), p = stand(s, 40, 23);
+  s.players[0].inv = 0;
+  advance(s, 5);
+  assert.ok(p.ground && p.y < 24 * 16, 'the bridge has no hole');
+  advance(s, 2, B.D | B.JUMP);
+  advance(s, 240, B.D);
+  assert.ok(p.alive && p.ground);
+  assert.equal(Math.round(p.y / 16), 29);
+  const saved = s.saved;
+  for (let i = 0; i < 60 && p.x < 42 * 16; i++) step(s, [B.R]);
+  advance(s, 60);
+  assert.equal(s.saved, saved + 1, 'the captive is within reach');
+  while (p.x > 40 * 16 + 9) step(s, [B.L]);
+  for (let i = 0; i < 300 && !(p.ground && p.y < 24 * 16); i++) step(s, [B.U | (i % 30 < 15 ? B.JUMP : 0)]);
+  assert.ok(p.alive && p.y < 24 * 16, 'and climbs back to the bridge');
 });
 test('cable transfer has a landing and a boardable return after missing the first car',()=>{
  const s=mission(19),car=s.plats.find(q=>q.k==='cable')!,p=s.players[0];
@@ -206,7 +261,7 @@ test('throw lesson has a safe practice target and the bridge has two independent
  assert.ok(one.ents.some(e=>e.k==='dummy' && Math.abs(e.x/16-47)<3));
  assert.ok(three.props.some(o=>o.k==='load'&&o.x<52*16));
  assert.equal(three.props.filter(o=>o.s==='vip').length,3);
- assert.ok(three.t[26*three.W+37]===T.LADDER);
+ assert.ok(three.t[26*three.W+40]===T.LADDER);
 });
 
 import {killPlayer} from '../src/sim/combat.ts';

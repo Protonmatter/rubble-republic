@@ -34,6 +34,8 @@ const SET_PIECES = [
   'Two loads in the core',
 ];
 export const setPiece = (id: number): string => SET_PIECES[id - 1];
+/** Column of the last ladder in mission 32. The level, the arrow and the marker all use it. */
+export const FINAL_CLIMB = 32;
 export {contractName} from './contracts.ts';
 // Mission metadata: names, regions, novelties, rewards. Layouts live in missions.ts.
 import { START_HEROES, PERKS, HATS } from './heroes.ts';

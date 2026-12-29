@@ -10,7 +10,7 @@ import type { Prompts } from './input.ts';
 import { medal, presentedState } from './progress.ts';
 import { contractStatus,progressLabel } from '../content/contracts.ts';
 import { bonus, RUSH } from '../content/operations.ts';
-import { META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
+import { FINAL_CLIMB, META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
 import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
 type C2 = CanvasRenderingContext2D;
@@ -77,7 +77,7 @@ export class Hud {
       const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
         s.mission===26?'Take the flame crate and move above the acid':
         s.mission===19?'Wait on a striped landing for the next car':
-        s.mission===32&&s.goalDone?'Climb the marked wall on the final turn':
+        s.mission===32&&s.goalDone?'Climb the marked ladder on the final turn':
         s.mission===2?'One foot per billboard. Both feet for the bonus.':
         s.goalDone?'Follow the arrow to board the ship':'Free a worker to recover a reserve';
       c.fillStyle='rgba(23,17,31,.9)';c.fillRect(128,106,384,20);
@@ -115,7 +115,7 @@ export class Hud {
   private arrow(s: State, h: HudInfo, f: number): void {
     const p = s.players.find((q) => h.slots.includes(q.slot) && q.alive && !q.out); if (!p) return;
     const finalTurn=s.mission===32 && s.goalDone && p.y>18*16+4 && p.y<=31*16;
-    const o = finalTurn ? {x:34*16+8,y:18*16} : s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' || s.goal === 'hunt' ? s.ents.filter((e) => e.k === 'nest' || (s.goal === 'hunt' && e.mark)).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0] : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal==='demolition'&&(q.k==='booth'||q.s==='vip')) || (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
+    const o = finalTurn ? {x:FINAL_CLIMB*16+8,y:18*16} : s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' || s.goal === 'hunt' ? s.ents.filter((e) => e.k === 'nest' || (s.goal === 'hunt' && e.mark)).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0] : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal==='demolition'&&(q.k==='booth'||q.s==='vip')) || (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
     if (!o) return; const dx = o.x - p.x, dy = o.y - p.y; if (Math.abs(dx) < (h.views.length===2?130:h.vw*.44) && Math.abs(dy) < h.vw*.235) return; const a = Math.atan2(dy, dx), k = 1 + Math.sin(f * 0.12) * 0.03, x = 320 + Math.cos(a) * 292 * k, y = Math.max(70, Math.min(318, 190 + Math.sin(a) * 150 * k)), c = this.c;
     c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#17111f'; c.beginPath(); c.moveTo(13, 0); c.lineTo(-9, -11); c.lineTo(-5, 0); c.lineTo(-9, 11); c.fill(); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-3, 0); c.lineTo(-6, 7); c.fill(); c.restore(); text(c, `${Math.round(Math.hypot(dx, dy) / 16)}m`, x - Math.cos(a) * 22, y - 4 - Math.sin(a) * 16, '#fff3e0', 1, 0.5);
   }

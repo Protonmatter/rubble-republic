@@ -10,7 +10,7 @@ import { MATS, SOLID, T } from '../sim/tiles.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HATS, HERO } from '../content/heroes.ts';
 import { SHOTS, WEAPONS } from '../content/weapons.ts';
-import { META, REGIONS, unlockedTo, heroesFor } from '../content/campaign.ts';
+import { FINAL_CLIMB, META, REGIONS, unlockedTo, heroesFor } from '../content/campaign.ts';
 import { RULES } from '../sim/players.ts';
 import { bossPhase } from '../sim/bosses.ts';
 const TS = 16, CH = 16, M = 8, sign = Math.sign;
@@ -115,7 +115,7 @@ export class Renderer {
     if(!s.mission) this.workshops(ox,oy,f);
     this.liquids(s, ox, oy, f);
     if(s.mission===32 && s.goalDone){
-      const x=34*16+8-ox,y=22*16-oy-((s.tick>>3)%4);
+      const x=FINAL_CLIMB*16+8-ox,y=22*16-oy-((s.tick>>3)%4);
       c.fillStyle='#17111f';c.fillRect(x-14,y-13,28,12);text(c,'UP',x,y-11,'#ffe14a',1,.5);
       for(let i=0;i<5;i++){c.fillStyle='#ffe14a';c.fillRect(x-i,y+i,i*2+1,1);}
     }
