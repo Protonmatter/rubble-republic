@@ -42,7 +42,7 @@ function m1(): Builder {
   b.rect(24, 15, 4, 7, T.WOOD).clear(24, 20, 3, 2).foe('guard', 26, 15).sign(33, 'Stand near a captive to rescue them.');
   b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).foe('dummy',46).cage(50).sign(47, 'Hold {melee} to lift the dummy. Release to throw.');
   b.foes('guard', [60, 71]).cave(66, 28, 9, 3).cap(66, 31).crate(62, 'ammo', 31).tunnel(56, 25, 60, 29, 3);
-  b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, '{spec} special. Limited. Loud.');
+  b.vein(T.ROCK, 6, 56, 27, 24, 6).ladder(71, 23, 30).cp(78).sign(80, '{spec} special. Limited. Loud.');
   b.tower(90, 18, 6, 'guard').barrels([95, 97]).foe('guard', 98);
   b.house(114, 25, 12, 2, { wall: T.WOOD, foe: ['guard', 'guard'] }).foe('guard', 122, 25).crate(131, 'shield').cage(136);
   b.foes('guard', [142, 147]).sign(153, 'Stand by the spire to plant the charge').spire(158).end(163);
@@ -303,6 +303,7 @@ function m19(): Builder {
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
   b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 115, 13).foe('drone', 134, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
   b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
+  b.ladder(91, 20, 25).ladder(152, 28, 33);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
   // Pylons to rest on under the long spans.
   for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [119, 28, 7], [127, 30, 6], [155, 28, 8], [164, 25, 7]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
