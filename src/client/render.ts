@@ -23,6 +23,12 @@ const OUTSIDE: Record<string, string[]> = { jungle: ['grass', 'fern', 'grass', '
 const CLOSE = 0.75, LOAD: Record<string, number> = { tnt: 1, stone: 2, sac: 3 };
 interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
 
+const SUPPORTS: Record<number,[number,number,string][]>={
+  1:[[27,21,'CUT']],
+  2:[[16,29,'BOTH'],[20,29,''],[33,26,'ONE'],[84,29,'ONE'],[120,24,'ONE']],
+  5:[[173,16,'RACE'],[177,16,'']],
+  13:[[201,25,'DROP'],[203,25,'']],
+};
 export class Renderer {
   cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
   lamp=false;
@@ -85,6 +91,18 @@ export class Renderer {
     const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale);
     this.back(s, ox, oy);
     this.tiles(s, ox, oy);
+    const marks=SUPPORTS[s.mission];
+    if(marks) for(const [tx,ty,label] of marks){
+      const x=tx*16+8-ox,y=ty*16-oy;
+      if(x<0||x>this.vw||!s.t[ty*s.W+tx])continue;
+      c.fillStyle='#211929';c.fillRect(x-7,y+2,14,12);
+      c.fillStyle='#ffbf42';
+      for(let i=0;i<3;i++) c.fillRect(x-5+i*4,y+4,2,8);
+      if(label){
+        c.fillStyle='#211929';c.fillRect(x-label.length*3-3,y-15,label.length*6+6,11);
+        text(c,label,x,y-13,'#ffe14a',1,.5);
+      }
+    }
     if(!s.mission) this.workshops(ox,oy,f);
     this.liquids(s, ox, oy, f);
     if(s.mission===32 && s.goalDone){
@@ -331,6 +349,7 @@ export class Renderer {
       } put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
       case 'target': put(`o/${o.s || 'target'}/${(f >> 4) & 1}`); if (o.h && size(`o/${o.s}/0`)[0]) { text(c, 'v', X, Y - size(`o/${o.s}/0`)[1] - 14 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); break; } text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
       case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) {
+        if(s.mission===1 && o.x<12*16 && (p.shotT>0||!p.ground||!s.t[21*s.W+27]))break;
         const labels=this.labels(p.slot);
         this.bubble(o.s.replace(/\{(\w+)\}/g,(_,a:keyof Prompts)=>labels[a]??a), X, Y - 30);
       } } break;

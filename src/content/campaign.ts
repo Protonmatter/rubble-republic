@@ -57,7 +57,7 @@ const M = (id: number, region: number, name: string, brief: string, novelty: str
   ({ id, region, name, brief, novelty, reward, biome: REGIONS[region].biome, music: music || REGIONS[region].biome });
 export const MISSIONS: MissionMeta[] = [
   M(1, 0, 'Break Room', 'Plant the charge on the survey spire.', 'Digging, captives and Car Park Guards', 'hat:1'),
-  M(2, 0, 'Timber!', 'Bring down three billboards. One leg is enough.', 'Collapsing towers, fire and Lobbers', 'weapon:flame'),
+  M(2, 0, 'Timber!', 'Cut one leg per billboard. The bonus booth needs both.', 'Collapsing towers, fire and Lobbers', 'weapon:flame'),
   M(3, 0, 'Swing Shift', 'Bring three riggers across the gorge.', 'Burnable rope bridges and Overachievers', 'hero:hook'),
   M(4, 0, 'Barrel Roll', 'Destroy four fuel depots.', 'Demolition goal, barrel chains and Riot Clerks', 'weapon:chain'),
   M(5, 0, 'Rush Hour', 'Outrun the paving machine.', 'A chasing Paver and Audit Hounds', 'perk:xlife'),

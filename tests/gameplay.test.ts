@@ -201,3 +201,10 @@ test('cable transfer has a landing and a boardable return after missing the firs
  advance(s,12);assert.equal(p.plat,car.id);
 });
 
+test('throw lesson has a safe practice target and the bridge has two independent approaches',()=>{
+ const one=mission(1),three=mission(3);
+ assert.ok(one.ents.some(e=>e.k==='dummy' && Math.abs(e.x/16-47)<3));
+ assert.ok(three.props.some(o=>o.k==='load'&&o.x<52*16));
+ assert.equal(three.props.filter(o=>o.s==='vip').length,3);
+ assert.ok(three.t[26*three.W+37]===T.LADDER);
+});

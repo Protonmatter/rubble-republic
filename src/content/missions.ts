@@ -40,7 +40,7 @@ function m1(): Builder {
   b.land([[0, 22], [22, 22], [30, 20], [46, 20], [54, 24], [74, 24], [84, 18], [100, 18], [112, 25], [140, 25], [152, 21], [168, 21]], { rough: 0.04 });
   b.begin(5).sign(9, '{jump} jumps. Again in the air: backflip. Hold into a wall to climb.').sign(17, '{fire} fires. {melee} digs. Try the tunnel.');
   b.rect(24, 15, 4, 7, T.WOOD).clear(24, 20, 3, 2).foe('guard', 26, 15).sign(33, 'Stand near a captive to rescue them.');
-  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50).sign(47, 'Hold {melee} to lift someone. Let go to throw.');
+  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).foe('dummy',48).cage(50).sign(47, 'Hold {melee} to lift the dummy. Release to throw.');
   b.foes('guard', [60, 71]).cave(66, 28, 9, 3).cap(66, 31).crate(62, 'ammo', 31).tunnel(56, 25, 60, 29, 3);
   b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, '{spec} special. Limited. Loud.');
   b.tower(90, 18, 6, 'guard').barrels([95, 97]).foe('guard', 98);
@@ -69,7 +69,7 @@ function m3(): Builder {
   // The gorge has a floor, so a burnt bridge costs time instead of the mission.
   b.land([[0, 38], [196, 38]], { mat: T.ROCK }); for (const x of [36, 43, 80, 92, 124, 134, 166]) b.rect(x, 37, 2, 1, T.SPIKE); b.foe('hound', 86, 38).foe('hound', 130, 38);
   b.land([[0, 20], [26, 20]], { rough: 0.03 }).land([[52, 22], [74, 22]]).land([[100, 18], [118, 18]]).land([[142, 24], [160, 24]]).land([[176, 20], [196, 20]]);
-  b.begin(4).foes('guard', [14, 20]).bridge(26, 52, 20, 3).sign(23, 'Ropes burn. So do you.');
+  b.begin(4).foes('guard', [14, 20]).bridge(26, 52, 20, 3).sign(23, 'Cut the load or climb below for a rescue.');
   for (const [x, y] of [[32, 27], [40, 30], [47, 27]]) b.rect(x, y, 4, 2, T.BEDROCK).rect(x, y - 1, 4, 1, T.DIRT);
   b.prop('cap', 42, 29, { s: 'detour' }).ladder(51, 21, 37);
   b.foe('bomber', 40, 22, -1).foes('bomber', [58, 66]).cage(70).cp(62);
@@ -81,6 +81,8 @@ function m3(): Builder {
   b.mods.wind = 0.2;
   // Three riggers to bring home, and a crate of trouble over the last house.
   for (const c of b.props) if (c.k === 'cap' && c.s !== 'detour') c.s = 'vip';
+  // A low route stays reachable if the bridge burns. Drop a load onto the upper patrol.
+  b.ladder(37,20,28).crane(24,20,8,10,4,'',T.WOOD);
   b.crane(158, 24, 13, -7, 10, 'tnt', T.WOOD).tank(110, 18);
   return b;
 }
