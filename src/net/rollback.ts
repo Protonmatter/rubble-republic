@@ -10,7 +10,7 @@ export class Rollback {
   private bits = [0, 1, 2, 3].map(() => new Uint16Array(RING));
   private tag = [0, 1, 2, 3].map(() => new Int32Array(RING).fill(-1));
   /** Highest tick with a real input, per slot. Every tick at or below it is known. */
-  last = [0, 0, 0, 0]; from = [0, 0, 0, 0]; on = [false, false, false, false];
+  last = [0, 0, 0, 0]; from = [0, 0, 0, 0]; private left = [0, 0, 0, 0]; on = [false, false, false, false];
   private cmds = new Map<number, Cmd[]>(); private snaps = new Map<number, State>(); private seen = new Map<number, string[]>();
   private dirty = Infinity; private hashed = 0;
   rollbacks = 0; resimmed = 0; local = false;
@@ -19,13 +19,14 @@ export class Rollback {
   /** Adopts a state as confirmed history. */
   reset(s: State): void {
     this.s = s; this.snaps.clear(); this.seen.clear(); this.dirty = Infinity; this.snaps.set(s.tick, cloneState(s));
-    for (let i = 0; i < 4; i++) { this.on[i] = s.players[i].on; this.last[i] = s.tick; this.from[i] = 0; this.tag[i].fill(-1); }
+    for (let i = 0; i < 4; i++) { this.on[i] = s.players[i].on; this.last[i] = s.tick; this.from[i] = 0; this.left[i] = 0; this.tag[i].fill(-1); }
     for (const t of [...this.cmds.keys()]) if (t <= s.tick) this.cmds.delete(t);
     this.hashed = Math.floor(s.tick / HASH_EVERY) * HASH_EVERY;
   }
   /** The value used for a slot at a tick: real if known, else the last real one. */
   input(slot: number, tick: number): number {
-    if (!this.on[slot] || tick < this.from[slot]) return 0;
+    // A replay may reach back to before a player left, or before the slot was taken again. Those inputs still count.
+    if (!this.on[slot] || tick < this.from[slot]) return tick < this.left[slot] && this.tag[slot][tick % RING] === tick ? this.bits[slot][tick % RING] : 0;
     if (this.tag[slot][tick % RING] === tick) return this.bits[slot][tick % RING];
     const l = this.last[slot]; return l > 0 && this.tag[slot][l % RING] === l ? this.bits[slot][l % RING] & ~0x3d0 : 0; // Predict held moves, never repeated taps.
   }
@@ -38,12 +39,12 @@ export class Rollback {
   }
   command(tick: number, c: Cmd): void {
     const l = this.cmds.get(tick) ?? []; l.push(c); this.cmds.set(tick, l);
-    if (c.c === 'join') { this.on[c.slot] = true; this.from[c.slot] = tick; this.last[c.slot] = tick - 1; this.tag[c.slot].fill(-1); }
-    if (c.c === 'leave') { this.on[c.slot] = false; }
+    if (c.c === 'join') { this.on[c.slot] = true; this.from[c.slot] = tick; this.last[c.slot] = tick - 1; }
+    if (c.c === 'leave') { this.on[c.slot] = false; this.left[c.slot] = tick; }
     if (tick <= this.s.tick) this.dirty = Math.min(this.dirty, tick);
   }
-  /** Every slot's input is known up to and including this tick. */
-  get confirmed(): number { let m = this.local ? this.s.tick : Infinity; for (let i = 0; i < 4; i++) if (this.on[i]) m = Math.min(m, this.last[i]); return m === Infinity ? this.s.tick : m; }
+  /** Every slot's input is known up to and including this tick, and history up to it is already repaired. */
+  get confirmed(): number { let m = this.local ? this.s.tick : this.dirty - 1; for (let i = 0; i < 4; i++) if (this.on[i]) m = Math.min(m, this.last[i]); return m === Infinity ? this.s.tick : m; }
   get stalled(): boolean { return this.s.tick - this.confirmed >= WINDOW; }
 
   private advance(): Ev[] {

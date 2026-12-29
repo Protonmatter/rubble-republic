@@ -10,7 +10,7 @@ import type { Cmd } from '../sim/step.ts';
 
 const LOG = 1800, IDLE_MS = 9000, RATE = 260, JOIN_MS = 20000;
 interface Peer { ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
-interface Room { code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number> }
+interface Room { code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
 export interface ServerOptions { port?: number; host?: string; dir?: string; maxRooms?: number; quiet?: boolean }
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
@@ -31,8 +31,8 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
   const all = (r: Room, m: ToClient) => { for (const p of r.peers) tell(p, m); };
   const names = (r: Room) => r.peers.map((p) => p?.name ?? '');
   const list = (): RoomInfo[] => [...rooms.values()].filter((r) => r.pub).slice(0, 60).map((r) => ({ code: r.code, name: r.name, n: r.peers.filter(Boolean).length, lock: !!r.pass, m: r.m }));
-  const cmd = (r: Room, tick: number, c: Cmd) => { r.cmds.push([tick, c]); if (r.cmds.length > 200) r.cmds.shift(); all(r, { t: 'cmd', tick, cmd: c }); };
-  const askSnap = (r: Room, to: number) => { const src = r.peers[r.host]?.slot !== to ? r.peers[r.host] : r.peers.find((p) => p && p.playing && p.slot !== to); tell(src, { t: 'needsnap', to }); };
+  const cmd = (r: Room, tick: number, c: Cmd) => { r.cmds.push([tick, c]); for (const [k, v] of r.asked) r.asked.set(k, Math.min(v, tick)); if (r.cmds.length > 200) r.cmds.shift(); all(r, { t: 'cmd', tick, cmd: c }); };
+  const askSnap = (r: Room, to: number) => { const src = r.peers[r.host]?.slot !== to ? r.peers[r.host] : r.peers.find((p) => p && p.playing && p.slot !== to); r.asked.set(to, Infinity); tell(src, { t: 'needsnap', to }); };
 
   function drop(p: Peer): void {
     const r = p.room; if (!r) return;
@@ -55,7 +55,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         if (rooms.size >= (o.maxRooms ?? 200)) return tell(p, { t: 'err', m: 'This server is full.' });
         let code = ''; do code = Array.from({ length: 5 }, () => ABC[randomInt(ABC.length)]).join(''); while (rooms.has(code));
         const tick = Math.max(0, Math.floor(Number(m.tick)) || 0);
-        const n: Room = { code, name: clean(m.room, 24) || 'Rubble room', pub: !!m.pub, pass: clean(m.pass, 24), peers: [p, null, null, null], host: 0, max: tick, last: [tick, 0, 0, 0], log: [], cmds: [], hashes: new Map(), m: Number(m.m) | 0, resync: new Map() };
+        const n: Room = { code, name: clean(m.room, 24) || 'Rubble room', pub: !!m.pub, pass: clean(m.pass, 24), peers: [p, null, null, null], host: 0, max: tick, last: [tick, 0, 0, 0], log: [], cmds: [], hashes: new Map(), m: Number(m.m) | 0, resync: new Map(), asked: new Map() };
         rooms.set(code, n); p.room = n; p.slot = 0; p.playing = true; p.name = clean(m.name, 14) || 'Digger'; p.lastIn = Date.now();
         log('room opened', code); return tell(p, { t: 'joined', code, slot: 0, host: 0, names: names(n), fresh: true });
       }
@@ -74,7 +74,9 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         if (!r || !p.playing || typeof m.state !== 'string') return;
         const to = Number(m.to) | 0, q = r.peers[to], tick = Number(m.tick) | 0; if (!q || q === p) return;
         if (q.playing && !r.resync.has(to)) return;
-        const re = r.resync.delete(to);
+        // A command sent while this snapshot was on its way may belong inside it. Then the snapshot is too old to use.
+        if (tick >= (r.asked.get(to) ?? Infinity)) return askSnap(r, to);
+        r.asked.delete(to); const re = r.resync.delete(to);
         return tell(q, { t: 'snap', tick, state: m.state, log: r.log.filter((e) => e[1] > tick), cmds: r.cmds.filter((e) => e[0] > tick), resync: re });
       }
       case 'ready': {

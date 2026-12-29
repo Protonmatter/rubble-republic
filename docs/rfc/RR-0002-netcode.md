@@ -28,3 +28,8 @@ Every 120 ticks, each peer reports the hash of a confirmed state. If a hash diff
 
 ## 7. Trust model
 Co-op between friends. Peers can cheat, and this is accepted. A peer MUST NOT be able to crash the server or another peer with malformed data.
+
+## Snapshot rules
+1. A snapshot or hash MUST NOT be sent for a tick that still needs repair.
+2. A replay that reaches back to before a player left MUST use that player's recorded inputs.
+3. If a command lands inside a snapshot that is on its way, the server MUST ask for a new snapshot.

@@ -1,11 +1,12 @@
 // Packs every sprite into assets/atlas.png plus assets/atlas.json, and writes backdrops and contact sheets.
+import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { Px } from './px.ts';
 import { FOE_LOOK, FRAMES, HERO_LOOK, SLATE, hat, person, portrait, weapon } from './people.ts';
 import { BOSS, CREATURES, POWER_ICON, PROPS, SHOT, boom, flame, slash, smoke } from './things.ts';
 import { BIOMES, THEME, TILES, WALLS, backdrop, cap, crack, fontSheet, logo } from './scenery.ts';
 import { MATS } from '../../src/sim/tiles.ts';
-const out = new URL('../../assets/', import.meta.url).pathname; mkdirSync(out, { recursive: true });
+const out = fileURLToPath(new URL('../../assets/', import.meta.url)); mkdirSync(out, { recursive: true });
 const items: { n: string; p: Px }[] = [], add = (n: string, p: Px) => { items.push({ n, p }); };
 
 for (const [k, L] of Object.entries(HERO_LOOK)) { FRAMES.forEach((f, i) => add(`h/${k}/${i}`, person(L, f))); add(`p/${k}`, portrait(L)); }

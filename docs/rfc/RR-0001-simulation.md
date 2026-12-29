@@ -19,7 +19,10 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 1. A map is a grid of 16 px tiles. Each tile has a material and hit points. Materials are defined in `src/sim/tiles.ts`.
 2. Every material except bedrock MUST be destroyable by at least one source. Armoured materials subtract their armour from each hit.
 3. When tiles are destroyed, neighbours MUST be tested for support. A connected component that touches neither bedrock nor the map edge, and has at most 420 tiles, MUST detach and fall as one rigid group. It crushes what it lands on.
-4. Sand falls tile by tile. Fire spreads through flammable tiles. TNT and barrels chain with a short delay, so a chain reads as a sequence.
+4. A falling group of fewer than 3 tiles MUST NOT kill a hero.
+5. Checkpoints and spires MUST stand on a bedrock plinth, which is placed when the map loads, so no explosion can remove a mission's goal or respawn point.
+6. An escort cart MUST grind through soft tiles that block it or land on it.
+7. Sand falls tile by tile. Fire spreads through flammable tiles. TNT and barrels chain with a short delay, so a chain reads as a sequence.
 
 ## 4. Health and damage
 1. A hero dies from one hit, unless a shield, armour plate, mech or invulnerability window absorbs it.
@@ -28,10 +31,14 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 4. By default a hero swap happens on respawn and on rescue. The host MAY lock heroes.
 5. Damage types are bullet, blast, fire, shock, melee, crush, acid and ice. Enemies MAY resist a type by a multiplier.
 6. Explosions hurt enemies regardless of who caused them. Heroes MUST NOT hurt each other with bullets. A hero's own blasts and teammates' blasts MUST NOT kill heroes, except at Ironhard difficulty. Blasts from barrels, gas bottles, oil and TNT MUST be able to kill anyone.
-7. Enemies perceive a hero through line of sight, then show an alert mark for a reaction delay before attacking.
+7. A riot shield MUST break after it has blocked 10 damage, so a frontal fight always ends.
+8. A hero buried inside tiles MUST be able to break out.
+9. Enemies perceive a hero through line of sight, then show an alert mark for a reaction delay before attacking.
 
 ## 5. Mission flow
 Phases: `hub`, `cut`, `play`, `won`, `lost`. Transitions happen inside `step`, so they roll back like everything else. If no player is alive or able to respawn, the mission restarts from the last checkpoint with a fresh map (Ironhard restarts from the beginning).
+
+On a rising lift a respawning player appears on the platform, and the lift waits when nobody rides it. In a vertical chase, checkpoints trigger by height.
 
 ## 6. Budgets
 A step SHOULD take under 1 ms and MUST take under 4 ms at the 99th percentile on the reference container, so that an 8-tick rollback fits in a frame.

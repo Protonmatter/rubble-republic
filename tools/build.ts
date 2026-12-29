@@ -1,7 +1,8 @@
 // Bundles client, server and Electron shell into dist/, plus a single-file web build.
 import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-const root = new URL('..', import.meta.url).pathname, d = root + 'dist/'; rmSync(d, { recursive: true, force: true }); for (const p of ['web/assets', 'server', 'electron']) mkdirSync(d + p, { recursive: true });
+const root = fileURLToPath(new URL('..', import.meta.url)), d = root + 'dist/'; rmSync(d, { recursive: true, force: true }); for (const p of ['web/assets', 'server', 'electron']) mkdirSync(d + p, { recursive: true });
 const base = { bundle: true, minify: true, target: 'es2022', logLevel: 'warning' as const, legalComments: 'none' as const };
 await build({ ...base, entryPoints: [root + 'src/client/main.ts'], outfile: d + 'web/game.js', format: 'iife', sourcemap: false });
 await build({ ...base, entryPoints: [root + 'src/server/main.ts'], outfile: d + 'server/server.mjs', format: 'esm', platform: 'node', banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
