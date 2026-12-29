@@ -1,4 +1,4 @@
-import type { Finish } from '../sim/state.ts';
+import type { Finish, State } from '../sim/state.ts';
 import { contractFor } from '../content/contracts.ts';
 import { HERO } from '../content/heroes.ts';
 
@@ -8,6 +8,14 @@ interface RecordLine {
   medal: number;
   contract: boolean;
 }
+// A speculative extraction can be undone by a corrected input.
+export function presentedState(s: State, stable?: State) {
+  if (s.phase !== 'won') return s;
+  return s.result && stable?.phase === 'won' && stable.mission === s.mission && stable.result?.tick === s.result.tick
+    ? stable
+    : undefined;
+}
+
 export interface Book {
   stamps: Record<string, boolean>;
   runs: Record<string, RecordLine>;

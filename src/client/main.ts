@@ -7,7 +7,7 @@ import { music, play, playEvents, soundScene, setVolumes, unlockAudio, vol } fro
 import { nearestView, viewOrigins } from './camera.ts';
 import { listeners } from './soundscape.ts';
 import { Ui } from './ui.ts';
-import { LocalSession, NetSession, isHost, type Link, type Session } from '../net/session.ts';
+import { LocalSession, NetSession, localParticipants, isHost, type Link, type Session } from '../net/session.ts';
 import { PORT, clean, type RoomInfo } from '../net/protocol.ts';
 import { startJob, applyCmd, launch, newGame } from '../sim/step.ts';
 import { cloneState, type Ev, type State } from '../sim/state.ts';
@@ -18,7 +18,7 @@ const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElem
 import { ProfileStore } from './storage.ts';
 import { bonus, operation, type Mode } from '../content/operations.ts';
 import { HERO } from '../content/heroes.ts';
-import { award, bookFrom, workers } from './progress.ts';
+import { award, bookFrom, workers, presentedState } from './progress.ts';
 let settledTick = -1, builtIn = false;
 const store=new ProfileStore(()=>window.localStorage);
 const save=store.load(), persist=()=>store.save(save);
@@ -125,7 +125,7 @@ function tick(): void {
   if (sess) {
     const stable = c.online ? c.rb.confirmedState() : s;
     H.confirm(stable);
-    const f = stable.result, seats = c.slots.map((i) => stable.players[i]).filter((p) => p?.on);
+    const f = stable.result, seats = localParticipants(c,stable);
     if (f && seats.length && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
       settledTick = f.tick;
       if (award(save, f, seats)) persist();
@@ -138,8 +138,9 @@ function tick(): void {
     const p=s.players[sess.slots[0]], kit=p&&HERO[p.hero];
     const card=$('#briefing');
     card.hidden=!kit||s.phase==='cut'||!!ui.screen;
-    if(kit && !card.hidden) card.textContent=H.objective(s)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName+
-      (s.mission?' / '+p.lives+' reserves / '+contractStatus(s)+' '+bonus(s.job,s.mission):'');
+    const display=presentedState(s,c.online?c.rb.confirmedState():s);
+    if(kit && !card.hidden) card.textContent=!display?'Confirming extraction':H.objective(display)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName+
+      (display.mission?' / '+p.lives+' reserves / '+contractStatus(display)+' '+bonus(display.job,display.mission):'');
   }
   events(ev, s, !sess); R.camera(s, sess ? sess.slots : []); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));

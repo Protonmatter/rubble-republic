@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { startServer } from '../src/server/server.ts';
-import { NetSession } from '../src/net/session.ts';
+import { NetSession, localParticipants } from '../src/net/session.ts';
 import { newGame, applyCmd, loadMission } from '../src/sim/step.ts';
 import { B } from '../src/sim/state.ts';
 import { newBot, botInput } from '../src/bot/bot.ts';
@@ -73,7 +73,7 @@ async function peer(id: number, code = '') {
   });
   if (code) net.join('Seat' + id, code, '', 'mags', 0);
   else net.create('Lead', 'soak', false, '');
-  return { net, ws, profile, id, ai: newBot(id + 12), last: -1 };
+  return { net, ws, profile, id, ai: newBot(id + 12), last: -1, wins: 0 };
 }
 const peers = [await peer(0)];
 let next = performance.now(),
@@ -117,10 +117,14 @@ try {
       if (n.rb.s.phase === 'won') {
         const confirmed = n.rb.confirmedState();
         if (confirmed.phase === 'won' && confirmed.result && p.last !== confirmed.result.tick) {
-          const slot = n.slot;
-          const credited = award(p.profile, confirmed.result, [{ slot, joined: confirmed.players[slot].joined }]);
+          const seats = localParticipants(n, confirmed);
+          const eligible = confirmed.result.crew.some((p) => !p.bot && p.slot === n.slot && p.joined === n.joinedTick);
+          const credited = award(p.profile, confirmed.result, seats);
+          assert.equal(credited, eligible, 'eligibility for peer ' + p.id);
           if (credited) {
             clears++;
+            p.wins++;
+            assert.ok(p.profile.cleared.includes(confirmed.mission));
             assert.ok(!p.id || !p.profile.cleared.includes(7), 'host history leaked');
           }
           p.last = confirmed.result.tick;
@@ -149,9 +153,15 @@ try {
     comparisons,
     clears,
     rejoined,
+    wins: peers.map((p) => p.wins),
     failures,
   });
   assert.ok(rejoined && snapshots >= 4 && chats >= 3 && clears > 0 && comparisons > 50);
+  if (target >= 108000)
+    assert.ok(
+      peers.every((p) => p.wins > 0),
+      'every returning participant earned a clear',
+    );
   assert.equal(resyncs, 0);
   assert.deepEqual(failures, []);
 } finally {

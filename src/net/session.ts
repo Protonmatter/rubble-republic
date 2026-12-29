@@ -27,6 +27,7 @@ export interface Link { send(d: string | Uint8Array<ArrayBuffer>): void; close()
 export interface NetHooks { onState?(m: string): void; onChat?(slot: number, m: string): void; onErr?(m: string): void; onNames?(names: string[], host: number): void }
 
 export class NetSession implements Session {
+  joinedTick = -1;
   rb: Rollback; online = true; slots: number[] = []; status = 'Connecting'; slot = -1; code = ''; host = 0; names = ['', '', '', '']; rtt = 0; live = false;
   private adv = [0, 0, 0, 0]; private sent = 0; private hold = 0; private frames = 0; private link: Link; private h: NetHooks; private waiting: ToClient[] = []; private raw: Uint8Array[] = []; lastErr = '';
   constructor(link: Link, s: State, h: NetHooks = {}) { this.link = link; this.rb = new Rollback(s); this.h = h; }
@@ -47,7 +48,7 @@ export class NetSession implements Session {
   private control(m: ToClient): void {
     switch (m.t) {
       case 'joined': this.code = m.code; this.slot = m.slot; this.host = m.host; this.names = m.names; this.status = m.fresh ? 'Hosting' : 'Receiving the world'; this.h.onNames?.(m.names, m.host);
-        if (m.fresh) { this.live = true; this.slots = [m.slot]; this.sent = this.rb.s.tick; } break;
+        if (m.fresh) { this.joinedTick = this.rb.s.players[m.slot].joined; this.live = true; this.slots = [m.slot]; this.sent = this.rb.s.tick; } break;
       case 'names': this.names = m.names; this.host = m.host; this.h.onNames?.(m.names, m.host); break;
       case 'needsnap': { const s = this.rb.confirmedState(); this.say({ t: 'snap', to: m.to, tick: s.tick, state: packState(s) }); break; }
       case 'snap': {
@@ -62,7 +63,7 @@ export class NetSession implements Session {
       }
       case 'cmd':
         this.rb.command(m.tick, m.cmd);
-        if (m.cmd.c === 'join' && m.cmd.slot === this.slot) { this.slots = [this.slot]; this.sent = m.tick - 1; }
+        if (m.cmd.c === 'join' && m.cmd.slot === this.slot) { this.joinedTick = m.tick; this.slots = [this.slot]; this.sent = m.tick - 1; }
         break;
       case 'chat': this.h.onChat?.(m.slot, m.m); break;
       case 'err': this.lastErr = m.m; this.status = m.m; this.h.onErr?.(m.m); break;
@@ -92,4 +93,9 @@ export class NetSession implements Session {
   }
 }
 const now = (): number => performance.now();
+// A future join may reuse a slot occupied in the confirmed snapshot.
+export function localParticipants(session:Session,stable:State){
+  return session.slots.map(i=>stable.players[i]).filter(p=>p?.on && (!(session instanceof NetSession)||p.joined===session.joinedTick));
+}
+
 export const isHost = (s: Session): boolean => !(s instanceof NetSession) || s.slot === s.host;

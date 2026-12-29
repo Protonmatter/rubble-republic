@@ -7,7 +7,7 @@ import { ENEMIES } from '../content/enemies.ts';
 import { HERO, MELEE } from '../content/heroes.ts';
 import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
-import { medal } from './progress.ts';
+import { medal, presentedState } from './progress.ts';
 import { contractStatus,progressLabel } from '../content/contracts.ts';
 import { bonus, RUSH } from '../content/operations.ts';
 import { META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
@@ -83,7 +83,11 @@ export class Hud {
       c.fillStyle='rgba(23,17,31,.9)';c.fillRect(128,106,384,20);
       text(c,hint,320,112,'#ffe14a',1,.5);
     }
-    if (s.phase === 'won') this.tally(s, h);
+    if (s.phase === 'won') {
+      const result=presentedState(s,this.confirmed);
+      if(result)this.tally(result,h);
+      else text(c,'CONFIRMING EXTRACTION',320,68,'#ffe14a',1,.5);
+    }
     if (s.players.some((p) => h.slots.includes(p.slot) && !p.alive && p.lives <= 0 && p.deadT <= 0) && s.phase === 'play') text(c, 'Out of lives. A teammate can free a captive to bring you back.', 320, 300, '#ffb13d', 1, 0.5);
     h.chat.slice(-4).forEach((q, i) => text(c, q.s, 8, 296 + i * 10, '#ffe9c0'));
     if (h.stalled) text(c, 'WAITING FOR A PLAYER', 320, 48, (f >> 4) % 2 ? '#ff4060' : '#ffd23f', 1, 0.5);

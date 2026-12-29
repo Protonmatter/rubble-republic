@@ -54,8 +54,8 @@ test('a retry before the fight still has the boss', () => {
 for (const id of [11, 21, 26, 30, 32]) {
   test(`mission ${id} has an approach flag that restarts the full fight on solid ground`, () => {
     const s = start(id);
-    const bosses = s.ents.filter(e => ENEMIES[e.k].boss);
-    const flag = s.props.find(o => o.k === 'cp' && o.y === s.sy);
+    const bosses = s.ents.filter((e) => ENEMIES[e.k].boss);
+    const flag = s.props.find((o) => o.k === 'cp' && o.y === s.sy);
     assert.ok(flag && flag.x > s.sx && flag.x < bosses[0].x);
     visit(s, 'cp');
     assert.equal(s.cp, 0);
@@ -70,8 +70,8 @@ for (const id of [11, 21, 26, 30, 32]) {
     step(s, [0]);
     assert.equal(s.players[0].x, flag.x + s.mods.wind * 0.012); // Wind acts once before landing.
     assert.ok(s.players[0].ground);
-    assert.equal(s.ents.filter(e => ENEMIES[e.k].boss && e.hp === e.max).length, bosses.length);
-    assert.ok(!start(id, true).props.some(o => o.k === 'cp'));
+    assert.equal(s.ents.filter((e) => ENEMIES[e.k].boss && e.hp === e.max).length, bosses.length);
+    assert.ok(!start(id, true).props.some((o) => o.k === 'cp'));
   });
 }
 test('destroyed depots and open gates stay completed on flag retry', () => {
@@ -111,10 +111,12 @@ test('confirmed replay includes participants without importing other host clears
   }
   const rb = new Rollback(s);
   rb.put(0, 1, 0);
-  rb.tick();
+  assert.ok(!rb.tick().some((e) => e.e === 'won'));
   assert.equal(rb.s.phase, 'won');
   assert.ok(!rb.confirmedState().result);
   rb.put(1, 1, 0);
+  assert.equal(rb.repair().filter((e) => e.e === 'won').length, 1);
+  assert.deepEqual(rb.repair(), []);
   assert.equal(rb.confirmedState().result?.mission, 5);
   assert.deepEqual(
     rb.confirmedState().result?.crew.map((p) => p.slot),
@@ -128,43 +130,134 @@ test('late movement cancels a speculative extraction', () => {
   s.players[0].x = s.ex - 25.9;
   s.players[0].y = s.ey;
   const rb = new Rollback(s);
-  rb.tick();
+  assert.ok(!rb.tick().some((e) => e.e === 'won'));
   assert.equal(rb.s.phase, 'won');
   rb.put(0, 1, 1);
-  rb.repair();
+  assert.ok(!rb.repair().some((e) => e.e === 'won'));
   assert.equal(rb.s.phase, 'play');
   assert.ok(!rb.confirmedState().result);
 });
 
-import {spawnEnemy} from '../src/sim/enemies.ts';
-import {B} from '../src/sim/state.ts';
-import {contractStatus} from '../src/content/contracts.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { B } from '../src/sim/state.ts';
+import { contractStatus } from '../src/content/contracts.ts';
 
-test('a late held input replaces a predicted melee swing with a grab',()=>{
- const s=start(1),p=s.players[0];
- const e=spawnEnemy(s,'temp',p.x+12,p.y);e.stun=60;p.face=1;p.prev=0;
- const rb=new Rollback(s);
- for(let t=1;t<=9;t++){rb.put(0,t,B.MELEE);rb.tick();}
- rb.tick();assert.equal(rb.s.players[0].hold,0);
- rb.put(0,10,B.MELEE);rb.repair();
- assert.equal(rb.s.players[0].hold,e.id);assert.equal(rb.confirmedState().players[0].hold,e.id);
+test('a late held input replaces a predicted melee swing with a grab', () => {
+  const s = start(1),
+    p = s.players[0];
+  const e = spawnEnemy(s, 'temp', p.x + 12, p.y);
+  e.stun = 60;
+  p.face = 1;
+  p.prev = 0;
+  const rb = new Rollback(s);
+  for (let t = 1; t <= 9; t++) {
+    rb.put(0, t, B.MELEE);
+    rb.tick();
+  }
+  rb.tick();
+  assert.equal(rb.s.players[0].hold, 0);
+  rb.put(0, 10, B.MELEE);
+  rb.repair();
+  assert.equal(rb.s.players[0].hold, e.id);
+  assert.equal(rb.confirmedState().players[0].hold, e.id);
 });
-for(const m of [7,32])test('late movement withdraws a predicted flag on mission '+m,()=>{
- const s=start(m),p=s.players[0];
- if(m===32){s.ents=s.ents.filter(e=>!ENEMIES[e.k].boss);s.bossOn=true;step(s,[0]);}
- const flag=s.props.find(o=>o.k==='cp')!;
- Object.assign(p,{x:flag.x-15.9,y:flag.y,ground:true,vx:0,vy:0});
- const rb=new Rollback(s),at=s.tick+1;
- rb.tick();assert.equal(rb.s.cp,0);
- rb.put(0,at,B.L);rb.repair();assert.equal(rb.s.cp,-1);
- assert.equal(rb.confirmedState().cp,-1);
- if(m===32){assert.ok(rb.s.goalDone);assert.equal(rb.s.chK,'lava');}
- else assert.equal(contractStatus(rb.s),'ON TRACK');
+for (const m of [7, 32])
+  test('late movement withdraws a predicted flag on mission ' + m, () => {
+    const s = start(m),
+      p = s.players[0];
+    if (m === 32) {
+      s.ents = s.ents.filter((e) => !ENEMIES[e.k].boss);
+      s.bossOn = true;
+      step(s, [0]);
+    }
+    const flag = s.props.find((o) => o.k === 'cp')!;
+    Object.assign(p, { x: flag.x - 15.9, y: flag.y, ground: true, vx: 0, vy: 0 });
+    const rb = new Rollback(s),
+      at = s.tick + 1;
+    rb.tick();
+    assert.equal(rb.s.cp, 0);
+    rb.put(0, at, B.L);
+    rb.repair();
+    assert.equal(rb.s.cp, -1);
+    assert.equal(rb.confirmedState().cp, -1);
+    if (m === 32) {
+      assert.ok(rb.s.goalDone);
+      assert.equal(rb.s.chK, 'lava');
+    } else assert.equal(contractStatus(rb.s), 'ON TRACK');
+  });
+test('a late retry cancels the predicted clean bonus', () => {
+  const rb = new Rollback(start(7));
+  rb.tick();
+  assert.equal(contractStatus(rb.s), 'ON TRACK');
+  rb.command(1, { c: 'retry' });
+  rb.put(0, 1, 0);
+  rb.repair();
+  assert.equal(contractStatus(rb.confirmedState()), 'MISSED');
+  assert.equal(rb.confirmedState().result, null);
 });
-test('a late retry cancels the predicted clean bonus',()=>{
- const rb=new Rollback(start(7));
- rb.tick();assert.equal(contractStatus(rb.s),'ON TRACK');
- rb.command(1,{c:'retry'});rb.put(0,1,0);rb.repair();
- assert.equal(contractStatus(rb.confirmedState()),'MISSED');
- assert.equal(rb.confirmedState().result,null);
+
+import { presentedState } from '../src/client/progress.ts';
+test('a pending win cannot show a medal or mobile success until its result is final', () => {
+  const s = start(5);
+  s.players[0].x = s.ex - 25.9;
+  s.players[0].y = s.ey;
+  const rb = new Rollback(s);
+  rb.tick();
+  assert.equal(rb.s.phase, 'won');
+  assert.equal(presentedState(rb.s, rb.confirmedState()), undefined);
+  rb.put(0, 1, 0);
+  rb.repair();
+  const stable = rb.confirmedState();
+  assert.equal(presentedState(rb.s, stable), stable);
+  const different = unpackState(packState(stable));
+  different.result!.tick++;
+  assert.equal(presentedState(rb.s, different), undefined);
+});
+
+import { NetSession, localParticipants } from '../src/net/session.ts';
+import { award, bookFrom } from '../src/client/progress.ts';
+test('a recycled guest seat cannot collect a previous player’s confirmed win', () => {
+  const won = start(5);
+  applyCmd(won, { c: 'join', slot: 1 });
+  won.goalDone = true;
+  won.outT = 1;
+  won.contract = true;
+  for (const p of won.players) if (p.on) p.out = true;
+  step(won, [0, 0]);
+  assert.ok(won.result);
+  const guest = new NetSession({ send() {}, close() {} }, newGame(9));
+  const receive = (m: unknown) => guest.receive(JSON.stringify(m));
+  receive({ t: 'joined', code: 'AAAAA', slot: 1, host: 0, names: [], fresh: false });
+  receive({ t: 'snap', state: packState(won), cmds: [[4, { c: 'leave', slot: 1 }]], log: [] });
+  receive({ t: 'cmd', tick: 27, cmd: { c: 'join', slot: 1 } });
+  const profile = { book: bookFrom(null), cleared: [] };
+  assert.equal(award(profile, won.result, localParticipants(guest, won)), false);
+  assert.deepEqual(profile.cleared, []);
+  assert.deepEqual(profile.book.stamps, {});
+  const after = unpackState(packState(won));
+  after.tick = 27;
+  applyCmd(after, { c: 'join', slot: 1 });
+  assert.deepEqual(
+    localParticipants(guest, after).map((p) => p.joined),
+    [27],
+  );
+  assert.equal(award(profile, won.result, localParticipants(guest, after)), false);
+});
+
+import { LocalSession } from '../src/net/session.ts';
+test('one local AI seat flags an assisted result and earns no personal mastery', () => {
+  const local = new LocalSession(newGame(7));
+  local.join('mags', 0);
+  local.join('ton', 0, true);
+  const s = local.rb.s;
+  loadMission(s, 5);
+  s.outT = 1;
+  s.goalDone = true;
+  for (const p of s.players) if (p.on) p.out = true;
+  local.update([0]);
+  assert.ok(s.result?.assisted);
+  const profile = { book: bookFrom(null), cleared: [] };
+  assert.ok(award(profile, s.result, localParticipants(local, s)));
+  assert.deepEqual(profile.book.mastery, { mags: 1 });
+  assert.ok(profile.book.runs['5/1/1']);
 });
