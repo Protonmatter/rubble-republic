@@ -184,3 +184,62 @@ test('revised bonus credit does not inherit a legacy gold medal', () => {
   award(profile, { ...f, contract: true }, [{ slot: 0, joined: s.players[0].joined }]);
   assert.ok(profile.book.stamps[contractFor(5).id]);
 });
+
+import { MISSIONS } from '../src/content/campaign.ts';
+test('one revised challenge per region, independent of old record keys', () => {
+  const list = MISSIONS.filter((m) => contractFor(m.id).revised);
+  assert.deepEqual(
+    list.map((m) => m.region),
+    [0, 1, 2, 3, 4, 5],
+  );
+  assert.equal(new Set(MISSIONS.map((m) => contractFor(m.id).id)).size, 32);
+});
+test('only a crew cut ahead of the cart counts for Payload', () => {
+  for (const [owner, at, won] of [
+    [0, 170, true],
+    [0, 205, false],
+    [-1, 170, false],
+  ] as const) {
+    const s = run(13);
+    s.props.find((o) => o.k === 'cart')!.x = at * 16;
+    for (let x = 201; x <= 203; x++) damageTile(s, x, 25, 100, 'bullet', owner);
+    settle(s);
+    evaluateContract(s);
+    assert.equal(s.contract, won);
+  }
+});
+test('sacs have distinct sites across a flag, snapshot and late join', () => {
+  const start = run(24);
+  const sacs = (s: ReturnType<typeof run>) => s.props.filter((o) => o.s === 'sac');
+  hitProp(start, sacs(start)[0], 100, 0);
+  assert.equal(start.feats, 1);
+  start.cp = 0;
+  applyCmd(start, { c: 'retry' });
+  const s = unpackState(packState(start));
+  applyCmd(s, { c: 'join', slot: 1 });
+  hitProp(s, sacs(s)[0], 100, 1);
+  assert.equal(s.contract, false);
+  hitProp(s, sacs(s)[1], 100, 1);
+  assert.ok(s.contract);
+  loadMission(s, 24);
+  assert.equal(s.feats, 0);
+  assert.equal(s.contract, false);
+});
+test('last crane requires three broken anchors and crew release', () => {
+  for (const [owner, done, earned] of [
+    [0, 3, true],
+    [0, 2, false],
+    [-1, 3, false],
+  ] as const) {
+    const s = run(29);
+    s.done = done;
+    hitProp(
+      s,
+      s.props.find((o) => o.k === 'load')!,
+      100,
+      owner,
+    );
+    evaluateContract(s);
+    assert.equal(s.contract, earned);
+  }
+});
