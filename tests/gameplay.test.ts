@@ -184,3 +184,20 @@ test('Mother Compost gives a dry route to fire after retry',()=>{
  for(let x=flag.x;x<=flame.x;x+=16)assert.notEqual(s.t[(flag.y/16-1)*s.W+Math.floor(x/16)],T.ACID);
 });
 
+test('final roof has a marked ladder onto the ship deck and a permanent climb alongside it',()=>{
+ const s=mission(32);
+ for(let y=18;y<23;y++){
+  assert.equal(s.t[s.W*y+34],T.LADDER);
+  assert.equal(s.t[s.W*y+33],T.BEDROCK);
+ }
+});
+test('cable transfer has a landing and a boardable return after missing the first car',()=>{
+ const s=mission(19),car=s.plats.find(q=>q.k==='cable')!,p=s.players[0];
+ assert.equal(s.t[25*s.W+34],T.CONCRETE);
+ s.ents=[];p.x=35*16+8;p.y=25*16;
+ advance(s,90);assert.ok(p.ground);
+ for(let t=0;t<500&&car.dir!==-1;t++)step(s,[0]);
+ p.x=car.x;p.y=car.y-3;p.vx=p.vy=0;
+ advance(s,12);assert.equal(p.plat,car.id);
+});
+

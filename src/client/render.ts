@@ -87,9 +87,19 @@ export class Renderer {
     this.tiles(s, ox, oy);
     if(!s.mission) this.workshops(ox,oy,f);
     this.liquids(s, ox, oy, f);
+    if(s.mission===32 && s.goalDone){
+      const x=34*16+8-ox,y=22*16-oy-((s.tick>>3)%4);
+      c.fillStyle='#17111f';c.fillRect(x-14,y-13,28,12);text(c,'UP',x,y-11,'#ffe14a',1,.5);
+      for(let i=0;i<5;i++){c.fillStyle='#ffe14a';c.fillRect(x-i,y+i,i*2+1,1);}
+    }
     this.fx.under(c, s, ox, oy, this.vw, this.vh);
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
-    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') { c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
+    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') {
+      for (const [tx,ty] of [[p.ax,p.ay],[p.bx,p.by]]) {
+        c.fillStyle='#17111f';c.fillRect(tx-ox-10,ty-oy-2,20,4);
+        c.fillStyle='#ffe14a';for(let n=-8;n<10;n+=6)c.fillRect(tx-ox+n,ty-oy-1,4,2);
+      }
+      c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
     for (const q of s.picks) this.pick(q, ox, oy, f);
     for (const e of s.ents) this.enemy(s, e, ox, oy, f);
     for (const p of s.players) if (p.on && p.alive && !p.out) this.player(s, p, ox, oy, f, slots);

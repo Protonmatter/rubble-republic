@@ -296,14 +296,15 @@ function m19(): Builder {
   const peak = (x: number, w: number, y: number) => { for (let i = 0; i < w; i++) { const d = Math.min(i, w - 1 - i); b.rect(x + i, y, 1, Math.min(56 - y, 8 + d * 5), T.ROCK).set(x + i, y, T.ICE); } };
   peak(0, 24, 24); peak(50, 16, 26); peak(92, 18, 20); peak(136, 16, 28); peak(172, 24, 22); b.base(1);
   for (const x of [10, 57, 100, 143, 182]) b.set(x, b.top(x) + 7, T.BEDROCK);
-  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
+  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(34, 25, 5, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
   b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 24, 3, 1, T.CONCRETE).rect(80, 25, 3, 2, T.BEDROCK).foe('drone', 80, 12);
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
   b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 129, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
   b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
   // Pylons to rest on under the long spans.
-  for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [120, 28, 5], [127, 30, 5], [156, 28, 6], [164, 25, 6]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
+  for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [119, 28, 7], [127, 30, 6], [155, 28, 8], [164, 25, 7]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
+  for (const [x,y] of [[121,28],[129,30],[158,28],[166,25]]) b.rect(x,y,2,1,T.BEDROCK);
   b.tower(8, 24, 8, 'temp').tower(143, 28, 9, 'guard').tank(180, 22);
   return b;
 }
@@ -479,6 +480,8 @@ function m32(): Builder {
   let y = 86;
   for (let i = 0; y > 20; i++, y -= 7) { const L = i % 2 === 0; b.rect(L ? 2 : 30, y, 56, 1, i < 3 ? T.BEDROCK : i % 3 === 2 ? T.GRATE : T.CONCRETE).rect(L ? 57 : 31, y, 1, 5, T.BEDROCK); b.set(L ? 2 : 85, y, T.BEDROCK).ladder(L ? 56 : 32, y, i ? y + 6 : f - 1); if (i % 2) b.crate(L ? 20 : 66, '', y); if (i === 4 || i === 7) b.cp(44, y); b.foe(i % 3 === 0 ? 'enforcer' : i % 3 === 1 ? 'exo' : 'drone', L ? 24 : 62, y - (i % 3 === 2 ? 3 : 0)); }
   b.rect(20, 18, 48, 1, T.CONCRETE).set(20, 18, T.BEDROCK).set(67, 18, T.BEDROCK).end(44, 18); b.goal = 'boss'; b.after = { k: 'lava', d: 'up', at: 118, v: 0.36 };
+  // Last turn. A broken ladder still leaves a wall to climb.
+  b.rect(33,18,1,5,T.BEDROCK).ladder(34,17,22);
   b.load(39, 91).load(52, 91);
   return b;
 }
