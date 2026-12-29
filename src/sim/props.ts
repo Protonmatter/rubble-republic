@@ -1,9 +1,9 @@
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
 import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
-import { B, emit, type Player, type Prop, type State } from './state.ts';
-import { damageTile, moveBody, solidPx, tileAt, wake } from './world.ts';
-import { explode, has, hitPlayer, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
+import { B, emit, freeze, type Player, type Prop, type State } from './state.ts';
+import { damageTile, ignite, moveBody, scare, solidPx, tileAt, wake } from './world.ts';
+import { explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
 import { enterMech, pickHero, setHero, spawnPlayer } from './players.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { WEAPONS } from '../content/weapons.ts';
@@ -36,9 +36,9 @@ function rescue(s: State, p: Player, o: Prop): void {
   }
 }
 
-const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type: 'crush' | 'shock', dmg = 99): void => {
+const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type: 'crush' | 'shock', dmg = 99, own = -1): void => {
   for (const p of s.players) if (p.on && p.alive && p.x + pw(p) / 2 > x0 && p.x - pw(p) / 2 < x1 && p.y > y0 && p.y - ph(p) < y1) hitPlayer(s, p, type, 0);
-  for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss && e.hp > 0 && e.x + d.w / 2 > x0 && e.x - d.w / 2 < x1 && e.y > y0 && e.y - d.h < y1) hurtEnemy(s, e, dmg, type, -1, 0); }
+  for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss && e.hp > 0 && e.x + d.w / 2 > x0 && e.x - d.w / 2 < x1 && e.y > y0 && e.y - d.h < y1) hurtEnemy(s, e, dmg, type, own >= 0 && own < 4 ? own : -1, 0); }
 };
 
 export function stepProps(s: State): void {
@@ -64,7 +64,10 @@ export function stepProps(s: State): void {
       }
       case 'target':
         if (o.hp <= 0) { s.done++; emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); }
-        else fall(s, o); break;
+        else { const v = o.vy; fall(s, o); if (o.ground && v > 5) o.hp = 0; } break;
+      case 'load': load(s, o); break;
+      case 'tank': tank(s, o); break;
+      case 'roller': roller(s, o); break;
       case 'barrel': {
         const v = o.vy; fall(s, o, 0.4);
         if (o.on) { const e = s.ents.find((q) => q.hp > 0 && Math.abs(q.x - o.x) < 14 && Math.abs(q.y - o.y) < 20); if (e || (Math.abs(o.vx) < 0.6 && o.ground)) o.hp = 0; }
@@ -124,6 +127,45 @@ export function stepProps(s: State): void {
     }
   }
   s.props = s.props.filter((o) => o.hp > 0);
+}
+
+/** A crate on a rope. t is the rope length, h the crate. Falls through weak floors. */
+function load(s: State, o: Prop): void {
+  if (!o.on) { if (!o.ground && o.t > 0 && !solidPx(s, o.x, o.y - o.h - o.t - 4)) { o.on = true; emit(s, 'snap', o.x, o.y - o.h - 6); } return; }
+  o.vy = Math.min(o.vy + 0.34 * s.mods.grav, 8.5); o.y += o.vy;
+  if (o.vy > 1.5) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y + 3, 'crush', 14, o.n);
+  for (const q of s.props) if (q !== o && q.hp > 0 && Math.abs(q.x - o.x) < (q.w + o.w) / 2 && q.y > o.y - o.h && q.y - q.h < o.y) hitProp(s, q, 20, o.n);
+  const ty = Math.floor((o.y + 1) / TS), a = Math.floor((o.x - o.w / 2 + 2) / TS), b = Math.floor((o.x + o.w / 2 - 2) / TS);
+  let hard = false, hit = false;
+  for (let x = a; x <= b; x++) if (solidPx(s, x * TS + 8, ty * TS + 2)) { hit = true; if (!damageTile(s, x, ty, 5, 'crush', o.n)) hard = true; }
+  if (hit) { emit(s, 'land', o.x, o.y, { n: 24, v: o.vy }); o.vy *= hard ? 0 : 0.7; }
+  if (hard || (hit && o.vy < 2.6)) {
+    o.hp = 0; emit(s, 'crash', o.x, o.y - 10, { n: 18, v: 4 }); scare(s, o.x, o.y, 150, 110); freeze(s, 3);
+    if (o.s === 'tnt') s.blasts.push({ x: o.x, y: o.y - 10, r: 62, d: 15, own: 8, t: 2 });
+    else s.blasts.push({ x: o.x, y: o.y - 6, r: 30, d: 7, own: 9, t: 1 });
+  }
+  if (o.y > s.H * TS + 60) o.hp = 0;
+}
+/** Fuel tank: burns for a moment, then takes the room with it. */
+function tank(s: State, o: Prop): void {
+  const v = o.vy; body(s, o, Math.min(o.w, 26), 26);
+  if (!o.on) { if (v > 6 && o.ground) hitProp(s, o, 99, 8); else if (s.tick % 40 === 0) for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 24 && Math.abs(f.y * TS + 8 - o.y + 12) < 26) { hitProp(s, o, 99, 8); break; } if (o.y > s.H * TS + 60) o.hp = 0; return; }
+  if (s.tick % 3 === 0) emit(s, 'jet', o.x + (rnd(s) - 0.5) * 20, o.y - 24);
+  if (--o.t > 0) return;
+  o.hp = 0; scare(s, o.x, o.y, 230, 150);
+  s.blasts.push({ x: o.x, y: o.y - 12, r: 72, d: 17, own: 8, t: 1 });
+  for (let i = 0; i < 3; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 90, y: o.y - 10 - rnd(s) * 50, r: 30, d: 6, own: 9, t: 7 + i * 6 });
+  for (let i = -3; i <= 3; i++) ignite(s, Math.floor(o.x / TS) + i, Math.floor((o.y - 4) / TS));
+}
+/** A bundle of pipes. Once loose it flattens enemies, never the crew. */
+function roller(s: State, o: Prop): void {
+  if (!o.on) { fall(s, o); return; }
+  const d = sign(o.vx) || 1; o.vx = approach(o.vx, d * 3.3, 0.09);
+  const vx = o.vx, v = o.vy; body(s, o, 22, 20);
+  for (const e of s.ents) { const f = ENEMIES[e.k]; if (e.hp > 0 && Math.abs(e.x - o.x) < f.w / 2 + 11 && e.y > o.y - 22 && e.y - f.h < o.y && e.hurt <= 0) { hurtEnemy(s, e, f.boss ? 4 : 9, 'crush', o.n >= 0 && o.n < 4 ? o.n : -1, d); emit(s, 'smack', e.x, e.y - 8); } }
+  if (o.vx === 0) { for (const y of [4, 16]) damageTile(s, Math.floor((o.x + d * 14) / TS), Math.floor((o.y - y) / TS), 4, 'crush', -1); o.vx = vx * 0.7; o.t -= 40; emit(s, 'clang', o.x, o.y - 8); }
+  if (o.ground && v > 5) emit(s, 'land', o.x, o.y, { n: 12, v });
+  if (--o.t <= 0 || o.y > s.H * TS + 60) { o.hp = 0; for (let i = 0; i < 4; i++) emit(s, 'brk', o.x + i * 5 - 8, o.y - 8, { m: T.STEEL }); }
 }
 
 export function openGate(s: State, g: Prop): void {

@@ -11,16 +11,24 @@ export interface Player extends Body {
   cool: number; spin: number; spec: number; melT: number; melD: number; shield: boolean; shieldT: number; armor: boolean;
   gun: string; ammo: number; jet: number; mech: number; over: number; cloak: number; rush: number; gx: number; gy: number; grap: number;
   burn: number; work: number; quake: boolean; kills: number; streak: number; rescues: number; deaths: number; score: number; taunt: number; shotT: number;
+  /** Enemy id being carried, ticks left to carry it, wind-up before a lift, and ticks left in a shoulder charge. */
+  hold: number; holdT: number; grabT: number; ram: number;
 }
 export interface Enemy extends Body {
   id: number; k: string; hp: number; max: number; face: number; al: number; lost: number; cool: number; burst: number; t: number; st: number;
   froz: number; stun: number; burn: number; cloak: boolean; down: number; a: number; b: number; hurt: number; src: number;
+  /** Panic ticks and direction, ticks left in the air after a throw, who threw it, and the carrier's slot plus one. */
+  fear: number; run: number; toss: number; by: number; held: number;
 }
 export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }
 export interface Prop { id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
 /** cells is a flat, immutable list: x, y, tile, hp, ... */
-export interface Group { id: number; cells: number[]; off: number; vy: number; x0: number; x1: number; y0: number; y1: number }
+export interface Group {
+  id: number; cells: number[]; off: number; vy: number; x0: number; x1: number; y0: number; y1: number;
+  /** A toppling group turns towards tip (-1 or 1) by ang (1024 per turn) around the pixel px, py. tip 0 falls straight down. */
+  tip: number; ang: number; av: number; px: number; py: number;
+}
 export interface Fire { x: number; y: number; l: number }
 export interface Blast { x: number; y: number; r: number; d: number; own: number; t: number }
 export interface Plat { id: number; x: number; y: number; w: number; ax: number; ay: number; bx: number; by: number; spd: number; dir: number; vx: number; vy: number; wait: number; k: string }
@@ -53,9 +61,14 @@ export interface State extends HasRng, Stats {
   chK: string; chD: string; chP: number; chV: number;
   mods: Mods; waves: Wave[]; wi: number; rules: Rules; cleared: number[]; slow: number; vote: number; voteT: number; frozen: number;
   nid: number; ev: Ev[]; time: number; tally: number;
+  /** Ticks left in a hit freeze, and the tick the last one began. */
+  stop: number; stopAt: number;
 }
 
 export const emit = (s: State, e: string, x: number, y: number, extra: Record<string, unknown> = {}): void => { s.ev.push({ e, x, y, ...extra }); };
+
+/** Holds the whole simulation still for a moment. Limited, so chains of blasts never turn into a slide show. */
+export const freeze = (s: State, n: number): void => { if (s.tick - s.stopAt >= 24) { s.stop = n; s.stopAt = s.tick; } };
 
 const copyList = <X extends object>(a: X[]): X[] => { const n = a.length, o = new Array<X>(n); for (let i = 0; i < n; i++) o[i] = { ...a[i] }; return o; };
 /** Shallow copy per entity. Safe because entities are flat (RR-0001 2.4). */

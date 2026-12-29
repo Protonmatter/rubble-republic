@@ -1,17 +1,17 @@
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
-import { B, emit, type Player, type State } from './state.ts';
-import { HIT, damageTile, ignite, moveBody, solidPx, tileAt } from './world.ts';
-import { MH, MW, PH, PW, explode, has, hitPlayer, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
-import { HERO } from '../content/heroes.ts';
+import { B, emit, freeze, type Enemy, type Player, type State } from './state.ts';
+import { HIT, damageTile, ignite, moveBody, scare, solidPx, tileAt } from './world.ts';
+import { MH, MW, PH, PW, explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
+import { HERO, MELEE } from '../content/heroes.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { SHOTS, WEAPONS } from '../content/weapons.ts';
 import { heroesFor } from '../content/campaign.ts';
 
 export const RULES = {
   grav: 0.29, fall: 6.6, runA: 0.34, runF: 0.4, airA: 0.25, airF: 0.08, iceA: 0.09, iceF: 0.025, cut: 0.45, coyote: 6, buffer: 7,
-  slide: 0.9, climb: 1.55, ladder: 1.7, respawnInv: 90, melee: 16, burn: 16,
+  slide: 0.9, climb: 1.55, ladder: 1.7, respawnInv: 90, melee: 16, burn: 16, lift: 6, carry: 120,
 };
 
 export function newPlayer(slot: number): Player {
@@ -19,7 +19,7 @@ export function newPlayer(slot: number): Player {
     slot, homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
-    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0,
+    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0,
   };
 }
 
@@ -35,7 +35,7 @@ export function pickHero(s: State, p: Player): string {
 }
 
 export function spawnPlayer(s: State, p: Player, x: number, y: number): void {
-  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0;
+  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
   p.armor = has(p, 'armor'); p.gun = ''; p.ammo = 0; p.mech = 0; p.spec = maxSpec(p);
   if (p.perk === 'padded') { p.shield = true; p.shieldT = 480; }
   emit(s, 'spawn', x, y - 8, { slot: p.slot, h: p.hero });
@@ -71,7 +71,8 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const under = p.ground ? MATS[tileAt(s, Math.floor(p.x / TS), Math.floor((p.y + 2) / TS))] : MATS[0];
   const icy = p.ground && (under.ice || s.mods.ice) && p.perk !== 'boots';
   let max = h.speed * (p.rush > 0 ? 1.45 : 1) * (p.mech > 0 ? 0.75 : 1);
-  if (p.dashT <= 0 && !p.grap) {
+  if (p.ram > 0) ram(s, p);
+  else if (p.dashT <= 0 && !p.grap) {
     const acc = p.ground ? (icy ? RULES.iceA : RULES.runA) : RULES.airA, fr = p.ground ? (icy ? RULES.iceF : RULES.runF) : RULES.airF;
     if (icy) max *= 1.2;
     if (dir) { if (Math.abs(p.vx) <= max || sign(p.vx) !== dir) p.vx = approach(p.vx, dir * max, acc); else p.vx = approach(p.vx, dir * max, fr); }
@@ -171,8 +172,18 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   if (p.burn > RULES.burn) { p.burn = 0; if (hitPlayer(s, p, 'fire')) return; }
 
   // Attacks.
+  if (p.hold) { carry(s, p, inp); return; }
   if (press & B.MELEE && p.melT <= 0 && p.mech <= 0) { p.melT = RULES.melee; p.melD = inp & B.D ? 2 : inp & B.U ? 1 : 0; emit(s, 'swing', p.x + p.face * 8, p.y - 8, { d: p.face, v: p.melD, slot: p.slot }); }
-  if (p.melT > 0) { p.melT--; if (p.melT === RULES.melee - 4) melee(s, p); }
+  if (p.melT > 0) {
+    p.melT--;
+    if (p.melT === RULES.melee - 4) {
+      // Holding the button next to somebody small turns the swing into a lift. Letting go early swings.
+      const e = inp & B.MELEE && p.melD === 0 ? prey(s, p) : undefined;
+      if (!e) { p.grabT = 0; melee(s, p); }
+      else if (p.grabT < RULES.lift) { p.grabT++; p.melT++; }
+      else { p.grabT = 0; p.melT = 0; p.hold = e.id; p.holdT = RULES.carry; e.held = p.slot + 1; e.fear = 0; e.toss = 0; e.vx = e.vy = 0; e.burst = 0; emit(s, 'grab', p.x, p.y - 18, { slot: p.slot, k: e.k }); return; }
+    }
+  }
   const W = WEAPONS[p.gun || h.weapon];
   if (inp & B.FIRE) {
     if (W.spin && p.spin < W.spin) p.spin++;
@@ -197,22 +208,75 @@ function fire(s: State, p: Player, W: (typeof WEAPONS)[string]): void {
   if (p.gun && p.gun !== 'mech' && --p.ammo <= 0) { p.gun = ''; emit(s, 'empty', p.x, p.y - 20); }
 }
 
+const reach = (p: Player, e: Enemy, rx: number, ry: number): boolean => { const d = ENEMIES[e.k], dx = (e.x - p.x) * p.face; return e.hp > 0 && !e.held && dx > -8 - d.w / 2 && dx < rx + d.w / 2 && Math.abs(e.y - d.h / 2 - (p.y - 8)) < (ry + d.h) / 2; };
+/** Someone small enough to lift, right in front. A raised shield prevents it. */
+function prey(s: State, p: Player): Enemy | undefined {
+  return s.ents.find((e) => { const d = ENEMIES[e.k]; return (d.light || e.froz > 0 && d.w < 14 && !d.mech) && e.toss <= 0 && reach(p, e, 18, 14); });
+}
+/** Sends somebody flying. The thrower gets the credit for whatever happens next. */
+function toss(e: Enemy, slot: number, vx: number, vy: number): void { e.held = 0; e.toss = 100; e.by = slot; e.vx = vx; e.vy = vy; e.ground = false; e.stun = 0; e.burst = 0; e.st = 0; e.fear = 0; e.al = Math.max(e.al, 1); }
+
+function carry(s: State, p: Player, inp: number): void {
+  const e = s.ents.find((q) => q.id === p.hold);
+  if (!e || e.hp <= 0 || p.mech > 0 || p.climb || p.grap > 0) { p.hold = 0; if (e) toss(e, p.slot, 0, -1); return; }
+  e.x = p.x; e.y = p.y - PH - 1; e.face = p.face; e.vx = e.vy = 0;
+  if (--p.holdT <= 0) { p.hold = 0; toss(e, p.slot, p.face * 1.5, -2); e.toss = 1; return; }
+  if (inp & B.MELEE) return;
+  p.hold = 0; p.melT = 9; p.melD = 0; p.cool = Math.max(p.cool, 8);
+  const up = !!(inp & B.U), down = !!(inp & B.D);
+  if (!up) e.y = p.y - 5; // From the shoulder, so a level throw meets people of any height.
+  toss(e, p.slot, p.face * (up ? 3 : down ? 3.5 : 6.6) + p.vx * 0.5, up ? -6.6 : down ? 4 : -1.7);
+  emit(s, 'throw', p.x + p.face * 6, p.y - 14, { slot: p.slot, d: p.face });
+}
+
+/** Ton's charge: a short run that does not stop for walls. */
+function ram(s: State, p: Player): void {
+  p.ram--; p.vx = p.face * 4.8;
+  const x = Math.floor((p.x + p.face * 10) / TS);
+  for (const y of [3, 12]) damageTile(s, x, Math.floor((p.y - y) / TS), 6, 'crush', p.slot);
+  for (const e of s.ents) if (reach(p, e, 14, 18) && e.toss <= 0 && e.hurt <= 0) { const d = ENEMIES[e.k]; hurtEnemy(s, e, d.light ? 2 : 6, 'melee', p.slot, p.face); if (e.hp > 0 && d.light) toss(e, p.slot, p.face * 6, -3); freeze(s, 2); }
+}
+
 function melee(s: State, p: Player): void {
-  const dig = has(p, 'digger');
-  const tx = Math.floor(p.x / TS), ty = Math.floor((p.y - 7) / TS), f = p.face;
+  const M = MELEE[p.hero], act = M.act, f = p.face, dig = has(p, 'digger') || act === 'auger';
+  const tx = Math.floor(p.x / TS), ty = Math.floor((p.y - 7) / TS);
   const cells: [number, number][] = p.melD === 0 ? [[tx + f, ty]] : p.melD === 1 ? [[tx, ty - 1]] : [[tx, ty + 1]];
-  if (p.melD === 0) { if (Math.abs(p.x + f * 5 - (tx + (f > 0 ? 1 : 0)) * TS) > 9) cells.unshift([tx, ty]); if (dig) cells.push([tx + f, ty - 1], [tx + f, ty + 1], [tx + 2 * f, ty]); }
+  if (p.melD === 0) { if (Math.abs(p.x + f * 5 - (tx + (f > 0 ? 1 : 0)) * TS) > 9) cells.unshift([tx, ty]); if (dig) cells.push([tx + f, ty - 1], [tx + f, ty + 1], [tx + 2 * f, ty]); if (act === 'piston') cells.push([tx + 2 * f, ty], [tx + 3 * f, ty]); }
   else if (dig) cells.push([tx - 1, cells[0][1]], [tx + 1, cells[0][1]], [tx, cells[0][1] + (p.melD === 1 ? -1 : 1)]);
   else if (p.melD === 2) { const e = Math.floor((p.x + (p.x - tx * TS > 8 ? 5 : -5)) / TS); if (e !== tx) cells.push([e, ty + 1]); }
-  for (const [x, y] of cells) damageTile(s, x, y, dig ? 6 : 3, 'melee', p.slot);
-  const hx = p.melD ? 14 : 24, hy = p.melD ? 26 : 16, cx = p.melD ? p.x : p.x + f * 13, cy = p.melD === 1 ? p.y - 22 : p.melD === 2 ? p.y + 4 : p.y - 8;
+  for (const [x, y] of cells) damageTile(s, x, y, M.tile, 'melee', p.slot);
+  const side = p.melD === 0, cx = side ? p.x + f * 13 : p.x, cy = p.melD === 1 ? p.y - 22 : p.melD === 2 ? p.y + 4 : p.y - 8;
+  if (side && p.ground && act === 'ram') p.ram = 11;
+  if (side && act === 'dash') { p.dashT = 7; p.vx = f * 5.4; p.vy = 0; p.inv = Math.max(p.inv, 9); emit(s, 'dash', p.x, p.y - 6, { d: f }); }
+  if (side && act === 'gust') emit(s, 'gale', p.x + f * 10, p.y - 8, { d: f });
+  if (act === 'quick') p.melT = Math.min(p.melT, 4);
+  let left = act === 'yank' ? 1 : 99, hits = 0;
   for (const e of s.ents) {
     const d = ENEMIES[e.k];
-    if (Math.abs(e.x - cx) < hx / 2 + d.w / 2 && Math.abs(e.y - d.h / 2 - cy) < hy / 2 + d.h / 2) hurtEnemy(s, e, dig ? 7 : 5, 'melee', p.slot, f);
+    if (left <= 0 || (side ? !reach(p, e, M.rx - 2, M.ry) || (M.rx > 40 && !solidFree(s, p, e)) : e.hp <= 0 || !!e.held || Math.abs(e.x - cx) > 10 + d.w / 2 || Math.abs(e.y - d.h / 2 - cy) > 13 + d.h / 2)) continue;
+    left--; hits++;
+    const far = Math.abs(e.x - p.x) > 26;
+    hurtEnemy(s, e, act === 'dash' && e.al < 12 ? 20 : M.dmg, act === 'torch' ? 'fire' : act === 'chain' ? 'shock' : 'melee', p.slot, f);
+    if (e.hp <= 0) continue;
+    if (act === 'torch' && !d.mech) e.burn = Math.max(e.burn, 160);
+    if (act === 'sleep' && !d.boss) { e.stun = Math.max(e.stun, 170); emit(s, 'sleep', e.x, e.y - 20); }
+    if (act === 'yank' && far && d.light) { toss(e, p.slot, -f * 5, -2.4); e.toss = 16; emit(s, 'grap', p.x, p.y - 9, { x2: e.x, y2: e.y - 8, slot: p.slot }); }
+    else if (M.toss && d.light && side) toss(e, p.slot, f * M.toss, -(M.lift ?? 2));
   }
-  for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - cx) < 18 && Math.abs(q.y - cy) < 14) { q.own = p.slot; q.vx = f * Math.max(4, Math.abs(q.vx) * 1.5); q.vy *= 0.3; q.mul = 2; q.life = Math.max(q.life, 40); emit(s, 'parry', q.x, q.y); }
-  for (const o of s.props) if (o.hp > 0 && (o.k === 'target' || o.k === 'crate' || o.k === 'barrel') && Math.abs(o.x - cx) < 18 && Math.abs(o.y - 8 - cy) < 20) { if (o.k === 'barrel') { o.vx = f * 4.5; o.vy = -2.4; o.on = true; } else o.hp -= 5; if (o.hp <= 0) o.n = p.slot; }
+  if (act === 'chain' && hits) {
+    let n = 2, x = cx, y = cy;
+    for (const e of s.ents) if (n > 0 && e.hp > 0 && e.hurt <= 0 && len(e.x - x, e.y - 8 - y) < 70) { n--; emit(s, 'arc', x, y, { x2: e.x, y2: e.y - 8 }); hurtEnemy(s, e, 3, 'shock', p.slot, f); x = e.x; y = e.y - 8; }
+  }
+  if (hits) { emit(s, 'whack', cx, cy, { h: p.hero, d: f }); scare(s, p.x, p.y, 60, 60); }
+  for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - cx) < 18 && Math.abs(q.y - cy) < 14) { q.own = p.slot; q.last = 0; q.vx = f * Math.max(4, Math.abs(q.vx) * 1.5); q.vy *= 0.3; q.mul = 2; q.life = Math.max(q.life, 40); emit(s, 'parry', q.x, q.y); }
+  for (const o of s.props) if (o.hp > 0 && Math.abs(o.x - cx) < 18 && Math.abs(o.y - 8 - cy) < 20) {
+    if (o.k === 'barrel') { o.vx = f * 4.5; o.vy = -2.4; o.on = true; }
+    else if (o.k === 'target' || o.k === 'crate') { o.hp -= 5; if (o.hp <= 0) o.n = p.slot; }
+    else if (o.k === 'roller' || o.k === 'tank') hitProp(s, o, 9, p.slot, f);
+  }
 }
+/** Long melees need a clear line. */
+const solidFree = (s: State, p: Player, e: Enemy): boolean => { for (let x = 10; x < Math.abs(e.x - p.x); x += 10) if (solidPx(s, p.x + p.face * x, p.y - 8)) return false; return true; };
 
 function special(s: State, p: Player, inp: number): void {
   const h = HERO[p.hero];
