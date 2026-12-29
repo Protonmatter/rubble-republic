@@ -44,6 +44,16 @@ const until = async (p: Page, fn: string) => {
   }
 };
 try {
+  const setup=await open([1,2,3,4,5,6,7,8]);
+  await click(setup,'go','new');
+  await click(setup,'diff','2');
+  await click(setup,'lock');
+  await click(setup,'back');
+  await setup.reload();
+  await click(setup,'continue');
+  assert.deepEqual(await setup.evaluate('__rr.s.rules'),{diff:1,lives:3,lock:false});
+  assert.equal(await setup.evaluate('__rr.s.cleared.length'),8);
+  await setup.close();
   await checkAudio(b, url);
   const p = await open([1]);
   await shot(p, 'title');
@@ -138,6 +148,13 @@ try {
   touch.on('pageerror', (e) => errors.push(e.message));
   await touch.goto(url);
   await touch.waitForSelector('#boot', { state: 'detached' });
+  await touch.tap('[data-v=board]');
+  await touch.tap('[data-a=launch][data-v="1"]');
+  assert.equal(await touch.evaluate('__rr.ui.screen'),'board');
+  assert.match(await touch.locator('#plan').innerText(),/Break Room/);
+  await touch.tap('[data-a=deploy]');
+  await until(touch,"__rr.s.phase==='cut'");
+  await touch.reload();
   await touch.tap('[data-v=board]');
   await touch.tap('[data-v=jobs]');
   await touch.tap('[data-v=dig]');

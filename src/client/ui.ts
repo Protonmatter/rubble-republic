@@ -21,6 +21,7 @@ const DIFF = [['Casual', 'Five reserves, slower enemies'], ['Normal', 'Three res
 const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / flip / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Taunt' };
 const keyName = (c: string): string => c.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('Numpad', 'Num ');
 export class Ui {
+  private draft!: Save['rules'];
   private brush=1; private region=-1;
   root: HTMLElement; h: Hooks; screen = ''; private rooms: RoomInfo[] = []; private msg = ''; private stack: string[] = []; onOpen: (open: boolean) => void = () => {}; capture: (f: ((c: string) => void) | null) => void = () => {}; private wait = '';
   constructor(root: HTMLElement, h: Hooks) {
@@ -31,8 +32,16 @@ export class Ui {
     addEventListener('keydown', (e) => { if (!this.screen || this.wait) return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
   }
   focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
+  adjust(delta:number):void {
+    const el=document.activeElement;
+    if(!(el instanceof HTMLInputElement) || el.type!=='range')return;
+    if(delta>0)el.stepUp();else el.stepDown();
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  }
   press(): void { (document.activeElement as HTMLElement)?.click?.(); }
-  open(s: string, reset = false): void { if (reset) this.stack = []; if (this.stack[this.stack.length - 1] !== s) this.stack.push(s); this.screen = s; this.msg = ''; this.draw(); this.onOpen(true); if (s === 'friends') this.h.rooms(); }
+  open(s: string, reset = false): void { if (s==='new') this.draft={...this.h.save.rules};
+    if (s==='board') this.region=-1;
+    if (reset) this.stack = []; if (this.stack[this.stack.length - 1] !== s) this.stack.push(s); this.screen = s; this.msg = ''; this.draw(); this.onOpen(true); if (s === 'friends') this.h.rooms(); }
   back(): void { this.stack.pop(); const s = this.stack[this.stack.length - 1]; if (s) { this.screen = s; this.msg = ''; this.draw(); } else this.close(); }
   close(): void { this.screen = ''; this.stack = []; this.root.innerHTML = ''; this.root.className = ''; this.onOpen(false); }
   setRooms(r: RoomInfo[]): void { this.rooms = r; if (this.screen === 'friends') { const el = this.root.querySelector('#rooms'); if (el) el.innerHTML = this.roomList(); } }
@@ -41,7 +50,17 @@ export class Ui {
     const h = this.h, s = h.save;
     switch (a) {
       case 'soundcheck': return previewSound();
-      case 'launch': return h.play(Number(v));
+      case 'launch': {
+        if (!h.info().touch) return h.play(Number(v));
+        const node=this.root.querySelector<HTMLElement>('[data-a=launch][data-v="'+v+'"]');
+        if(!node || node.matches(':disabled')) return;
+        this.root.querySelectorAll('.node').forEach(b=>b.classList.toggle('selected',b===node));
+        const plan=this.root.querySelector<HTMLElement>('#plan')!;
+        plan.innerHTML=this.plan(Number(v))+'<button type="button" class="hot" data-a="deploy" data-v="'+v+'">Play '+esc(MISSIONS[Number(v)-1].name)+'</button>';
+        plan.scrollIntoView({block:'nearest'});
+        return;
+      }
+      case 'deploy': return h.play(Number(v));
       case 'job': return h.play(v as Mode);
       case 'region': this.region=Number(v); return this.draw();
       case 'badge': s.book.badge=!s.book.badge; h.persist(); return this.draw();
@@ -62,8 +81,9 @@ export class Ui {
         void navigator.clipboard.writeText(invite).then(()=>this.say('Invite copied.'),()=>this.say(invite));
         return;
       }
-      case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': return h.start(false); case 'new': return h.start(true); case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
-      case 'diff': s.rules.diff = Number(v); s.rules.lives = [5, 3, 0][s.rules.diff]; h.persist(); return this.draw(); case 'lock': s.rules.lock = !s.rules.lock; h.persist(); return this.draw();
+      case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': return h.start(false); case 'new': s.rules = {...this.draft}; return h.start(true); case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
+      case 'diff': this.draft.diff=Number(v); this.draft.lives=[5,3,0][this.draft.diff]; return this.draw();
+      case 'lock': this.draft.lock=!this.draft.lock; return this.draw();
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
       case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; h.apply(); h.persist(); return this.draw();
       case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.wait = ''; h.erase(); this.draw(); this.say('Progress erased.'); } return;
@@ -97,7 +117,7 @@ export class Ui {
     const c=cv.getContext('2d')!; c.imageSmoothingEnabled=false;
     for(let l=0;l<4;l++) { const im=bg(REGIONS[Number(el.dataset.reg)].biome,l); if(im) c.drawImage(im,0,-Math.max(0,im.height-250)); }
     c.fillStyle='rgba(23,17,31,.42)'; c.fillRect(0,0,640,220);
-    const show=(e:Event)=>{ const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a=launch]'); if(b) this.root.querySelector('#plan')!.innerHTML=this.plan(Number(b.dataset.v)); };
+    const show=(e:Event)=>{ const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a=launch]'); if(b && !this.h.info().touch) this.root.querySelector('#plan')!.innerHTML=this.plan(Number(b.dataset.v)); };
     el.addEventListener('focusin',show); el.addEventListener('pointerover',show);
   }
   private val(id: string): string { return (this.root.querySelector('#' + id) as HTMLInputElement | null)?.value.trim() ?? ''; }
@@ -146,7 +166,7 @@ export class Ui {
       case 'kits': x=`<section class="wide"><h1>Crew kits</h1>${i.kits.map(({id,slot,keys})=>{
         const kit=HERO[id]; return `<h2>P${slot+1} / ${kit.name} / ${WEAPONS[kit.weapon].name}</h2><p>${esc(keys.spec)} &middot; ${kit.specName} &mdash; ${kit.specDesc}<br>${kit.pasName} &mdash; ${kit.pasDesc}</p>`;
       }).join('')}${i.mission?`<p>Optional contract &middot; ${i.challenge}</p>`:''}${back}</section>`;break;
-      case 'new': x = `<section><h1>New republic</h1>${s.cleared.length ? '<p class="warn">This replaces your current progress.</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${s.rules.diff === k ? 'on' : ''}" aria-pressed="${s.rules.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${s.rules.lock ? 'off' : 'on'} <small>${s.rules.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', 'Declare independence', '', 'hot')}${back}</div></section>`; break;
+      case 'new': x = `<section><h1>New republic</h1>${s.cleared.length || Object.keys(s.book.runs).length ? '<p class="warn">Confirming replaces campaign clears, records and mastery. Your settings and test yard stay.</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${this.draft.diff === k ? 'on' : ''}" aria-pressed="${this.draft.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${this.draft.lock ? 'off' : 'on'} <small>${this.draft.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', 'Declare independence', '', 'hot')}${back}</div></section>`; break;
       case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
       case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('soundcheck', 'Test sound effects')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
       case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;

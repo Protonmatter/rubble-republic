@@ -41,7 +41,7 @@ function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paus
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 function startLocal(fresh: boolean, pair = false): void {
-  if (fresh && save.cleared.length) { save.cleared = []; save.book = bookFrom(null); save.hero='mags';save.hat=0;persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
+  if (fresh) { save.cleared = []; save.book = bookFrom(null); save.hero='mags';save.hat=0;persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
   if (!save.cleared.length) launch(s, 1); enter(l);
 }
 
@@ -103,7 +103,7 @@ $('#chat').addEventListener('keydown', (e) => { const c = e.target as HTMLInputE
 let menuPad = 0;
 function pads(): void {
   for (const i of I.starts()) { if (sess instanceof LocalSession && (i > 0 || devices[0].kind==='left') && !devices.some((d) => d.kind === 'pad' && d.i === i) && !ui.screen) { if (sess.join('ton', 0) >= 0) devices.push({ kind: 'pad', i }); } else if (sess) pause(); }
-  if (ui.screen) { const v = I.pad(0), p = v & ~menuPad; menuPad = v; if (p & 8) ui.focus(1); if (p & 4) ui.focus(-1); if (p & 16) ui.press(); if (p & 128) { if (sess && ui.screen === 'pause') pause(); else if (ui.screen !== 'title') ui.back(); } }
+  if (ui.screen) { const v = I.pad(0), p = v & ~menuPad; menuPad = v; if(p&1)ui.adjust(-1); if(p&2)ui.adjust(1); if (p & 8) ui.focus(1); if (p & 4) ui.focus(-1); if (p & 16) ui.press(); if (p & 128) { if (sess && ui.screen === 'pause') pause(); else if (ui.screen !== 'title') ui.back(); } }
 }
 function events(ev: Ev[], s: State, quiet: boolean): void {
   if (!quiet && ev.length && sess) playEvents(ev, listeners(s, sess.slots, R.views, R.cx, R.cy));
