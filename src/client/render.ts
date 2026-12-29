@@ -36,7 +36,6 @@ export class Renderer {
   mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
   private lead = 0; private rise = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>(); private flips = new Map<number, number>();
-  private composite = mk(640,360);
   views:number[]=[];
 
   biome = 'hub'; a = 1; low = false;
@@ -60,21 +59,32 @@ export class Renderer {
     const close = s.mission && !(s.bossOn && !s.goalDone) && !this.views.length ? CLOSE : 1; let x = this.cx, y = this.cy, z = close;
     if (who.length) { const xs = who.map((p) => p.x), ys = who.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); x = (x0 + x1) / 2; y = (y0 + y1) / 2 - 18; if (who.length === 1) { this.lead += (who[0].face * 52 + who[0].vx * 12 - this.lead) * 0.09; x += this.lead; } if (who.length === 1 || y1 - y0 < 40) { const q = who[0]; let deep = 0; for (let j = 1; j < 9; j++) if (solidPx(s, q.x - 24, q.y + j * TS) && solidPx(s, q.x + 40 * q.face, q.y + j * TS)) deep++; this.rise += ((q.ground ? deep * 4.5 : q.vy > 4 ? 0 : this.rise) - this.rise) * 0.05; y -= this.rise; } const need = Math.max((x1 - x0 + 140) / 640, (y1 - y0 + 120) / 360); z = need > 1.3 ? 1.6 : need > 1 ? 1.3 : need > close ? 1 : close; }
     if (who.length === 1 && s.bossOn && !s.goalDone) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b) { x = x * 0.7 + b.x * 0.3; y = Math.min(y, y * 0.8 + (b.y - 30) * 0.2); } }
-    if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
+    // Split cameras are already framed on one player. A shared zoom would render
+    // the distance between teammates separately in every panel, then crop it off.
+    if (this.views.length) this.setZoom(1);
+    else if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
     const W = s.W * TS, H = s.H * TS; x = W < this.vw ? W / 2 : Math.max(this.vw / 2, Math.min(W - this.vw / 2, x)); y = Math.min(H - this.vh / 2, Math.max(this.vh / 2 - 60, y));
     if (this.snap || Math.abs(x-this.cx)>115 || Math.abs(y-this.cy)>90) { this.cx = x; this.cy = y; this.snap = false; } else { this.cx += (x - this.cx) * 0.11; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.2 : 0.1); }
   }
 
   draw(s: State, slots: number[], alpha: number): void {
     if(!this.views.length) return this.view(s,slots,alpha);
-    const [canvas,c]=this.composite;
+    const c=this.c;
     c.fillStyle='#17111f'; c.fillRect(0,0,640,360);
-    const h=this.views.length===2?360:180, width=h===360?320:640;
+    const h=this.views.length===2?360:180;
     this.views.forEach((slot,i)=>{
       if(i) this.frame--;
       const p=s.players[slot], x=(i%2)*320, y=(i>>1)*h;
+      // Keep the exact half-scale pixel grid and a one-pixel gutter.
+      c.save();
+      c.beginPath();
+      c.rect(x+1,y+1,318,h-2);
+      c.clip();
+      c.translate(x+160,y+h/2);
+      c.scale(h/360,h/360);
+      c.translate(-320,-180);
       this.view(s,[slot],alpha,p);
-      c.drawImage(this.cv,Math.floor((this.vw-width)/2),Math.floor((this.vh-360)/2),width,360,x+1,y+1,318,h-2);
+      c.restore();
       c.fillStyle=SLOT_COLOR[slot]; c.fillRect(x+1,y+h-3,318,2);
       text(c,'P'+(slot+1),x+12,y+h-17,SLOT_COLOR[slot]);
     });
@@ -82,7 +92,6 @@ export class Renderer {
       text(c,'CREW SPLIT',480,253,'#ffb13d',2,0.5);
       text(c,'Move closer to share a view',480,280,'#fff3e0',1,0.5);
     }
-    this.c.drawImage(canvas,0,0,this.vw,this.vh);
   }
   private view(s:State,slots:number[],alpha:number,focus?:Player):void {
     const c = this.c, f = ++this.frame; this.a = alpha;

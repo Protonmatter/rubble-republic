@@ -95,6 +95,7 @@ try {
   await until(p, '__rr.s.players[1].on');
   await p.evaluate(`for(let i=2;i<4;i++){__rr.sess.join('mags',0);__rr.s.players[i].x=1450+i*70}`);
   await until(p, '__rr.R.views.length===4');
+  assert.equal(await p.evaluate('__rr.R.vw'),640,'split layouts need only one display-sized canvas');
   await shot(p, 'four');
   await p.evaluate('__rr.go(23)');
   await until(p, "__rr.s.phase==='play' && __rr.s.mission===23");
