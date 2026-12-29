@@ -87,7 +87,7 @@ export const wake = (s: State, tx: number, ty: number): void => { touch(s, tx - 
 export function destroyTile(s: State, tx: number, ty: number): void {
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
-  s.t[i] = 0; s.hp[i] = 0;
+  s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
   if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, t: 5 + Math.floor(rnd(s) * 5) });
   if (m.regrow) s.regrow.push(i, s.tick + 420);
@@ -179,6 +179,7 @@ function detach(s: State, idx: number[]): void {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
   if (idx.length === 1) wake(s, x0, y0);
+  s.largest = Math.max(s.largest, idx.length);
   s.groups.push({ id: s.nid++, cells, off: 0, vy: 0.4, x0, x1, y0, y1 });
   if (idx.length > 6) emit(s, 'creak', ((x0 + x1) / 2) * TS, y0 * TS, { n: idx.length });
 }

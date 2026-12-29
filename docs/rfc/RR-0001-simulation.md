@@ -27,7 +27,7 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 ## 4. Health and damage
 1. A hero dies from one hit, unless a shield, armour plate, mech or invulnerability window absorbs it.
 2. Losing a life respawns the player at the last checkpoint, or near a living teammate, after 1.2 s with 1.5 s of invulnerability.
-3. Freeing a captive grants one life. If a teammate has no lives left, it MUST revive that teammate instead.
+3. Freeing a captive grants one reserve except on Ironhard, which has no reserves or flags. If a teammate has no lives left, it MUST revive that teammate instead.
 4. By default a hero swap happens on respawn and on rescue. The host MAY lock heroes.
 5. Damage types are bullet, blast, fire, shock, melee, crush, acid and ice. Enemies MAY resist a type by a multiplier.
 6. Explosions hurt enemies regardless of who caused them. Heroes MUST NOT hurt each other with bullets. A hero's own blasts and teammates' blasts MUST NOT kill heroes, except at Ironhard difficulty. Blasts from barrels, gas bottles, oil and TNT MUST be able to kill anyone.
@@ -36,9 +36,15 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 9. Enemies perceive a hero through line of sight, then show an alert mark for a reaction delay before attacking.
 
 ## 5. Mission flow
-Phases: `hub`, `cut`, `play`, `won`, `lost`. Transitions happen inside `step`, so they roll back like everything else. If no player is alive or able to respawn, the mission restarts from the last checkpoint with a fresh map (Ironhard restarts from the beginning).
+Phases: `hub`, `cut`, `play`, `won`, `lost`. Transitions happen inside `step`, so they roll back like everything else. If no player is alive or able to respawn, the mission restarts from the last checkpoint with fresh terrain and completed objectives intact, including the escape phase. Without a flag the mission restarts from the beginning. Ironhard always starts over.
 
 On a rising lift a respawning player appears on the platform, and the lift waits when nobody rides it. In a vertical chase, checkpoints trigger by height.
 
 ## 6. Budgets
 A step SHOULD take under 1 ms and MUST take under 4 ms at the 99th percentile on the reference container, so that an 8-tick rollback fits in a frame.
+
+## 7. Checkpoints and statistics
+
+A retry rebuilds the authored layout. Object IDs follow builder order. A flag preserves completed targets, workers, gates, keycards, spires, nests, escort progress and the post-boss escape. Restoring the finale after victory removes the defeated boss and starts the escape hazard a safe distance from the respawn. A full restart restores the original objectives. The run clock, unique rescue credit, deaths, retries and destruction totals stay with the run. A fresh launch starts new counters.
+
+The tally freezes the world while accepting continue input. An optional contract and a clean run each add one medal tier to a clear. A clean run has no deaths or retries. Each mission keeps its fastest time, highest medal and most rescues independently. Adding a bot marks the attempt as assisted even if the bot later leaves.

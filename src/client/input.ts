@@ -8,20 +8,34 @@ export type Binds = Record<Action, string[]>;
 export const DEFAULT_BINDS: Binds = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], jump: ['Space', 'KeyZ'], fire: ['KeyJ', 'KeyX'], spec: ['KeyK', 'KeyC'], melee: ['KeyL', 'KeyV'], taunt: ['KeyT'] };
 const LEFT: Binds = { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], jump: ['Space'], fire: ['KeyF'], spec: ['KeyG'], melee: ['KeyH'], taunt: ['KeyT'] };
 const RIGHT: Binds = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['Enter', 'Numpad0'], fire: ['Quote', 'Numpad1'], spec: ['Semicolon', 'Numpad2'], melee: ['KeyL', 'Numpad3'], taunt: ['Slash'] };
+export function prompts(kind:Device['kind'], binds:Binds) {
+  if(kind==='pad') return {move:'Stick',jump:'A',fire:'X / RT',spec:'Y / RB',melee:'B',up:'Stick up',skip:'Back'};
+  if(kind==='touch') return {move:'Stick',jump:'JUMP',fire:'FIRE',spec:'SPEC',melee:'DIG',up:'Stick up',skip:'SKIP'};
+  const b=kind==='left'?LEFT:kind==='right'?RIGHT:binds;
+  const label=(a:Action)=>(b[a][0]||'Unbound').replace(/^Key|^Digit|^Arrow/,'');
+  return {move:label('left')+' / '+label('right'),jump:label('jump'),fire:label('fire'),spec:label('spec'),melee:label('melee'),up:label('up'),skip:'Tab'};
+}
+export type Prompts = ReturnType<typeof prompts>;
 export class Input {
+  active: Device['kind'] = 'solo';
+  labels(d:Device) { return prompts(d.kind==='solo'?this.active:d.kind,this.binds); }
   down = new Set<string>(); private hit = new Set<string>(); binds: Binds; touchBits = 0; touchSeen = false; private padPrev = new Map<number, number>(); onPause: () => void = () => {}; onKey: ((code: string) => void) | null = null; enabled = true;
   constructor(b: Binds) {
     this.binds = b;
     addEventListener('keydown', (e) => { const el = e.target as HTMLElement; if (el?.tagName === 'INPUT') { if (e.code === 'Escape') el.blur(); return; } if (this.onKey) { e.preventDefault(); this.onKey(e.code); return; } if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) this.onPause(); return; } if (!this.enabled) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Quote', 'Slash', 'Enter'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.down.add(e.code); this.hit.add(e.code); } });
     addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.touchBits = 0; });
-    addEventListener('touchstart', () => { this.touchSeen = true; }, { passive: true });
+    addEventListener('touchstart', () => { this.touchSeen = true; this.active = 'touch'; }, { passive: true });
   }
   private keys(b: Binds): number { let v = 0; for (const a of ACTIONS) for (const k of b[a]) if (this.down.has(k) || this.hit.has(k)) v |= BIT[a]; if (this.down.has('Tab') || this.hit.has('Tab')) v |= B.SKIP; return v; }
   pad(i: number): number {
     const g = navigator.getGamepads?.()[i]; if (!g) return 0; const b = (n: number) => !!g.buttons[n]?.pressed, x = g.axes[0] ?? 0, y = g.axes[1] ?? 0; let v = 0;
     if (x < -0.35 || b(14)) v |= B.L; if (x > 0.35 || b(15)) v |= B.R; if (y < -0.5 || b(12)) v |= B.U; if (y > 0.5 || b(13)) v |= B.D; if (b(0)) v |= B.JUMP; if (b(2) || b(7)) v |= B.FIRE; if (b(3) || b(5)) v |= B.SPEC; if (b(1)) v |= B.MELEE; if (b(4)) v |= B.TAUNT; if (b(8)) v |= B.SKIP; return v;
   }
-  read(d: Device): number { if (!this.enabled) return 0; switch (d.kind) { case 'solo': return this.keys(this.binds) | this.pad(0) | this.touchBits; case 'left': return this.keys(LEFT) | this.touchBits; case 'right': return this.keys(RIGHT); case 'pad': return this.pad(d.i); case 'touch': return this.touchBits; } }
+  read(d: Device): number { if (!this.enabled) return 0; switch (d.kind) { case 'solo': {
+    const pad=this.pad(0), keys=this.keys(this.binds);
+    if(pad) this.active='pad'; else if(keys) this.active='solo'; else if(this.touchBits) this.active='touch';
+    return keys|pad|this.touchBits;
+  } case 'left': return this.keys(LEFT) | this.touchBits; case 'right': return this.keys(RIGHT); case 'pad': return this.pad(d.i); case 'touch': return this.touchBits; } }
   /** Call once per simulation step after reading, so quick taps are never lost. */
   consume(): void { this.hit.clear(); }
   /** Pads whose Start button was just pressed. */

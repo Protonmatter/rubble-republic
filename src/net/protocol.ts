@@ -1,6 +1,6 @@
 // Wire format shared by client and server. See RR-0002.
 import type { Cmd } from '../sim/step.ts';
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const PORT = 7777;
 export const MAX_SNAP = 4 * 1024 * 1024, MAX_CTRL = 64 * 1024;
 export const INPUT = 1;

@@ -1,19 +1,26 @@
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
 import { ACTIONS, DEFAULT_BINDS, type Action, type Binds } from './input.ts';
 import { play } from './audio.ts';
-import { MISSIONS } from '../content/campaign.ts';
+import { HERO } from '../content/heroes.ts';
+import { WEAPONS } from '../content/weapons.ts';
+import type { Prompts } from './input.ts';
+import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
+import { workers, clock, recordKey } from './progress.ts';
+import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS } from '../content/campaign.ts';
 import type { RoomInfo } from '../net/protocol.ts';
 export interface Opts { sfx: number; music: number; shake: number; fps: boolean; low: boolean }
-export interface Save { v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
+import type { Book } from './progress.ts';
+export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
 export interface Hooks {
-  save: Save; persist(): void; start(fresh: boolean): void; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): void;
-  canHost: boolean; app: boolean; info(): { online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
+  save: Save; play(id:number|Mode):void; persist(): void; start(fresh: boolean,pair?:boolean): void; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): void;
+  canHost: boolean; app: boolean; info(): { builtIn:boolean; playing:boolean;won:boolean; pads:number; challenge:string; flag:boolean; kits:{slot:number;id:string;keys:Prompts}[];server:string; online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const DIFF = [['Casual', 'Five lives, slower enemies'], ['Normal', 'Three lives, flags save progress'], ['Ironhard', 'One life, friendly fire, no flags']];
+const DIFF = [['Casual', 'Five reserves, slower enemies'], ['Normal', 'Three reserves, flags keep goals'], ['Ironhard', 'One life, friendly fire, no flags']];
 const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Taunt' };
 const keyName = (c: string): string => c.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('Numpad', 'Num ');
 export class Ui {
+  private brush=1; private region=-1;
   root: HTMLElement; h: Hooks; screen = ''; private rooms: RoomInfo[] = []; private msg = ''; private stack: string[] = []; onOpen: (open: boolean) => void = () => {}; capture: (f: ((c: string) => void) | null) => void = () => {}; private wait = '';
   constructor(root: HTMLElement, h: Hooks) {
     this.root = root; this.h = h;
@@ -32,8 +39,29 @@ export class Ui {
   private act(a: string, v: string): void {
     const h = this.h, s = h.save;
     switch (a) {
+      case 'launch': return h.play(Number(v));
+      case 'job': return h.play(v as Mode);
+      case 'region': this.region=Number(v); return this.draw();
+      case 'badge': s.book.badge=!s.book.badge; h.persist(); return this.draw();
+      case 'brush': this.brush=Number(v);return this.draw();
+      case 'paint': {
+        const at=Number(v);
+        s.grid=s.grid.slice(0,at)+this.brush+s.grid.slice(at+1);h.persist();
+        const cell=this.root.querySelector<HTMLElement>('[data-a=paint][data-v="'+v+'"]')!;
+        cell.className='tile mat'+this.brush;
+        cell.setAttribute('aria-label','Tile '+(at+1)+' '+['Air','Wood','Brick','TNT'][this.brush]);
+        return;
+      }
+      case 'cleargrid': s.grid=gridFrom(null);h.persist();return this.draw();
+      case 'pair': return h.start(false,true);
+      case 'invite': {
+        const {code,server}=h.info(), invite='Rubble Republic  '+server+'  Room '+code;
+        if(!navigator.clipboard) return this.say(invite);
+        void navigator.clipboard.writeText(invite).then(()=>this.say('Invite copied.'),()=>this.say(invite));
+        return;
+      }
       case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': return h.start(false); case 'new': return h.start(true); case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
-      case 'diff': s.rules.diff = Number(v); s.rules.lives = [5, 3, 1][s.rules.diff]; h.persist(); return this.draw(); case 'lock': s.rules.lock = !s.rules.lock; h.persist(); return this.draw();
+      case 'diff': s.rules.diff = Number(v); s.rules.lives = [5, 3, 0][s.rules.diff]; h.persist(); return this.draw(); case 'lock': s.rules.lock = !s.rules.lock; h.persist(); return this.draw();
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
       case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; h.apply(); h.persist(); return this.draw();
       case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.wait = ''; h.erase(); this.draw(); this.say('Progress erased.'); } return;
@@ -41,17 +69,67 @@ export class Ui {
       case 'unbind': for (const k of ACTIONS) s.binds[k] = [...DEFAULT_BINDS[k]]; h.persist(); return this.draw();
     }
   }
+  private record(id:number|string,diff=this.h.save.rules.diff):string {
+    const lines=this.h.save.book.runs;
+    return [false,true].map(ai=>{
+      const line=lines[recordKey(id,diff,ai)];
+      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved':'';
+    }).filter(Boolean).join('<br>')||'Play';
+  }
   private val(id: string): string { return (this.root.querySelector('#' + id) as HTMLInputElement | null)?.value.trim() ?? ''; }
   private roomList(): string { return this.rooms.length ? this.rooms.map((r) => `<button type="button" class="room" data-a="join" data-v="${esc(r.code)}" ${r.n > 3 ? 'disabled' : ''}><b>${esc(r.name)}</b><span>${r.m ? esc(MISSIONS[r.m - 1]?.name ?? '') : 'Home turf'}</span><span>${r.n}/4${r.lock ? ' locked' : ''}</span></button>`).join('') : '<p class="dim">No open rooms on this server yet.</p>'; }
   draw(): void {
     const h = this.h, s = h.save, i = h.info(), b = (a: string, t: string, v = '', c = '') => `<button type="button" data-a="${a}" data-v="${v}" class="${c}">${t}</button>`, msg = `<p class="msg" role="status">${esc(this.msg)}</p>`, back = b('back', 'Back', '', 'quiet'); let x = '';
     switch (this.screen) {
-      case 'title': x = `<nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/32 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}${b('go', 'Play with friends', 'friends')}${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
+      case 'title': x = `<nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/32 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}${b('go','Mission board','board')}<div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
+      case 'board': {
+        const next=unlockedTo(s.cleared), reg=this.region>=0?this.region:MISSIONS[next-1].region;
+        const total=workers(s.book);
+        x=`<section class="wide board"><h1>Mission board</h1>
+          <div class="duo">${b('go','Special jobs','jobs')}${b('go','Crew & gear','gear')}</div>
+          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of 32</span></h2>
+          <div class="regions">${REGIONS.map((_,k)=>b('region','0'+(k+1),String(k),'card '+(reg===k?'on':''))).join('')}</div>
+          ${MISSIONS.filter(m=>m.region===reg).map(m=>{
+            const open=m.id<=next||s.cleared.includes(m.id);
+            return `<button type="button" data-a="launch" data-v="${m.id}" ${open?'':'disabled'} class="${m.id===next?'hot':''}"><span>${open?this.record(m.id):'Locked'}</span>${m.id}. ${m.name}<small>${contractName(m.id)}</small></button>`;
+          }).join('')}
+          <p class="dim">${total} rescued at Home Turf. Gold needs the contract and zero deaths or retries.</p>
+          <div class="row">${back}${b('go','Build a test yard','yard')}</div></section>`;
+        break;
+      }
+      case 'jobs': {
+        const now=Date.now();
+        x=`<section class="wide board"><h1>Special jobs</h1><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
+          ${MODES.filter(m=>m!=='yard').map(mode=>{
+            const job=operation(mode,now);
+            return (mode==='dock'?'<h2>Docklands / Guest specialists</h2>':'')+b('job',`<span>${this.record(job.key,mode==='weekly'?1:s.rules.diff)}</span>${job.name}<small>${job.brief} ${job.hero?HERO[job.hero].name:''}</small>`,mode);
+          }).join('')}${back}</section>`;break;
+      }
+      case 'gear': {
+        const total=workers(s.book);
+        x=`<section class="wide"><h1>Crew & gear</h1><p>Complete a contract for a blue helmet lamp. Finish three campaign missions as a hero to earn their gold chevrons. A replay counts.</p>
+          ${b('badge','Show earned gear / '+(s.book.badge?'On':'Off'))}
+          <div class="two">${heroesFor(s.cleared).map(id=>`<p>${HERO[id].name} &middot; ${s.book.mastery[id]??0} clears</p>`).join('')}</div>
+          <h2>Home Turf / ${total} rescued</h2><p>Best rescue counts restore the tool shed at 1, the clinic at 4 and the canteen at 8.</p>
+          <p class="dim">Records use your difficulty. AI runs are listed separately. Silver needs a contract or a clean run.</p>${back}</section>`;break;
+      }
+      case 'yard': {
+        const mats=['Air','Wood','Brick','TNT'];
+        x=`<section class="wide"><h1>Test yard</h1><p>Pick a material. Paint between the spawn and exit. Saved on this device. Practice earns no rewards.</p>
+          <div class="row">${mats.map((m,k)=>b('brush',m,String(k),'card '+(this.brush===k?'on':''))).join('')}</div>
+          <div class="yard">${[...s.grid].map((cell,k)=>`<button type="button" data-a="paint" data-v="${k}" aria-label="Tile ${k+1} ${mats[Number(cell)]}" class="tile mat${cell}"></button>`).join('')}</div>
+          <div class="row">${b('job','Play test yard','yard','hot')}${b('cleargrid','Clear grid')}${back}</div></section>`;break;
+      }
+      case 'same': x = `<section class="wide"><h1>Same screen</h1><p>Two players can share one keyboard. F2 adds or removes the second player in game.</p><div class="two"><div><h2>P1 / Left</h2><p>WASD move<br>Space jump<br>F fire, G special, H dig</p></div><div><h2>P2 / Right</h2><p>Arrows move<br>Enter jump<br>Quote fire, semicolon special, L dig</p></div></div>
+        ${b('pair','Share a keyboard','','hot')}<h2>Gamepads / ${i.pads} connected</h2><p>The first pad controls P1. Press Start on each extra pad to join. With a shared keyboard, any pad can join. Up to four players.</p>${b('continue','Start with gamepads')}${back}</section>`; break;
+      case 'kits': x=`<section class="wide"><h1>Crew kits</h1>${i.kits.map(({id,slot,keys})=>{
+        const kit=HERO[id]; return `<h2>P${slot+1} / ${kit.name} / ${WEAPONS[kit.weapon].name}</h2><p>${esc(keys.spec)} &middot; ${kit.specName} &mdash; ${kit.specDesc}<br>${kit.pasName} &mdash; ${kit.pasDesc}</p>`;
+      }).join('')}${i.mission?`<p>Optional contract &middot; ${i.challenge}</p>`:''}${back}</section>`;break;
       case 'new': x = `<section><h1>New republic</h1>${s.cleared.length ? '<p class="warn">This replaces your current progress.</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${s.rules.diff === k ? 'on' : ''}" aria-pressed="${s.rules.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${s.rules.lock ? 'off' : 'on'} <small>${s.rules.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', 'Declare independence', '', 'hot')}${back}</div></section>`; break;
-      case 'friends': x = `<section class="wide"><h1>Play with friends</h1><div class="two"><form><h2>Host</h2><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
-      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${s.cleared.length && !i.mission ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
-      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
-      case 'pause': x = `<section><h1>Paused</h1>${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${i.mission && i.host ? b('retry', 'Restart from the last flag') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
+      case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
+      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
+      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
+      case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
     const keep = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.a + '|' + document.activeElement.dataset.v : '';
     this.root.innerHTML = x; this.root.className = 'on s-' + this.screen;

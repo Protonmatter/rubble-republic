@@ -15,7 +15,7 @@ function hub(): Builder {
   // Barracks: hero stands on two levels.
   HEROES.forEach((h, i) => { const up = i >= 6, x = 7 + (i % 6) * 5; b.prop('stand', x, up ? 17 : 22, { s: h.id }); });
   b.plank(4, 17, 32).ladder(37, 17, 21).ladder(3, 17, 21);
-  b.sign(20, 'UP: pick a hero', 13); b.plank(18, 13, 5);
+  b.sign(20, '{up} pick a hero', 13); b.plank(18, 13, 5);
   b.begin(41);
   b.prop('perk', 45, 22).prop('hat', 49, 22);
   // Range.
@@ -38,11 +38,11 @@ function hub(): Builder {
 function m1(): Builder {
   const b = B(168, 36, 101);
   b.land([[0, 22], [22, 22], [30, 20], [46, 20], [54, 24], [74, 24], [84, 18], [100, 18], [112, 25], [140, 25], [152, 21], [168, 21]], { rough: 0.04 });
-  b.begin(5).sign(9, 'Move with the stick. JUMP. Hold toward a wall to climb.').sign(17, 'FIRE digs. So does MELEE.');
-  b.rect(24, 15, 4, 7, T.DIRT).sign(33, 'Free captives: +1 life, new hero');
+  b.begin(5).sign(9, '{move} move. {jump} jump. Hold into a wall to climb.').sign(17, '{fire} fires. {melee} digs. Try the tunnel.');
+  b.rect(24, 15, 4, 7, T.WOOD).clear(24, 20, 3, 2).foe('guard', 26, 15).sign(33, 'Stand near a captive to rescue them.');
   b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50);
   b.foes('guard', [60, 71]).cave(66, 28, 9, 3).cap(66, 31).crate(62, 'ammo', 31).tunnel(56, 25, 60, 29, 3);
-  b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, 'SPECIAL: limited, loud');
+  b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, '{spec} special. Limited. Loud.');
   b.tower(90, 18, 6, 'guard').barrels([95, 97]).foe('guard', 98);
   b.house(114, 25, 12, 2, { wall: T.WOOD, foe: ['guard', 'guard'] }).foe('guard', 122, 25).crate(131, 'shield').cage(136);
   b.foes('guard', [142, 147]).sign(153, 'Stand by the spire to plant the charge').spire(158).end(163);
@@ -51,7 +51,7 @@ function m1(): Builder {
 function m2(): Builder {
   const b = B(186, 40, 102);
   b.land([[0, 30], [20, 30], [28, 27], [60, 27], [66, 30], [90, 30], [98, 25], [130, 25], [138, 30], [160, 30], [168, 26], [186, 26]], { rough: 0.03 });
-  b.begin(4).tower(16, 30, 9, 'guard').sign(11, 'Shoot a leg. Watch it fall.').foe('guard', 23);
+  b.begin(4).tower(16, 30, 9, 'guard').sign(11, 'Cut BOTH striped feet. Flatten the booth.').prop('booth',18,30,{h:18,w:14}).foe('guard', 23);
   b.tower(33, 27, 12, 'lobber').tower(43, 27, 8, 'guard').bridge(39, 43, 18, 0).cage(52);
   b.cp(62).crate(57, 'flame').rect(66, 26, 14, 4, T.WOOD).foes('guard', [70, 77]).back(64, 24, 18, 6, 5);
   b.tower(84, 30, 14, 'lobber', 6).cp(92);
@@ -67,6 +67,7 @@ function m3(): Builder {
   b.land([[0, 20], [26, 20]], { rough: 0.03 }).land([[52, 22], [74, 22]]).land([[100, 18], [118, 18]]).land([[142, 24], [160, 24]]).land([[176, 20], [196, 20]]);
   b.begin(4).foes('guard', [14, 20]).bridge(26, 52, 20, 3).sign(23, 'Ropes burn. So do you.');
   for (const [x, y] of [[32, 27], [40, 30], [47, 27]]) b.rect(x, y, 4, 2, T.BEDROCK).rect(x, y - 1, 4, 1, T.DIRT);
+  b.prop('cap', 42, 29, { s: 'detour' }).ladder(51, 21, 37);
   b.foe('bomber', 40, 22, -1).foes('bomber', [58, 66]).cage(70).cp(62);
   b.bridge(74, 100, 21, 4).foe('bomber', 88, 25).foe('guard', 82, 24).rect(85, 33, 6, 1, T.BEDROCK).cap(88, 33);
   b.tower(104, 18, 7, 'lobber').foe('bomber', 112).crate(115, '').cp(108);
