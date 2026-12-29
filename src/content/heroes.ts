@@ -1,0 +1,48 @@
+export interface HeroDef {
+  id: string; name: string; title: string; quote: string; weapon: string;
+  spec: string; specName: string; ammo: number; specDesc: string;
+  pas: string; pasName: string; pasDesc: string; speed: number; jump: number; color: string;
+}
+const h = (id: string, name: string, title: string, quote: string, weapon: string, spec: string, specName: string, ammo: number, specDesc: string,
+  pas: string, pasName: string, pasDesc: string, speed: number, jump: number, color: string): HeroDef =>
+  ({ id, name, title, quote, weapon, spec, specName, ammo, specDesc, pas, pasName, pasDesc, speed, jump, color });
+
+export const HEROES: HeroDef[] = [
+  h('mags', 'Mags Calloway', 'Quarry forewoman', 'Safety third.', 'rivet', 'dynamite', 'Dynamite Bundle', 4, 'Bouncing explosive with a short fuse',
+    'steward', 'Shop Steward', 'Freeing a captive refills your special', 2.15, 5.2, '#ff9d2e'),
+  h('ton', 'Big Tonnage', 'Heavy freight', 'I am the wide load.', 'nail', 'rockets', 'Rush Delivery', 3, 'Six seeking rockets',
+    'stomp', 'Wide Load', 'Landing on enemies flattens them', 1.85, 4.9, '#4fb0ff'),
+  h('sparks', 'Sparks Okonkwo', 'Rogue electrician', 'Did you ground that? No.', 'arc', 'emp', 'Blackout Pulse', 3, 'Shocks all, stuns machines for 4 seconds',
+    'insulated', 'Insulated', 'Immune to shock and laser gates', 2.2, 5.2, '#ffe14a'),
+  h('fuse', 'Fuse', 'Certified arsonist', 'It was cold in here.', 'pellet', 'molotov', 'Hot Desk', 5, 'Bottle that spreads fire',
+    'fireproof', 'Fireproof', 'Fire and lava splash cannot kill you', 2.15, 5.2, '#ff5a3c'),
+  h('vega', 'Dolores Vega', 'Demolitions poet', 'Roses are red. Duck.', 'lob', 'sticky', 'Sticky Notes', 6, 'Charges that cling, then burst',
+    'blastproof', 'Blast Jockey', 'Your own blasts launch you upward', 2.1, 5.2, '#ff6fb0'),
+  h('hook', 'Hook Halloran', 'Crane operator', 'Going up.', 'harpoon', 'grapple', 'Tow Cable', 9, 'Zips you to what it hits',
+    'doublejump', 'Second Wind', 'Jump again in mid-air', 2.2, 5.1, '#3fd6c0'),
+  h('whisper', 'Whisper', 'Night-shift roofer', '...', 'saw', 'cloak', 'Off The Clock', 3, 'Invisible for 4 seconds',
+    'airdash', 'Shingle Slide', 'Jump in mid-air to dash', 2.45, 5.3, '#b48cff'),
+  h('doc', 'Doc Ricochet', 'Site medic', 'This may bounce a bit.', 'rico', 'bubble', 'Quarantine Dome', 3, 'Dome that stops shots and revives a teammate',
+    'triage', 'Triage', 'Every 8 kills returns one special', 2.15, 5.2, '#7dff8a'),
+  h('jill', 'Jackhammer Jill', 'Road crew legend', 'Knock knock.', 'shock', 'quake', 'Pothole Maker', 4, 'Slam that digs and flattens',
+    'digger', 'Deep Digger', 'Melee cuts a taller, deeper hole', 2.05, 5.2, '#ffd08a'),
+  h('pigeon', 'Colonel Pigeon', 'Retired surveyor', 'Coo.', 'rail', 'airstrike', 'Bird Drop', 3, 'Calls a bombing run ahead of you',
+    'glide', 'Coat Tails', 'Hold jump to glide', 2.1, 5.2, '#c9d3e6'),
+  h('unit', 'Unit B-0B', 'Unpaid janitor robot', 'SPILL DETECTED: YOU.', 'beam', 'timewarp', 'Low Power Mode', 3, 'Slows all enemies for 4 seconds',
+    'armor', 'Chassis', 'Survives the first hit of each life', 2.0, 5.2, '#9aa7b8'),
+  h('intern', 'The Intern', 'Day one', 'Is this paid?', 'bean', 'espresso', 'Quad Espresso', 3, 'Untouchable speed for 4 seconds',
+    'fast', 'Eager', 'Runs 25 percent faster and jumps higher', 2.7, 5.6, '#e8b06a'),
+];
+export const HERO: Record<string, HeroDef> = Object.fromEntries(HEROES.map((x) => [x.id, x]));
+export const START_HEROES = ['mags', 'ton', 'sparks'];
+
+export const PERKS: Record<string, { name: string; desc: string }> = {
+  none: { name: 'No perk', desc: 'Pure and simple' },
+  xlife: { name: 'Union Contract', desc: 'Start missions with +2 lives' },
+  xspec: { name: 'Tool Belt', desc: '+2 special charges' },
+  fastplant: { name: 'Quick Hands', desc: 'Plant and rescue twice as fast' },
+  padded: { name: 'Padded Vest', desc: 'Start each life with a shield for 8 seconds' },
+  loot: { name: 'Forklift Licence', desc: 'Crate weapons carry double ammo' },
+  boots: { name: 'Steel Toecaps', desc: 'Spikes cannot kill you' },
+};
+export const HATS = ['none', 'cone', 'crown', 'pan', 'propeller', 'plant', 'halo'];

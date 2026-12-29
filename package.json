@@ -1,0 +1,37 @@
+{
+  "name": "rubble-republic",
+  "productName": "Rubble Republic",
+  "version": "1.0.0",
+  "description": "Original co-op run and gun platformer with fully destructible worlds, rollback netcode and self-hosted lobbies.",
+  "author": "ProtonMatter Technology LLC",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "dist/electron/main.cjs",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "art": "node tools/art/build.ts",
+    "build": "node tools/build.ts",
+    "start": "npm run build && electron .",
+    "serve": "node dist/server/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-reporter=spec \"tests/*.test.ts\"",
+    "test:missions": "node tools/bot-run.ts",
+    "check": "npm run typecheck && npm run test && npm run test:missions",
+    "dist": "npm run build && node tools/package.ts"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.3",
+    "ws": "^8.23.4"
+  }
+}
