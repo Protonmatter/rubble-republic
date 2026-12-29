@@ -35,6 +35,22 @@ h2 { font-size: calc(8 * var(--u)); color: var(--orange); font-weight: 400; disp
 .board button span { float:right;color:var(--gold);text-align:right;font-size:calc(7 * var(--u)); }
 .board button:hover span,.board button:focus-visible span { color:inherit; }
 .board button small { clear:left; }
+.map { position:relative;aspect-ratio:640/220;min-height:150px;width:100%;border:2px solid var(--ink);overflow:hidden; }
+.map canvas,.map svg { position:absolute;inset:0;width:100%;height:100%; }
+.map polyline { fill:none;stroke:#b3a3bf;stroke-width:3;stroke-dasharray:5 6;vector-effect:non-scaling-stroke; }
+.map polyline.done { stroke:var(--orange);stroke-width:5;stroke-dasharray:none; }
+.map .node { position:absolute;transform:translate(-50%,-14px);display:grid;justify-items:center;gap:3px;padding:0;min-height:0;border:0;background:none;width:16%;color:var(--cream);text-align:center;opacity:1; }
+.map .node b { display:grid;place-content:center;width:30px;height:30px;font-weight:400;background:#3d2f52;border:3px solid var(--ink);outline:2px solid #b3a3bf; }
+.map .node.boss b { transform:rotate(45deg);background:#7a1f2f; }
+.map .node.medal1 b { outline-color:#c98a55; } .map .node.medal2 b { outline-color:#dfe6f0; } .map .node.medal3 b { outline-color:var(--gold); }
+.map .node.hot b { background:var(--orange);color:var(--ink);outline-color:var(--gold); }
+.map .node i { font-style:normal;font-size:calc(6 * var(--u));line-height:1.15;text-shadow:1px 1px 0 var(--ink),-1px 1px 0 var(--ink),1px -1px 0 var(--ink),-1px -1px 0 var(--ink); }
+.map .node.boss i { margin-top:5px; }
+.map .node[disabled] b,.map .node[disabled] i { opacity:.5; }
+.map .node:hover,.map .node:focus-visible { background:none;color:var(--gold);box-shadow:none; }
+.map .node:hover b,.map .node:focus-visible b { background:var(--gold);color:var(--ink);outline-width:4px; }
+#plan { display:grid;gap:calc(2 * var(--u));min-height:calc(56 * var(--u));align-content:start; }
+#plan span { text-align:right;font-size:calc(7 * var(--u));color:var(--gold); }
 .yard { grid-template-columns:repeat(14,1fr);gap:2px;background:var(--ink); }
 .yard .tile { padding:0;aspect-ratio:1;min-height:0;border:1px solid #645273; }
 .tile.mat1 { background:repeating-linear-gradient(0deg,#704633 0 3px,#ba794f 4px 7px); }

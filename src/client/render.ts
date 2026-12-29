@@ -4,6 +4,7 @@ import { splitSlots } from './camera.ts';
 import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
 import { RISE, SLOT_COLOR } from './theme.ts';
+import { solidPx } from '../sim/world.ts';
 import type { Enemy, Player, State } from '../sim/state.ts';
 import { MATS, SOLID, T } from '../sim/tiles.ts';
 import { ENEMIES } from '../content/enemies.ts';
@@ -17,7 +18,7 @@ const mk = (w: number, h: number): [HTMLCanvasElement, C2] => { const c = docume
 const HUMAN = new Set(['guard', 'lobber', 'bomber', 'shield', 'sniper', 'jet', 'medic', 'wrecker', 'retiree', 'flamer', 'skier', 'cloaker', 'consultant', 'exo', 'enforcer', 'dummy', 'temp', 'porter', 'landlord']);
 /** Furniture and plants per biome, chosen by position. Purely decorative. */
 const INSIDE: Record<string, string[]> = { jungle: ['crates', 'drums', 'tools', 'bed', 'files', 'lamp'], city: ['desk', 'chair', 'sofa', 'plant', 'shelf', 'lamp', 'bed', 'cooler', 'vending', 'files'], desert: ['urn', 'statue', 'urn', 'crates', 'bones'], ice: ['crates', 'drums', 'bed', 'lamp', 'shelf'], bio: ['egg', 'shroom', 'drums', 'egg'], hq: ['desk', 'chair', 'files', 'server', 'cooler', 'vending', 'plant', 'statue', 'sofa'], hub: ['crates', 'tools', 'drums', 'desk'] };
-const OUTSIDE: Record<string, string[]> = { jungle: ['grass', 'fern', 'grass', 'bush', 'grass', 'palm', 'fern'], city: ['hydrant', 'bench', 'bin', 'cone', 'sign'], desert: ['cactus', 'bones', 'cactus'], ice: ['pine', 'pine', 'snowman'], bio: ['shroom', 'egg', 'shroom'], hq: ['plant', 'bin', 'cone'], hub: ['cone', 'sign', 'bench', 'plant'] };
+const OUTSIDE: Record<string, string[]> = { jungle: ['grass', 'fern', 'grass', 'bush', 'grass', 'palm', 'fern'], city: ['hydrant', 'bench', 'bin', 'cone', 'sign'], desert: ['cactus', 'bones', 'cactus'], ice: ['pine', 'crates', 'pine', 'cone', 'pine', 'drums', 'snowman'], bio: ['shroom', 'egg', 'shroom'], hq: ['plant', 'bin', 'cone'], hub: ['cone', 'sign', 'bench', 'plant'] };
 const CLOSE = 0.75, LOAD: Record<string, number> = { tnt: 1, stone: 2, sac: 3 };
 interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
 
@@ -27,7 +28,7 @@ export class Renderer {
   workers=0;
   mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
-  private lead = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>();
+  private lead = 0; private rise = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>();
   private composite = mk(640,360);
   views:number[]=[];
 
@@ -50,7 +51,7 @@ export class Renderer {
 
     let who = s.players.filter((p) => p.on && slots.includes(p.slot) && p.alive && !p.out); if (!who.length) who = s.players.filter((p) => p.on && p.alive && !p.out);
     const close = s.mission && !(s.bossOn && !s.goalDone) && !this.views.length ? CLOSE : 1; let x = this.cx, y = this.cy, z = close;
-    if (who.length) { const xs = who.map((p) => p.x), ys = who.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); x = (x0 + x1) / 2; y = (y0 + y1) / 2 - 18; if (who.length === 1) { this.lead += (who[0].face * 52 + who[0].vx * 12 - this.lead) * 0.09; x += this.lead; } const need = Math.max((x1 - x0 + 140) / 640, (y1 - y0 + 120) / 360); z = need > 1.3 ? 1.6 : need > 1 ? 1.3 : need > close ? 1 : close; }
+    if (who.length) { const xs = who.map((p) => p.x), ys = who.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); x = (x0 + x1) / 2; y = (y0 + y1) / 2 - 18; if (who.length === 1) { this.lead += (who[0].face * 52 + who[0].vx * 12 - this.lead) * 0.09; x += this.lead; } if (who.length === 1 || y1 - y0 < 40) { const q = who[0]; let deep = 0; for (let j = 1; j < 9; j++) if (solidPx(s, q.x - 24, q.y + j * TS) && solidPx(s, q.x + 40 * q.face, q.y + j * TS)) deep++; this.rise += ((q.ground ? deep * 4.5 : q.vy > 4 ? 0 : this.rise) - this.rise) * 0.05; y -= this.rise; } const need = Math.max((x1 - x0 + 140) / 640, (y1 - y0 + 120) / 360); z = need > 1.3 ? 1.6 : need > 1 ? 1.3 : need > close ? 1 : close; }
     if (who.length === 1 && s.bossOn && !s.goalDone) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b) { x = x * 0.7 + b.x * 0.3; y = Math.min(y, y * 0.8 + (b.y - 30) * 0.2); } }
     if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
     const W = s.W * TS, H = s.H * TS; x = W < this.vw ? W / 2 : Math.max(this.vw / 2, Math.min(W - this.vw / 2, x)); y = Math.min(H - this.vh / 2, Math.max(this.vh / 2 - 60, y));

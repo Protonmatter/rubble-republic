@@ -122,10 +122,10 @@ function tick(): void {
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
   if (sess) {
     const stable = c.online ? c.rb.confirmedState() : s;
-    const f = stable.result, slot = c.slots[0], me = stable.players[slot];
-    if (f && me?.on && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
+    const f = stable.result, seats = c.slots.map((i) => stable.players[i]).filter((p) => p?.on);
+    if (f && seats.length && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
       settledTick = f.tick;
-      if (award(save, f, slot, me.joined)) persist();
+      if (award(save, f, seats)) persist();
     }
   }
   if (sess && frame%12===0) {
@@ -145,7 +145,7 @@ function tick(): void {
 }
 function draw(a: number): void {
   const c = cur(); if (!c) return; const s = c.rb.s; if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
-  if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
+  if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, vw:R.vw, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
   else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { spr(h, 'logo', 40, 34 + Math.sin(frame * 0.03) * 2); text(h, 'v1.0', 632, 346, '#8c96ae', 1, 1); } }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];

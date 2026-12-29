@@ -4,7 +4,7 @@ import { SLOT_COLOR } from './theme.ts';
 import type { State } from '../sim/state.ts';
 import type { Fx } from './fx.ts';
 import { ENEMIES } from '../content/enemies.ts';
-import { HERO } from '../content/heroes.ts';
+import { HERO, MELEE } from '../content/heroes.ts';
 import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
 import { medal } from './progress.ts';
@@ -14,19 +14,28 @@ import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
 type C2 = CanvasRenderingContext2D;
 const GOAL: Record<string, (s: State) => string> = {
-  demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s) => `Destroy depots ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
+  demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s) => `${({ board: 'Fell the billboards', spore: 'Burst the spore sacs', anchor: 'Cut the anchors' } as Record<string, string>)[s.props.find((o) => o.k === 'target')?.s ?? ''] ?? 'Destroy depots'} ${s.done}/${s.need}`, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
   boss: (s) => (s.bossOn ? 'Take it apart' : 'Find the boss'), escape: () => 'Run for the dropship', keys: (s) => `Find keycards ${s.done}/${s.need}`, escort: () => 'Escort the cart', nests: (s) => `Burn the nests ${s.done}/${s.need}`, none: () => '',
 };
-export interface HudInfo { views:number[];keys:Prompts;slots: number[]; names: string[]; ping: number; stalled: boolean; chat: { s: string; t: number }[]; touch: boolean; fps: number; showFps: boolean; online: boolean; code: string }
+export interface HudInfo { views:number[];vw:number;keys:Prompts;slots: number[]; names: string[]; ping: number; stalled: boolean; chat: { s: string; t: number }[]; touch: boolean; fps: number; showFps: boolean; online: boolean; code: string }
 export class Hud {
   c: C2; private intro = 0; private last = -1;
-  private kits = new Map<number,{until:number;line:string}>();
+  private kits = new Map<number,{until:number;at:number;id:string;key:string;mel:string}>();
   reset():void { this.kits.clear(); this.last=-1; }
   showKit(slot:number,id:string,keys:Prompts,tick:number):void {
-    const hero=HERO[id];
-    this.kits.set(slot,{until:tick+205,line:`P${slot+1}  ${hero.name}  /  ${keys.spec} ${hero.specName}  /  ${hero.pasName}`});
+    this.kits.set(slot,{until:tick+150,at:tick,id,key:keys.spec,mel:keys.melee});
   }
   constructor(cv: HTMLCanvasElement) { this.c = cv.getContext('2d')!; this.c.imageSmoothingEnabled = false; }
+  /** Name, pose and moves of a hero as they take over. Slides in from the player's side. */
+  private card(s:State,slot:number,kit:{until:number;at:number;id:string;key:string;mel:string},row:number):void {
+    const c=this.c, H=HERO[kit.id], t=Math.max(0,s.tick-kit.at), k=Math.min(1,t/9,(kit.until-s.tick)/9), right=slot%2===1, w=218, col=SLOT_COLOR[slot];
+    const y=row<0?274:row<2?232:286, x=Math.round(right?640-(w+8)*k+(1-k)*8:-w+(w+8)*k);
+    c.fillStyle='rgba(23,17,31,.88)';c.beginPath();c.moveTo(x+8,y);c.lineTo(x+w,y);c.lineTo(x+w-8,y+48);c.lineTo(x,y+48);c.fill();
+    c.fillStyle=col;c.beginPath();c.moveTo(x+8,y);c.lineTo(x+56,y);c.lineTo(x+48,y+48);c.lineTo(x,y+48);c.fill();
+    c.save();c.translate(right?x+60:x-4,y-14);c.scale(right?-2:2,2);spr(c,`h/${kit.id}/${t<26?14:t<44?12:13}`,0,0);c.restore();
+    text(c,H.name.toUpperCase(),x+62,y+5,'#ffd23f',H.name.length>12?1:2,0);
+    text(c,`${kit.key}  ${H.specName}`,x+62,y+24,'#fff3e0');text(c,`${kit.mel}  ${MELEE[kit.id].name}`,x+62,y+35,'#ffb13d');
+  }
   objective(s:State):string {
     if(!s.mission) return 'Home Turf / Pick a hero and a door';
     if(s.phase==='won') return 'Mission clear';
@@ -35,21 +44,19 @@ export class Hud {
   draw(s: State, fx: Fx, h: HudInfo, f: number): void {
     const c = this.c; c.clearRect(0, 0, 640, 360);
     if (s.phase === 'cut') { this.scene(s, f, h.keys); return; }
-    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 220 : 160; } if (this.intro > 0) this.intro--;
+    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 170 : 160; } if (this.intro > 0) this.intro--;
     this.panels(s, h, f);
     if (s.mission > 0 && s.phase !== 'won') { const t = this.objective(s); const w = t.length * 6 + 16; c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(320 - w / 2, 6, w, 15); c.fillStyle = s.goalDone ? '#7dff8a' : '#ff9d2e'; c.fillRect(320 - w / 2, 21, w, 2); text(c, t, 320, 10, '#fff3e0', 1, 0.5, ''); if(!h.views.length) this.arrow(s,h,f);
       else h.views.forEach((slot,i)=>{
         c.save(); c.translate(320*(i%2),h.views.length>2?180*(i>>1):90);c.scale(.5,.5);
         this.arrow(s,{...h,slots:[slot]},f);c.restore();
       });
-      if(!s.outT&&!s.bossOn) text(c,(s.contract?'DONE  ':'BONUS  ')+bonus(s.job,s.mission),320,28,s.contract?'#7dff8a':'#ffe9c0',1,.5);
+      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,(s.contract?'DONE  ':'BONUS  ')+bonus(s.job,s.mission),320,28,s.contract?'#7dff8a':'#ffe9c0',1,.5);
       const train=s.props.find(o=>o.k==='train'&&(s.tick+o.t)%o.n>=o.n-70);
       if(train) text(c,train.vx>0?'TRAIN  >>>':'<<<  TRAIN',320,56,'#ff7568',2,.5);
       let row=0;
       for(const [slot,kit] of this.kits) if(kit.until>s.tick && h.slots.includes(slot) && s.players[slot].alive) {
-        const y=288-14*row++, w=kit.line.length*6+12;
-        c.fillStyle='rgba(23,17,31,.9)';c.fillRect(320-w/2,y-3,w,14);
-        text(c,kit.line,320,y,SLOT_COLOR[slot],1,.5);
+        this.card(s,slot,kit,h.slots.length>2?row++:-1);
       } }
     if(!s.mission && s.phase==='hub' && !s.vote) {
       const m=META[unlockedTo(s.cleared)];
@@ -61,8 +68,8 @@ export class Hud {
     if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
     // Boss bars.
     let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
-    if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 118; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
-    else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 30, (220 - this.intro) / 14 + 0.1); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, 92, 640, 72); this.hazard(88, f); this.hazard(164, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; }
+    if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
+    else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 24, (170 - this.intro) / 10 + 0.1); c.save(); c.translate(0, -58); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, 92, 640, 72); this.hazard(88, f); this.hazard(164, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
     if (s.phase === 'won') this.tally(s, h);
     if (s.players.some((p) => h.slots.includes(p.slot) && !p.alive && p.lives <= 0 && p.deadT <= 0) && s.phase === 'play') text(c, 'Out of lives. A teammate can free a captive to bring you back.', 320, 300, '#ffb13d', 1, 0.5);
     h.chat.slice(-4).forEach((q, i) => text(c, q.s, 8, 296 + i * 10, '#ffe9c0'));
@@ -73,7 +80,7 @@ export class Hud {
   private panels(s: State, h: HudInfo, f: number): void {
     const c = this.c; s.players.forEach((p, i) => {
       if (!p.on) return; const x = i % 2 ? 640 - 132 : 6, y = i < 2 ? 6 : h.views.length ? 186 : 50, col = SLOT_COLOR[i], H = HERO[p.hero], me = h.slots.includes(i);
-      c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(x, y, 126, 38); c.fillStyle = col; c.fillRect(x, y, 3, 38);
+      c.fillStyle = 'rgba(23,17,31,0.55)'; c.fillRect(x, y, 126, 38); c.fillStyle = col; c.fillRect(x, y, 3, 38);
       c.save(); c.translate(x + 6, y + (p.shotT>3?3:5)); c.scale(0.5, 0.5); spr(c, `p/${p.hero}`, 0, 0); c.restore(); if (!p.alive && s.phase !== 'hub') { c.fillStyle = 'rgba(23,17,31,0.7)'; c.fillRect(x + 5, y + 2, 32, 34); text(c, 'X', x + 21, y + 12, '#e5383b', 2, 0.5); }
       text(c, (h.names[i] || H.name).slice(0, 14), x + 40, y + 4, me ? '#fff3e0' : '#c8b8d0');
       const n = Math.min(12, Math.max(maxSpec(p), p.spec)); for (let k = 0; k < n; k++) { c.fillStyle = k < p.spec ? '#ffd23f' : '#4a4058'; c.fillRect(x + 40 + k * 7, y + 15, 5, 7); if (k < p.spec) { c.fillStyle = '#fff3a0'; c.fillRect(x + 40 + k * 7, y + 15, 5, 1); } }
@@ -85,8 +92,8 @@ export class Hud {
   /** Points at the goal when it is off screen. */
   private arrow(s: State, h: HudInfo, f: number): void {
     const p = s.players.find((q) => h.slots.includes(q.slot) && q.alive && !q.out); if (!p) return;
-    const o = s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' ? s.ents.find((e) => e.k === 'nest') : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal==='demolition'&&(q.k==='booth'||q.s==='vip')) || (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
-    if (!o) return; const dx = o.x - p.x, dy = o.y - p.y; if (Math.abs(dx) < (h.views.length===2?130:280) && Math.abs(dy) < 150) return; const a = Math.atan2(dy, dx), k = 1 + Math.sin(f * 0.12) * 0.03, x = 320 + Math.cos(a) * 292 * k, y = Math.max(70, Math.min(318, 190 + Math.sin(a) * 150 * k)), c = this.c;
+    const o = s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' || s.goal === 'hunt' ? s.ents.filter((e) => e.k === 'nest' || (s.goal === 'hunt' && e.mark)).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0] : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal==='demolition'&&(q.k==='booth'||q.s==='vip')) || (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
+    if (!o) return; const dx = o.x - p.x, dy = o.y - p.y; if (Math.abs(dx) < (h.views.length===2?130:h.vw*.44) && Math.abs(dy) < h.vw*.235) return; const a = Math.atan2(dy, dx), k = 1 + Math.sin(f * 0.12) * 0.03, x = 320 + Math.cos(a) * 292 * k, y = Math.max(70, Math.min(318, 190 + Math.sin(a) * 150 * k)), c = this.c;
     c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#17111f'; c.beginPath(); c.moveTo(13, 0); c.lineTo(-9, -11); c.lineTo(-5, 0); c.lineTo(-9, 11); c.fill(); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-3, 0); c.lineTo(-6, 7); c.fill(); c.restore(); text(c, `${Math.round(Math.hypot(dx, dy) / 16)}m`, x - Math.cos(a) * 22, y - 4 - Math.sin(a) * 16, '#fff3e0', 1, 0.5);
   }
   private tally(s: State, h: HudInfo): void {

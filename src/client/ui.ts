@@ -1,4 +1,5 @@
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
+import { bg } from './assets.ts';
 import { ACTIONS, DEFAULT_BINDS, type Action, type Binds } from './input.ts';
 import { play } from './audio.ts';
 import { HERO } from '../content/heroes.ts';
@@ -6,7 +7,7 @@ import { WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
 import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
 import { workers, clock, recordKey } from './progress.ts';
-import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS } from '../content/campaign.ts';
+import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS, setPiece } from '../content/campaign.ts';
 import type { RoomInfo } from '../net/protocol.ts';
 export interface Opts { sfx: number; music: number; shake: number; fps: boolean; low: boolean }
 import type { Book } from './progress.ts';
@@ -76,6 +77,28 @@ export class Ui {
       return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved':'';
     }).filter(Boolean).join('<br>')||'Play';
   }
+  /** The region as a drawn site plan: one route, one marker per mission. */
+  private map(reg:number,next:number):string {
+    const s=this.h.save, list=MISSIONS.filter(m=>m.region===reg), n=list.length;
+    const at=(k:number)=>[(k+.5)*100/n,[62,36,70,30,64,40][k]];
+    const line=(from:number,to:number)=>list.slice(from,to).map((_,k)=>at(from+k).join(',')).join(' ');
+    const reached=list.filter(m=>m.id<=next).length, focus=list.find(m=>m.id===next)??list[0];
+    return `<div class="map" data-reg="${reg}"><canvas width="640" height="220" aria-hidden="true"></canvas>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${line(0,n)}"/><polyline class="done" points="${line(0,reached)}"/></svg>
+      ${list.map((m,k)=>{
+        const open=m.id<=next||s.cleared.includes(m.id), lines=[false,true].map(ai=>s.book.runs[recordKey(m.id,s.rules.diff,ai)]?.medal??0), best=Math.max(...lines);
+        return `<button type="button" data-a="launch" data-v="${m.id}" ${open?'':'disabled'} style="left:${at(k)[0]}%;top:${at(k)[1]}%" class="node ${m.id===next?'hot':''} ${m.music==='boss'||m.id===32?'boss':''} medal${best}" aria-describedby="plan"><b>${m.id}</b><i>${m.name}</i></button>`;
+      }).join('')}</div><div id="plan" aria-live="polite">${this.plan(focus.id)}</div>`;
+  }
+  private plan(id:number):string { const m=MISSIONS[id-1]; return `<h2>${m.id}. ${m.name}<span>${this.record(id)}</span></h2><p>${m.brief}</p><p class="dim">Set piece: ${setPiece(id)}<br>Contract: ${contractName(id)}</p>`; }
+  private paint(): void {
+    const el=this.root.querySelector<HTMLElement>('.map'), cv=el?.querySelector('canvas'); if(!el||!cv) return;
+    const c=cv.getContext('2d')!; c.imageSmoothingEnabled=false;
+    for(let l=0;l<4;l++) { const im=bg(REGIONS[Number(el.dataset.reg)].biome,l); if(im) c.drawImage(im,0,-Math.max(0,im.height-250)); }
+    c.fillStyle='rgba(23,17,31,.42)'; c.fillRect(0,0,640,220);
+    const show=(e:Event)=>{ const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a=launch]'); if(b) this.root.querySelector('#plan')!.innerHTML=this.plan(Number(b.dataset.v)); };
+    el.addEventListener('focusin',show); el.addEventListener('pointerover',show);
+  }
   private val(id: string): string { return (this.root.querySelector('#' + id) as HTMLInputElement | null)?.value.trim() ?? ''; }
   private roomList(): string { return this.rooms.length ? this.rooms.map((r) => `<button type="button" class="room" data-a="join" data-v="${esc(r.code)}" ${r.n > 3 ? 'disabled' : ''}><b>${esc(r.name)}</b><span>${r.m ? esc(MISSIONS[r.m - 1]?.name ?? '') : 'Home turf'}</span><span>${r.n}/4${r.lock ? ' locked' : ''}</span></button>`).join('') : '<p class="dim">No open rooms on this server yet.</p>'; }
   draw(): void {
@@ -89,10 +112,7 @@ export class Ui {
           <div class="duo">${b('go','Special jobs','jobs')}${b('go','Crew & gear','gear')}</div>
           <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of 32</span></h2>
           <div class="regions">${REGIONS.map((_,k)=>b('region','0'+(k+1),String(k),'card '+(reg===k?'on':''))).join('')}</div>
-          ${MISSIONS.filter(m=>m.region===reg).map(m=>{
-            const open=m.id<=next||s.cleared.includes(m.id);
-            return `<button type="button" data-a="launch" data-v="${m.id}" ${open?'':'disabled'} class="${m.id===next?'hot':''}"><span>${open?this.record(m.id):'Locked'}</span>${m.id}. ${m.name}<small>${contractName(m.id)}</small></button>`;
-          }).join('')}
+          ${this.map(reg,next)}
           <p class="dim">${total} rescued at Home Turf. Gold needs the contract and zero deaths or retries.</p>
           <div class="row">${back}${b('go','Build a test yard','yard')}</div></section>`;
         break;
@@ -128,11 +148,11 @@ export class Ui {
       case 'new': x = `<section><h1>New republic</h1>${s.cleared.length ? '<p class="warn">This replaces your current progress.</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${s.rules.diff === k ? 'on' : ''}" aria-pressed="${s.rules.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${s.rules.lock ? 'off' : 'on'} <small>${s.rules.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', 'Declare independence', '', 'hot')}${back}</div></section>`; break;
       case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
       case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
-      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
+      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
       case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
     const keep = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.a + '|' + document.activeElement.dataset.v : '';
-    this.root.innerHTML = x; this.root.className = 'on s-' + this.screen;
+    this.root.innerHTML = x; this.root.className = 'on s-' + this.screen; if (this.screen === 'board') this.paint();
     if (!i.touch) (([...this.root.querySelectorAll<HTMLElement>('button')].find((q) => q.dataset.a + '|' + q.dataset.v === keep) ?? this.root.querySelector<HTMLElement>('.hot') ?? this.root.querySelector<HTMLElement>('button')))?.focus({ preventScroll: true });
   }
 }

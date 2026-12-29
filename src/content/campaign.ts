@@ -1,3 +1,39 @@
+/** The big thing to break in each mission, for the site plan. */
+const SET_PIECES = [
+  'A crate on a rope, loose pipes and a gas tank',
+  'Three billboards that fall like dominoes',
+  'TNT on a crane hook over the last house',
+  'Four depots, a pipe rack and hanging crates',
+  'Scaffolding the Paver ploughs through',
+  'Two loads on hooks over the arena',
+  'A chimney, and a crane full of TNT',
+  'Gas tanks on the rooftops',
+  'Crates hanging over both tunnels',
+  'Two TNT cranes over the roads',
+  'Gas tanks under the towers',
+  'Sandstone columns and a hanging block',
+  'A chimney to drop across the road',
+  'Stone blocks hanging in the galleries',
+  'A chimney among the gas tanks',
+  'Two stone blocks over the arena',
+  'A crane on the way up',
+  'A gas tank under loose ice',
+  'Loads hanging under the pylons',
+  'Meat racks above four rooms',
+  'Two cranes over the arena',
+  'Giant caps that topple like towers',
+  'Spore sacs all the way up the shaft',
+  'Sacs and gas tanks over the acid',
+  'Something soft over each heart',
+  'Two cranes over the arena',
+  'Loads and gas tanks between the floors',
+  'Gas tanks in the lift shaft',
+  'Three anchors, then gravity comes back',
+  'Cranes over the merger',
+  'Three cranes over the arena',
+  'Two loads in the core',
+];
+export const setPiece = (id: number): string => SET_PIECES[id - 1];
 export function contractName(id: number): string {
   if (id === 4) return 'Free every worker';
   if (id === 1) return 'Free a worker';

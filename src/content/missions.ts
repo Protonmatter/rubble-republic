@@ -20,7 +20,7 @@ function hub(): Builder {
   b.prop('perk', 45, 22).prop('hat', 49, 22);
   // Range.
   b.rect(68, 21, 1, 1, T.CRATE).rect(69, 20, 1, 2, T.CRATE).foe('dummy', 62, 22).foe('dummy', 65, 22);
-  b.sign(56, 'Range: go wild', 22);
+  b.sign(56, 'Range: hold {melee} to lift and throw', 22);
   // Six region wings, each a small set piece with its portals.
   const REG = [[1, 6], [7, 11], [12, 16], [17, 21], [22, 26], [27, 32]];
   REG.forEach(([a, z], r) => {
@@ -40,7 +40,7 @@ function m1(): Builder {
   b.land([[0, 22], [22, 22], [30, 20], [46, 20], [54, 24], [74, 24], [84, 18], [100, 18], [112, 25], [140, 25], [152, 21], [168, 21]], { rough: 0.04 });
   b.begin(5).sign(9, '{move} move. {jump} jump. Hold into a wall to climb.').sign(17, '{fire} fires. {melee} digs. Try the tunnel.');
   b.rect(24, 15, 4, 7, T.WOOD).clear(24, 20, 3, 2).foe('guard', 26, 15).sign(33, 'Stand near a captive to rescue them.');
-  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50);
+  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50).sign(47, 'Hold {melee} to lift someone. Let go to throw.');
   b.foes('guard', [60, 71]).cave(66, 28, 9, 3).cap(66, 31).crate(62, 'ammo', 31).tunnel(56, 25, 60, 29, 3);
   b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, '{spec} special. Limited. Loud.');
   b.tower(90, 18, 6, 'guard').barrels([95, 97]).foe('guard', 98);

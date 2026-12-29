@@ -42,9 +42,10 @@ export function workers(book: Book): number {
   }
   return [...top.values()].reduce((a, b) => a + b, 0);
 }
-export function award(profile: { book: Book; cleared: number[] }, f: Finish, slot: number, joined: number): boolean {
-  const who = f.crew.find((p) => p.slot === slot && p.joined === joined && !p.bot);
-  if (!who || f.operation === 'yard' || (f.operation === 'rush' && f.mission !== 32)) return false;
+/** Records one run. Everyone who played it on this device earns clears for their own hero. */
+export function award(profile: { book: Book; cleared: number[] }, f: Finish, seats: { slot: number; joined: number }[]): boolean {
+  const crew = f.crew.filter((p) => !p.bot && seats.some((q) => q.slot === p.slot && q.joined === p.joined));
+  if (!crew.length || f.operation === 'yard' || (f.operation === 'rush' && f.mission !== 32)) return false;
   const { book, cleared } = profile,
     key = recordKey(f.operation || f.mission, f.diff, f.assisted),
     old = book.runs[key];
@@ -56,6 +57,6 @@ export function award(profile: { book: Book; cleared: number[] }, f: Finish, slo
   };
   if (f.operation) return true;
   if (!cleared.includes(f.mission)) profile.cleared = [...cleared, f.mission].sort((a, b) => a - b);
-  book.mastery[who.hero] = (book.mastery[who.hero] ?? 0) + 1;
+  for (const hero of new Set(crew.map((p) => p.hero))) book.mastery[hero] = (book.mastery[hero] ?? 0) + 1;
   return true;
 }
