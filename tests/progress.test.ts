@@ -4,6 +4,8 @@ import { newGame, loadMission, step, applyCmd } from '../src/sim/step.ts';
 import { hashState, packState, unpackState, type State } from '../src/sim/state.ts';
 import { Rollback } from '../src/net/rollback.ts';
 import { stepProps } from '../src/sim/props.ts';
+import { solidPx } from '../src/sim/world.ts';
+import { pw } from '../src/sim/combat.ts';
 import { ENEMIES } from '../src/content/enemies.ts';
 
 function start(m: number, iron = false) {
@@ -17,7 +19,7 @@ function visit(s: State, kind: string, index = 0) {
   Object.assign(s.players[0], { x: o.x, y: o.y, ground: true });
   stepProps(s);
 }
-for (const flag of [0, 1])
+for (const flag of [0, 1, 2])
   for (const wipe of [false, true])
     test('escape survives ' + (wipe ? 'wipe' : 'retry') + ' at flag ' + flag, () => {
       const s = start(32);
@@ -49,6 +51,29 @@ test('a retry before the fight still has the boss', () => {
   applyCmd(s, { c: 'retry' });
   assert.ok(s.ents.some((e) => e.k === 'monolith'));
 });
+for (const id of [21, 30, 32]) {
+  test(`mission ${id} has an approach flag that restarts the full fight on solid ground`, () => {
+    const s = start(id);
+    const bosses = s.ents.filter(e => ENEMIES[e.k].boss);
+    const flag = s.props.find(o => o.k === 'cp' && o.y === s.sy);
+    assert.ok(flag && flag.x > s.sx && flag.x < bosses[0].x);
+    visit(s, 'cp');
+    assert.equal(s.cp, 0);
+    for (let slot = 1; slot < 4; slot++) applyCmd(s, { c: 'join', slot });
+    bosses[0].hp = 1;
+    applyCmd(s, { c: 'retry' });
+    for (const p of s.players) {
+      for (const edge of [-1, 1]) {
+        assert.ok(!solidPx(s, p.x + edge * (pw(p) / 2 - 0.01), p.y - 8), `slot ${p.slot} inside terrain`);
+      }
+    }
+    step(s, [0]);
+    assert.equal(s.players[0].x, flag.x);
+    assert.ok(s.players[0].ground);
+    assert.equal(s.ents.filter(e => ENEMIES[e.k].boss && e.hp === e.max).length, bosses.length);
+    assert.ok(!start(id, true).props.some(o => o.k === 'cp'));
+  });
+}
 test('destroyed depots and open gates stay completed on flag retry', () => {
   const s = start(4);
   visit(s, 'cp');

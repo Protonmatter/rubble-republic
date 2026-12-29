@@ -325,10 +325,11 @@ function m20(): Builder {
 }
 function m21(): Builder {
   const b = arena(121, 88, 26, 'frostbite', T.ICE, T.ROCK);
-  b.rect(18, 21, 6, 5, T.ICE).rect(64, 21, 6, 5, T.ICE).plank(28, 18, 10).plank(50, 18, 10).plank(39, 13, 10).crate(10, 'flame').crate(78, 'flame').cap(33, 18).cap(55, 18).crate(44, 'shield', 13);
+  b.rect(18, 21, 5, 5, T.ICE).rect(64, 21, 6, 5, T.ICE).plank(28, 18, 10).plank(50, 18, 10).plank(39, 13, 10).crate(10, 'flame').crate(78, 'flame').cap(33, 18).cap(55, 18).crate(44, 'shield', 13);
   for (const x of [30, 36, 48, 58, 66]) b.prop('icicle', x, 1);
   b.mods.weather = 'snow';
-  b.crane(27, 26, 15, 15, 9).crane(73, 26, 15, -17, 9);
+  // Regroup between the ice bank and the first crane.
+  b.crane(27, 26, 15, 15, 9).crane(73, 26, 15, -17, 9).cp(24, 26);
   return b;
 }
 
@@ -425,8 +426,9 @@ function m28(): Builder {
   for (const [y, k] of [[128, 'guard'], [112, 'shield'], [96, 'enforcer'], [80, 'consultant'], [64, 'exo'], [48, 'enforcer'], [32, 'guard']] as [number, string][]) {
     b.clear(4, y - 5, 8, 5).back(4, y - 5, 8, 5, 9).clear(44, y - 5, 8, 5).back(44, y - 5, 8, 5, 9).foe(k, 8, y, 1).foe(k, 47, y);
   }
-  b.foe('drone', 20, 118).foe('drone', 36, 104).foe('drone', 26, 88).foe('jet', 34, 70).foe('drone', 20, 56).foe('drone', 38, 54).foe('jet', 28, 38).cap(6, 96).cap(49, 64).crate(48, 'buzz', 112).crate(6, 'shield', 48).cap(6, 128);
-  b.rect(14, 144, 28, 4, T.CONCRETE).begin(28, 144).plat(28, 144, 30, 28, 9, 0.62, 'rise').sign(20, 'Going up. Stay aboard.', 144);
+  // Leave a break between the two drone patrols and the jets above the offices.
+  b.foe('drone', 20, 118).foe('drone', 36, 104).foe('jet', 34, 70).foe('drone', 20, 56).foe('jet', 28, 38).cap(6, 96).cap(49, 64).crate(48, 'buzz', 112).crate(6, 'shield', 48).cap(6, 128);
+  b.rect(14, 144, 28, 4, T.CONCRETE).begin(28, 144).plat(28, 144, 30, 28, 9, 0.8, 'rise').sign(20, 'Going up. Stay aboard.', 144);
   b.foe('payloader', 48, 8).foe('payloader', 7, 8, 1).cp(28, 144).end(50, 8); b.goal = 'escape';
   b.ents = b.ents.filter((e) => !(e.k === 'payloader' && e.x === 48));
   b.tank(5, 80).tank(50, 96);
@@ -449,7 +451,8 @@ function m30(): Builder {
   const b = arena(130, 96, 28, 'hrone', T.CONCRETE, T.STEEL);
   b.foe('hrtwo', 48, 15).plank(18, 23, 10).plank(68, 23, 10).plank(32, 18, 10).plank(54, 18, 10).rect(44, 24, 8, 1, T.GLASS).rect(44, 25, 1, 3, T.CONCRETE).rect(51, 25, 1, 3, T.CONCRETE);
   b.crate(9, 'laser').crate(86, 'bazooka').crate(37, 'shield', 18).cap(22, 23).cap(72, 23).cap(58, 18);
-  b.crane(29, 28, 16, 12, 9).crane(67, 28, 16, -11, 9).tank(12, 28);
+  // A wipe should not force the crew back through the crane and fuel tank.
+  b.crane(29, 28, 16, 12, 9).crane(67, 28, 16, -11, 9).tank(12, 28).cp(35, 28);
   return b;
 }
 function m31(): Builder {
@@ -466,7 +469,8 @@ function m32(): Builder {
   const f = 104;
   b.rect(0, f, 88, 14, T.CONCRETE).base(9).rect(0, 0, 2, 118, T.BEDROCK).rect(86, 0, 2, 118, T.BEDROCK).back(2, 14, 84, 90, 9);
   b.begin(6, f).plank(14, 98, 10).plank(64, 98, 10).plank(28, 93, 10).plank(50, 93, 10).crate(10, 'bazooka', f).crate(78, 'laser', f).crate(33, 'shield', 93).crate(55, 'overtime', 93).cap(18, 98).cap(69, 98).cap(44, f);
-  b.foe('monolith', 48, 96);
+  // Save a defeated Monolith even if the crew wipes before the first escape ledge.
+  b.cp(28, f).foe('monolith', 48, 96);
   b.rect(57, 87, 1, 15, T.BEDROCK); // A hanging column stays climbable after the fight wrecks the ladder.
   // The way out: a zigzag of ledges to the roof.
   let y = 86;

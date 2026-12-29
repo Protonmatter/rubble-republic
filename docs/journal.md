@@ -110,3 +110,10 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - **Backflip.** Every hero can jump once more in mid-air, drawn as a full backwards turn. Hook gets a third jump and Whisper a dash after the flip. A press just before landing still counts as a normal jump. Hold Down to skip the flip.
 - The protocol is now 4. Six tests cover both changes.
 - 121 tests pass. The bot finishes 32 of 32 at the CI settings, 29 on the first try (11, 17 and 32 took two). On Normal with 3 lives, one bot and one seed, it cleared 25 first time and missed two after four tries. Mission 11 failed 4 of 8 single tries against 3 of 8 before the change.
+
+## 2026-12-29 PR 3 regression checks
+
+- Cutting a crane rope no longer swallows an impact explosion. A porter's lit bottle survives the blast that releases it. Reinforcements arrive in time order, and distant debris is culled again.
+- Hit freeze pauses hazard clocks and keeps short button presses through rollback. The practice targets can be grabbed, thrown and used again. Hosts, guests and the relay now use protocol 5.
+- Missions 21, 30 and 32 have checkpoints on the approach to the fight. The lift in 28 moves faster and two overlapping drone attacks are gone.
+- All 150 tests passed locally. On Normal with three reserves, the default seeds and up to four 300-second attempts per mission, solo bots went from 30 to 32 clears and pairs from 31 to 32. First attempts improved from 25 to 29 solo and from 29 to 30 in pairs. These runs measure bot completion. Human playtesting is still needed.
