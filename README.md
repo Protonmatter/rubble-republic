@@ -52,7 +52,16 @@ Open the board from the title or the local Home Turf pause menu. Each region is 
 - Complete a contract for a blue helmet lamp. Three campaign clears as a hero unlock gold chevrons. Toggle these in **Crew & gear**. Best rescues per mission count toward the three Home Turf workshops at 1, 4 and 8 workers.
 - **Special jobs** offers a rotating weekly mission, **Last Shift** for 120 seconds of survival, **Boss Rush** across eight arenas and two **Docklands** missions. In **Crane Strike**, save both workers before dropping the tower for the bonus. In **Deep Storage**, board the drill with Up, hold Down and Melee to drill, and eject with Special.
 - **Build a test yard** stores one 14 by 7 layout locally. Pick a material, paint the cells and play from left to right. Practice awards no records. Special jobs never unlock campaign doors.
-- Keep version 1 saves on the same device and browser origin. Copy the `rubble-republic.save` local storage value before switching builds. Personal results stay on the device. New Republic replaces existing campaign progress and records when confirmed.
+- New Republic changes the difficulty and replaces progress only on confirmation. Back keeps the current campaign.
+- On touchscreens, tap a marker to read the brief, then press Play to launch. Campaign contracts on missions 5, 10, 13, 19, 24 and 29 award separate stamps. Old medals stay in your book. Weekly jobs now use versioned records and a mission-relative clock.
+
+## Moving or recovering a save
+
+From the title choose **Options → Save & recovery → Export progress** before changing device, browser, site address or desktop installation. The JSON includes clears, records, mastery, stamps and your Test Yard. It excludes your server, name, bindings and sound settings. On the destination, choose the file in the same menu, check the counts, then select **Replace progress**. This keeps that device’s controls and settings. Only version 1 saves up to 1 MiB are accepted. To undo, select **Preview previous backup** and confirm. Only the last local replacement is backed up.
+
+A **Session only** warning means new progress may disappear on exit. Export it first. Free space or enable storage and use **Retry saving**. If another tab changed the save, reload before importing. Unreadable originals are protected from automatic writes. Restore a valid export to replace one. A backup of unreadable data may itself be unreadable.
+
+Play online with matching versions of the client and relay. This build uses protocol 6. Upgrade or roll back both together.
 
 See the [implementation plan and test protocol](docs/superpowers/plans/2026-12-29-demolition-playtest.md).
 

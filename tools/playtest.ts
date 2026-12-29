@@ -1,6 +1,7 @@
 import { chromium, type Page } from 'playwright-core';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import {checkRecovery} from './recovery-check.ts';
 import { checkAudio } from './audio-check.ts';
 mkdirSync('.shots', { recursive: true });
 let url = process.argv[2],
@@ -44,6 +45,24 @@ const until = async (p: Page, fn: string) => {
   }
 };
 try {
+  for(const standalone of [false,true]){
+    const page=await open();
+    if(standalone){
+      await page.context().setOffline(true);
+      // Serve just the HTML from disk. All external requests stay offline.
+      await page.route('https://offline.invalid/',route=>route.fulfill({path:'dist/rubble-republic.html',contentType:'text/html'}));
+      await page.goto('https://offline.invalid/');
+      await page.waitForSelector('#boot',{state:'detached'});
+    }
+    await checkRecovery(page);
+    await page.evaluate(()=>localStorage.setItem('rubble-republic.save','{'));
+    await page.reload();
+    await page.locator('#save-warning').waitFor();
+    await click(page,'go','opts');await click(page,'fps');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('rubble-republic.save')),'{');
+    await page.close();
+  }
+  console.log('Browser and offline recovery, backup and unreadable data passed');
   const setup=await open([1,2,3,4,5,6,7,8]);
   await click(setup,'go','new');
   await click(setup,'diff','2');

@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ProfileStore, exportSave, parseSave, KEY } from '../src/client/storage.ts';
+import { readProfile } from '../src/client/profile.ts';
+
+function fixture(raw?: string) {
+  const files = new Map<string, string>();
+  if (raw !== undefined) files.set(KEY, raw);
+  const io = {
+    blocked: '',
+    getItem: (k: string) => files.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (io.blocked === k) throw new Error('quota');
+      files.set(k, v);
+    },
+  };
+  const store = new ProfileStore(() => io);
+  return { io, files, store, s: store.load() };
+}
+test('missing data is distinct from denied storage or an unreadable original', () => {
+  assert.equal(fixture().store.warning, '');
+  let denied = true;
+  const { io, files } = fixture();
+  const store = new ProfileStore(() => {
+    if (denied) throw Error();
+    return io;
+  });
+  const live = store.load();
+  live.cleared = [3];
+  assert.match(store.warning, /session/i);
+  assert.equal(store.save(live), false);
+  denied = false;
+  assert.ok(store.save(live));
+  for (const raw of ['{', 'null', '{"v":2}', '{"v":1,"cleared":[1,"bad",3]}']) {
+    const { store, s, files } = fixture(raw);
+    if (raw.includes('bad')) assert.deepEqual(s.cleared, [1, 3]);
+    assert.match(store.warning, /session/i);
+    assert.equal(store.save(s), false);
+    assert.equal(files.get(KEY), raw);
+  }
+  assert.equal(JSON.parse(files.get(KEY)!).cleared[0], 3);
+});
+test('quota failures can be retried and newer data from another tab survives', () => {
+  const { store, io, s, files } = fixture();
+  io.blocked = KEY;
+  s.cleared = [1];
+  assert.equal(store.save(s), false);
+  assert.match(store.warning, /session/i);
+  io.blocked = '';
+  assert.ok(store.save(s));
+  assert.equal(store.warning, '');
+  const newer = JSON.stringify({ v: 1, cleared: [1, 2] });
+  files.set(KEY, newer);
+  assert.equal(store.save(s), false);
+  assert.equal(files.get(KEY), newer);
+});
+test('progress export excludes connection details, restore keeps local settings and is reversible', () => {
+  const { store, s, files } = fixture();
+  s.name = 'Private';
+  s.server = 'example.com';
+  s.opt.sfx = 0;
+  s.cleared = [1];
+  const keys = s.binds;
+  assert.ok(store.save(s));
+  const before = files.get(KEY);
+  const txt = exportSave(s);
+  assert.doesNotMatch(txt, /Private|example.com|binds|server/);
+  const other = readProfile({ v: 1, cleared: [2, 7], grid: '1'.repeat(98) });
+  const preview = parseSave(exportSave(other));
+  assert.deepEqual(s.cleared, [1]);
+  assert.ok(store.restore(s, preview));
+  assert.equal(files.get(KEY + '.backup'), before);
+  assert.equal(s.opt.sfx, 0);
+  assert.equal(s.binds, keys);
+  assert.equal(s.server, 'example.com');
+  assert.deepEqual(s.cleared, [2, 7]);
+  assert.equal(s.grid, other.grid);
+  assert.ok(store.restore(s, store.previous()));
+  assert.deepEqual(s.cleared, [1]);
+});
+test('refuse oversized, unknown and malformed backups before writing', () => {
+  for (const raw of [
+    ' '.repeat(1048577),
+    'null',
+    '{}',
+    '{',
+    '{"v":1}',
+    '{"v":2,"cleared":[]}',
+    '{"v":1,"cleared":[-1]}',
+    '{"v":1,"cleared":[],"grid":"bad"}',
+    '{"v":1,"cleared":[],"book":{"runs":{"bad":1}}}',
+  ])
+    assert.throws(() => parseSave(raw));
+});
+test('a failed backup or replacement never changes active progress or the stored original', () => {
+  for (const k of [KEY, KEY + '.backup']) {
+    const { store, io, s } = fixture(JSON.stringify({ v: 1, cleared: [1] }));
+    io.blocked = k;
+    assert.equal(store.restore(s, readProfile({ v: 1, cleared: [3] })), false);
+    assert.deepEqual(s.cleared, [1]);
+    assert.deepEqual(new ProfileStore(() => io).load().cleared, [1]);
+  }
+});

@@ -6,7 +6,7 @@ import { Input, type Device } from './input.ts';
 import { music, play, playEvents, soundScene, setVolumes, unlockAudio, vol } from './audio.ts';
 import { nearestView, viewOrigins } from './camera.ts';
 import { listeners } from './soundscape.ts';
-import { Ui, type Save } from './ui.ts';
+import { Ui } from './ui.ts';
 import { LocalSession, NetSession, isHost, type Link, type Session } from '../net/session.ts';
 import { PORT, clean, type RoomInfo } from '../net/protocol.ts';
 import { startJob, applyCmd, launch, newGame } from '../sim/step.ts';
@@ -15,18 +15,14 @@ import { contractStatus } from '../content/contracts.ts';
 import { META } from '../content/campaign.ts';
 import { SCENES } from '../content/story.ts';
 const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElement;
-import { readProfile } from './profile.ts';
+import { ProfileStore } from './storage.ts';
 import { bonus, operation, type Mode } from '../content/operations.ts';
 import { HERO } from '../content/heroes.ts';
 import { award, bookFrom, workers } from './progress.ts';
 let settledTick = -1, builtIn = false;
-const KEY = 'rubble-republic.save';
-function loadSave(): Save {
-  try { return readProfile(JSON.parse(localStorage.getItem(KEY) ?? 'null')); }
-  catch { return readProfile(null); }
-}
-const save = loadSave(); const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* See above. */ } };
-
+const store=new ProfileStore(()=>window.localStorage);
+const save=store.load(), persist=()=>store.save(save);
+const saveWarning=$('#save-warning');
 const boot = $('#boot'), stage = $('#stage'), touchEl = $('#touch');
 const world = $('#world') as HTMLCanvasElement, hudCv = $('#hud') as HTMLCanvasElement;
 const R = new Renderer(world), H = new Hud(hudCv), I = new Input(save.binds);
@@ -88,7 +84,7 @@ function rooms(): void { const url = address(); if (!url) return; dial(url, (ws)
 
 const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => undefined); };
 const ui = new Ui($('#ui'), {
-  save, persist, play:playFromBoard, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
+  save, store, persist, play:playFromBoard, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
   host: (a, b, c) => void host(a, b, c), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
   apply: applyOpts, fullscreen, erase: () => { save.cleared = []; save.book = bookFrom(null); save.hero = 'mags'; save.hat = 0; persist(); }, canHost: !!window.rr, app: !!window.rr,
   info: () => ({ builtIn, playing:sess?.rb.s.phase==='play', won:sess?.rb.s.phase==='won', pads:I.pads(), flag:(sess?.rb.s.cp??-1)>=0,
@@ -153,6 +149,8 @@ function tick(): void {
 }
 function draw(a: number): void {
   const c = cur(); if (!c) return; const s = c.rb.s;
+  const warning=(ui.screen==='title'||(sess&&s.phase==='won'&&!ui.screen))?store.warning:'';
+  if(saveWarning.textContent!==warning){saveWarning.textContent=warning;saveWarning.hidden=!warning;}
   const active = sess && (s.phase === 'play' || s.phase === 'hub');
   soundScene(active ? R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);

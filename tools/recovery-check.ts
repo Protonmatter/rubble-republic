@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+
+export async function checkRecovery(p: Page, download = true) {
+  const go = async () => {
+    await p.click('[data-a=go][data-v=opts]');
+    await p.click('[data-a=go][data-v=recovery]');
+  };
+  const choose = (text: string) =>
+    p.setInputFiles('#restore-file', {
+      name: 'progress.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(text),
+    });
+  const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('rubble-republic.save')!).cleared);
+  await p.evaluate(() =>
+    localStorage.setItem('rubble-republic.save', JSON.stringify({ v: 1, cleared: [1], server: 'missing.invalid' })),
+  );
+  await p.reload();
+  await go();
+  if (download) {
+    const [file] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=export]')]);
+    const payload = await (await file.createReadStream()).toArray();
+    const exported = JSON.parse(Buffer.concat(payload).toString());
+    assert.deepEqual(exported.cleared, [1]);
+    assert.equal(exported.server, undefined);
+  }
+  await choose('{"v":2,"cleared":[8]}');
+  await p.getByText(/valid version 1/).waitFor();
+  assert.equal(await p.locator('[data-a=confirm-restore]').count(), 0);
+  await choose('{"v":1,"cleared":[2,3]}');
+  await p.getByText(/2 clears and 0 records/).waitFor();
+  assert.deepEqual(await current(), [1]);
+  await p.click('[data-a=confirm-restore]');
+  assert.deepEqual(await current(), [2, 3]);
+  await p.reload();
+  await go();
+  await p.click('[data-a=previous]');
+  await p.click('[data-a=confirm-restore]');
+  await p.reload();
+  assert.deepEqual(await current(), [1]);
+  await p.evaluate(() => localStorage.clear());
+  await p.reload();
+  await p.waitForSelector('[data-a=go][data-v=new]');
+}

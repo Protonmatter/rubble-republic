@@ -1,4 +1,5 @@
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
+import {exportSave, LIMIT, parseSave, type ProfileStore} from './storage.ts';
 import {contractFor} from '../content/contracts.ts';
 import { bg } from './assets.ts';
 import { ACTIONS, DEFAULT_BINDS, type Action, type Binds } from './input.ts';
@@ -14,7 +15,7 @@ export interface Opts { ambience: number; sfx: number; music: number; shake: num
 import type { Book } from './progress.ts';
 export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
 export interface Hooks {
-  save: Save; play(id:number|Mode):void; persist(): void; start(fresh: boolean,pair?:boolean): void; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): void;
+  store:ProfileStore; save: Save; play(id:number|Mode):void; persist(): void; start(fresh: boolean,pair?:boolean): void; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): void;
   canHost: boolean; app: boolean; info(): { builtIn:boolean; playing:boolean;won:boolean; pads:number; challenge:string; flag:boolean; kits:{slot:number;id:string;keys:Prompts}[];server:string; online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -25,9 +26,29 @@ export class Ui {
   private draft!: Save['rules'];
   private brush=1; private region=-1;
   root: HTMLElement; h: Hooks; screen = ''; private rooms: RoomInfo[] = []; private msg = ''; private stack: string[] = []; onOpen: (open: boolean) => void = () => {}; capture: (f: ((c: string) => void) | null) => void = () => {}; private wait = '';
+  private preview?:Save;
+  private async readFile(input:HTMLInputElement) {
+    const file=input.files?.[0];
+    if(!file || this.h.info().crew)return;
+    this.preview=undefined;
+    try{
+      if(file.size>LIMIT)throw Error();
+      const incoming=parseSave(await file.text());
+      if(!this.root.contains(input))return;
+      this.preview=incoming;this.msg='';
+    }catch{
+      if(!this.root.contains(input))return;
+      this.msg='Choose a valid version 1 save up to 1 MiB.';
+    }
+    this.draw();
+  }
   constructor(root: HTMLElement, h: Hooks) {
     this.root = root; this.h = h;
     root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null; if (b) { play(b.dataset.a === 'back' ? 'uiback' : 'ui'); this.act(b.dataset.a!, b.dataset.v ?? ''); } });
+    root.addEventListener('change',e=>{
+      const input=e.target as HTMLInputElement;
+      if(input.id==='restore-file') void this.readFile(input);
+    });
     root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, s = h.save; if (t.dataset.o) { (s.opt as unknown as Record<string, number>)[t.dataset.o] = Number(t.value); h.apply(); h.persist(); } if (t.id === 'name') { s.name = t.value; h.persist(); } if (t.id === 'server') { s.server = t.value.trim(); h.persist(); } });
     root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector('[data-a]') as HTMLElement | null)?.click(); } });
     addEventListener('keydown', (e) => { if (!this.screen || this.wait) return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
@@ -40,7 +61,8 @@ export class Ui {
     el.dispatchEvent(new Event('input',{bubbles:true}));
   }
   press(): void { (document.activeElement as HTMLElement)?.click?.(); }
-  open(s: string, reset = false): void { if (s==='new') this.draft={...this.h.save.rules};
+  open(s: string, reset = false): void { if(s==='recovery')this.preview=undefined;
+    if (s==='new') this.draft={...this.h.save.rules};
     if (s==='board') this.region=-1;
     if (reset) this.stack = []; if (this.stack[this.stack.length - 1] !== s) this.stack.push(s); this.screen = s; this.msg = ''; this.draw(); this.onOpen(true); if (s === 'friends') this.h.rooms(); }
   back(): void { this.stack.pop(); const s = this.stack[this.stack.length - 1]; if (s) { this.screen = s; this.msg = ''; this.draw(); } else this.close(); }
@@ -50,6 +72,25 @@ export class Ui {
   private act(a: string, v: string): void {
     const h = this.h, s = h.save;
     switch (a) {
+      case 'export': {
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob([exportSave(s)],{type:'application/json'}));
+        link.download='rubble-republic.json';link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        return;
+      }
+      case 'retry-save': h.persist();this.msg=h.store.warning||'Saved on this device.';return this.draw();
+      case 'previous': {
+        if(h.info().crew)return;
+        this.preview=undefined;this.msg='';
+        try{this.preview=h.store.previous();}catch{this.msg='No readable backup on this device.';}
+        return this.draw();
+      }
+      case 'confirm-restore': {
+        if(h.info().crew||!this.preview)return;
+        this.msg=h.store.restore(s,this.preview)?'Restored. Your controls and settings are unchanged.':'Restore failed. Progress is unchanged.';
+        this.preview=undefined;return this.draw();
+      }
       case 'soundcheck': return previewSound();
       case 'launch': {
         if (!h.info().touch) return h.play(Number(v));
@@ -174,7 +215,19 @@ export class Ui {
       }).join('')}${i.mission?`<p>Optional contract &middot; ${i.challenge}</p>`:''}${back}</section>`;break;
       case 'new': x = `<section><h1>New republic</h1>${s.cleared.length || Object.keys(s.book.runs).length ? '<p class="warn">Confirming replaces campaign clears, records and mastery. Your settings and test yard stay.</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${this.draft.diff === k ? 'on' : ''}" aria-pressed="${this.draft.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${this.draft.lock ? 'off' : 'on'} <small>${this.draft.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', 'Declare independence', '', 'hot')}${back}</div></section>`; break;
       case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
-      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('soundcheck', 'Test sound effects')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
+      case 'recovery': {
+        const incoming=this.preview;
+        x=`<section><h1>Save &amp; recovery</h1><p class="warn">${esc(h.store.warning)}</p>
+        <p>On this device · ${s.cleared.length} clears · ${Object.keys(s.book.runs).length} records</p>
+        ${b('export','Export progress')}${h.store.warning?b('retry-save','Retry saving'):''}
+        ${i.crew?'<p>Return to the title to restore a save.</p>':`
+        <label>Choose a local save<input id="restore-file" type="file" accept=".json,application/json"></label>
+        ${b('previous','Preview previous backup')}
+        ${incoming?`<p class="warn">Replace clears, medals, mastery and Test Yard with ${incoming.cleared.length} clears and ${Object.keys(incoming.book.runs).length} records? The current local save will become your backup. Settings and controls stay.</p>${b('confirm-restore','Replace progress','','bad')}`:''}`}
+        ${msg}${back}</section>`;
+        break;
+      }
+      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('soundcheck', 'Test sound effects')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
       case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
       case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
