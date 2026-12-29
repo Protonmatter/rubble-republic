@@ -11,6 +11,8 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/dist/server ./server
 COPY --from=build /app/dist/web ./web
+# A checkout with a restrictive umask may give the copied assets mode 0600.
+RUN chmod -R a+rX ./web
 USER node
 ENV RR_PORT=7777 NODE_ENV=production
 EXPOSE 7777

@@ -34,4 +34,9 @@ jobs:
         run: |
           docker build -t rr .
           docker run -d --name rr -p 7777:7777 rr
-          for i in $(seq 20); do curl -fs http://127.0.0.1:7777/healthz && exit 0; sleep 1; done; docker logs rr; exit 1
+          url=http://127.0.0.1:7777
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$url/healthz"
+          curl -fsS "$url/" | grep -F '<title>Rubble Republic</title>'
+          for asset in game.js style.css assets/atlas.png; do
+            curl -fsS "$url/$asset" -o /dev/null
+          done
