@@ -301,7 +301,7 @@ function m19(): Builder {
   b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(34, 25, 5, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
   b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 24, 3, 1, T.CONCRETE).rect(80, 25, 3, 2, T.BEDROCK).foe('drone', 80, 12);
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
-  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 129, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
+  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 115, 13).foe('drone', 134, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
   b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
   // Pylons to rest on under the long spans.
