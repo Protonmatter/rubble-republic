@@ -1,0 +1,79 @@
+name: Release
+# Tag vX.Y.Z to build all six desktop packages, then start each one on a matching machine.
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: read }
+env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Get rcodesign, which signs macOS apps on Linux
+        run: |
+          curl -fsSL -o /tmp/r.tgz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          echo "$SHA  /tmp/r.tgz" | sha256sum -c -
+          mkdir /tmp/r && tar xzf /tmp/r.tgz -C /tmp/r --strip-components=1
+        env: { SHA: "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002" }
+      - run: npm run dist
+        env: { RCODESIGN: /tmp/r/rcodesign }
+      - run: cp dist/rubble-republic.html release/ && cd release && sha256sum RubbleRepublic-* rubble-republic.html > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-candidates
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+  start:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-15, target: mac-arm64 }
+          - { on: macos-15-intel, target: mac-x64 }
+          - { on: windows-11-arm, target: win-arm64 }
+          - { on: windows-2025, target: win-x64 }
+          - { on: ubuntu-24.04-arm, target: linux-arm64 }
+          - { on: ubuntu-24.04, target: linux-x64 }
+    name: Start on ${{ matrix.target }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v8
+        with: { name: release-candidates, path: staged }
+      - name: Unpack and start
+        run: |
+          mkdir pkg
+          cp staged/RubbleRepublic-*-${{ matrix.target }}.* pkg/
+          cd pkg
+          case "${{ matrix.target }}" in
+            mac-*) unzip -q *.zip; codesign --verify --deep --strict "Rubble Republic.app"; exe="$PWD/Rubble Republic.app/Contents/MacOS/Rubble Republic" ;;
+            win-*) powershell -NoProfile -Command "Expand-Archive (Get-Item *.zip) app"; exe="$(cygpath -w "$PWD/app/Rubble Republic.exe")" ;;
+            linux-*) tar xzf *.tar.gz; exe="$(ls -d "$PWD"/*/rubble-republic)" ;;
+          esac
+          cd ..
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node tools/desktop.ts "$exe"; else node tools/desktop.ts "$exe"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "screen-${{ matrix.target }}", path: .shots/desktop.png, include-hidden-files: true, retention-days: 7 }
+
+  publish:
+    needs: start
+    permissions: { contents: write }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: release-candidates, path: release }
+      - run: cd release && sha256sum -c SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag release/RubbleRepublic-* release/rubble-republic.html release/SHA256SUMS.txt --title "Rubble Republic $GITHUB_REF_NAME" --notes "Desktop packages for macOS, Windows and Linux on arm64 and x64, plus a single-file browser version. First start steps are in the README."
+        env: { GH_TOKEN: "${{ github.token }}" }

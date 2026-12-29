@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' ws: wss: data:">
+<title>Rubble Republic</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><canvas id="world" width="640" height="360"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
+<button id="pause" aria-label="Pause">II</button>
+<div id="briefing" hidden></div>
+<div id="touch"></div>
+<div id="ui"></div>
+<input id="chat" maxlength="80" placeholder="Say something, then Enter" autocomplete="off" aria-label="Chat">
+<div id="boot" role="status">Loading the rubble</div>
+<script src="game.js"></script>
+</body>
+</html>
