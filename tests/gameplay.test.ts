@@ -208,3 +208,12 @@ test('throw lesson has a safe practice target and the bridge has two independent
  assert.equal(three.props.filter(o=>o.s==='vip').length,3);
  assert.ok(three.t[26*three.W+37]===T.LADDER);
 });
+
+import {killPlayer} from '../src/sim/combat.ts';
+test('cause follows the confirmed seat through serialization and clears on respawn',()=>{
+ const s=mission(11),copy=cloneState(s);
+ killPlayer(s,s.players[0],'bullet');
+ assert.equal(unpackState(packState(s)).players[0].lastCause,'bullet');
+ assert.equal(copy.players[0].lastCause,'');
+ advance(s,90);assert.equal(s.players[0].lastCause,'');
+});

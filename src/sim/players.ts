@@ -17,7 +17,7 @@ export const RULES = {
 
 export function newPlayer(slot: number): Player {
   return {
-    slot, homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
+    slot, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
     kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0,
@@ -37,7 +37,7 @@ export function pickHero(s: State, p: Player): string {
 }
 
 export function spawnPlayer(s: State, p: Player, x: number, y: number): void {
-  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
+  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.lastCause=''; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
   p.armor = has(p, 'armor'); p.gun = ''; p.ammo = 0; p.mech = 0; p.spec = maxSpec(p);
   if (p.perk === 'padded') { p.shield = true; p.shieldT = 480; }
   emit(s, 'spawn', x, y - 8, { slot: p.slot, h: p.hero });

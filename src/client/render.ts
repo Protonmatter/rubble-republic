@@ -338,7 +338,7 @@ export class Renderer {
           c.fillStyle='#ffd23f';for(let j=0;j<10;j++) c.fillRect(X+dx-7+j,Y-4-j,6,2);
         }
         break;
-      case 'cap': put(`o/cap/${(f >> 4) & 1}`); if ((f >> 5) % 3 === 0) text(c, 'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
+      case 'cap': put(`o/cap/${(f >> 4) & 1}`); if (o.t>0 || (f >> 5) % 3 === 0) text(c, o.t>0?'HOLD':'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
       case 'cp': put(`o/cp/${o.on ? 1 : 0}`); break;
       case 'load': { const v = LOAD[o.s] ?? 0, sway = o.on ? 0 : Math.round(Math.sin(f * 0.03 + o.id) * 1.4); if (!o.on) { c.fillStyle = '#17111f'; c.fillRect(X - 1, Y - o.h - o.t, 3, o.t + 2); c.fillStyle = '#c8b48a'; c.fillRect(X, Y - o.h - o.t, 1, o.t + 2); } spr(c, `o/load/${v}`, X - 16 + sway, Y - 25); break; }
       case 'tank': { const j = o.on ? (f & 1) * 2 - 1 : 0; spr(c, `o/tank/${o.on && (f >> 2) & 1 ? 1 : 0}`, X - 18 + j, Y - 33); break; }
@@ -358,7 +358,7 @@ export class Renderer {
       case 'icicle': spr(c, 'o/icicle/0', X - 6 + (o.on && o.t > 0 ? (f & 1) * 2 - 1 : 0), Y - 18); break;
       case 'vent': put(`o/vent/${o.on ? 1 : 0}`); break;
       case 'cart': put(`o/cart/${(Math.floor(o.x / 4)) & 1}`); if (!s.goalDone) { if (!o.on) text(c, 'WAITING', X, Y - 40, '#ffb13d', 1, 0.5); this.bar(X, Y - 32, o.x / o.n, '#7dff8a', 30); } break;
-      case 'ship': { const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, 'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
+      case 'ship': { const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, s.outT?'CREW ABOARD':'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
       case 'laser': { c.fillStyle = '#4a5268'; c.fillRect(X - 5, Y - o.h, 10, 5); c.fillRect(X - 5, Y - 5, 10, 5); const n = hazardPhase(s, o); if (o.on) { c.fillStyle = 'rgba(255,64,96,0.4)'; c.fillRect(X - 4, Y - o.h + 5, 8, o.h - 10); c.fillStyle = '#ffd1dc'; c.fillRect(X - 1, Y - o.h + 5, 2, o.h - 10); } else if (n > o.n - 24 && (f >> 1) % 2) { c.fillStyle = 'rgba(255,64,96,0.5)'; c.fillRect(X, Y - o.h + 5, 1, o.h - 10); } break; }
       case 'ray': if (o.on) { const w = o.w * (0.7 + 0.3 * Math.sin(f)); c.fillStyle = 'rgba(255,90,60,0.5)'; c.fillRect(X - w, 0, w * 2, this.vh); c.fillStyle = '#ffd08a'; c.fillRect(X - w / 2, 0, w, this.vh); c.fillStyle = '#fff'; c.fillRect(X - 2, 0, 4, this.vh); } else { c.fillStyle = `rgba(255,64,96,${(f >> 2) % 2 ? 0.55 : 0.2})`; c.fillRect(X - 1, 0, 2, this.vh); c.fillStyle = 'rgba(255,64,96,0.12)'; c.fillRect(X - o.w / 2, 0, o.w, this.vh); } break;
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;

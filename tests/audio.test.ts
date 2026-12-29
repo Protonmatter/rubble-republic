@@ -85,3 +85,12 @@ test('only moving, grounded players emit footfalls and landing carries the floor
   assert.ok(!run(15, B.R | B.JUMP).some(e => e.e === 'foot'));
   assert.ok(run(55, 0).some(e => e.e === 'thud' && e.m === T.STEEL));
 });
+
+test('four weapons and falling steel cannot mask two distinct boss tells',()=>{
+ const events=[event('btell',80,{act:'charge'}),event('btell',-80,{act:'laser'}),event('horn'),event('rescue'),event('cp'),event('ship'),
+  ...Array.from({length:4},(_,slot)=>event('shot',0,{slot})),event('crash'),event('boom'),event('land'),event('chip')];
+ const cues=selectCues(events,ears);
+ assert.deepEqual(cues.filter(c=>c.ev.e==='btell').map(c=>c.ev.act),['charge','laser']);
+ assert.equal(cues.filter(c=>c.priority===3).length,6);
+ assert.ok(cues.length<=12);
+});

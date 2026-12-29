@@ -89,7 +89,7 @@ export function hitPlayer(s: State, p: Player, type: Dmg, dir = 0): boolean {
 }
 export function killPlayer(s: State, p: Player, type: Dmg, dir = 0): void {
   if (!p.alive) return;
-  p.alive = false; p.deadT = 72; p.deaths++; s.deaths++; p.streak = 0; p.mech = 0; p.gun = ''; p.ammo = 0; p.jet = 0; p.over = 0; p.rush = 0; p.cloak = 0; p.shield = false; p.grap = 0; p.quake = false; p.burn = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
+  p.lastCause=type; p.alive = false; p.deadT = 72; p.deaths++; s.deaths++; p.streak = 0; p.mech = 0; p.gun = ''; p.ammo = 0; p.jet = 0; p.over = 0; p.rush = 0; p.cloak = 0; p.shield = false; p.grap = 0; p.quake = false; p.burn = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
   freeze(s, 3);
   emit(s, 'pdie', p.x, p.y - 8, { slot: p.slot, h: p.hero, d: dir, ty: type });
 }

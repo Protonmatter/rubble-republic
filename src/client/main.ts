@@ -11,6 +11,7 @@ import { LocalSession, NetSession, isHost, type Link, type Session } from '../ne
 import { PORT, clean, type RoomInfo } from '../net/protocol.ts';
 import { startJob, applyCmd, launch, newGame } from '../sim/step.ts';
 import { cloneState, type Ev, type State } from '../sim/state.ts';
+import { contractStatus } from '../content/contracts.ts';
 import { META } from '../content/campaign.ts';
 import { SCENES } from '../content/story.ts';
 const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElement;
@@ -127,6 +128,7 @@ function tick(): void {
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
   if (sess) {
     const stable = c.online ? c.rb.confirmedState() : s;
+    H.confirm(stable);
     const f = stable.result, seats = c.slots.map((i) => stable.players[i]).filter((p) => p?.on);
     if (f && seats.length && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
       settledTick = f.tick;
@@ -140,7 +142,8 @@ function tick(): void {
     const p=s.players[sess.slots[0]], kit=p&&HERO[p.hero];
     const card=$('#briefing');
     card.hidden=!kit||s.phase==='cut'||!!ui.screen;
-    if(kit && !card.hidden) card.textContent=H.objective(s)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName;
+    if(kit && !card.hidden) card.textContent=H.objective(s)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName+
+      (s.mission?' / '+p.lives+' reserves / '+contractStatus(s)+' '+bonus(s.job,s.mission):'');
   }
   events(ev, s, !sess); R.camera(s, sess ? sess.slots : []); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));

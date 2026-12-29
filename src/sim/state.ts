@@ -6,7 +6,7 @@ export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 
 export interface Body { x: number; y: number; vx: number; vy: number; ground: boolean; plat: number }
 export interface Player extends Body {
   slot: number; homePerk:string; joined: number; on: boolean; bot: boolean; hero: string; start: string; perk: string; hat: number;
-  face: number; alive: boolean; out: boolean; lives: number; deadT: number; inv: number;
+  lastCause: string; face: number; alive: boolean; out: boolean; lives: number; deadT: number; inv: number;
   prev: number; coyote: number; buf: number; wall: number; climb: boolean; air: number; dashT: number;
   cool: number; spin: number; spec: number; melT: number; melD: number; shield: boolean; shieldT: number; armor: boolean;
   gun: string; ammo: number; jet: number; mech: number; over: number; cloak: number; rush: number; gx: number; gy: number; grap: number;

@@ -22,7 +22,9 @@ export interface HudInfo { views:number[];vw:number;keys:Prompts;slots: number[]
 export class Hud {
   c: C2; private intro = 0; private last = -1;
   private kits = new Map<number,{until:number;at:number;id:string;key:string;mel:string}>();
-  reset():void { this.kits.clear(); this.last=-1; }
+  private confirmed?:State;
+  confirm(s:State):void { this.confirmed=s; }
+  reset():void { this.confirmed=undefined; this.kits.clear(); this.last=-1; }
   showKit(slot:number,id:string,keys:Prompts,tick:number):void {
     this.kits.set(slot,{until:tick+150,at:tick,id,key:keys.spec,mel:keys.melee});
   }
@@ -71,6 +73,16 @@ export class Hud {
     let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
     if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
     else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 24, (170 - this.intro) / 10 + 0.1); c.save(); c.translate(0, -58); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, 92, 640, 72); this.hazard(88, f); this.hazard(164, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
+    if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
+      const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
+        s.mission===26?'Take the flame crate and move above the acid':
+        s.mission===19?'Wait on a striped landing for the next car':
+        s.mission===32&&s.goalDone?'Climb the marked wall on the final turn':
+        s.mission===2?'One foot per billboard. Both feet for the bonus.':
+        s.goalDone?'Follow the arrow to board the ship':'Free a worker to recover a reserve';
+      c.fillStyle='rgba(23,17,31,.9)';c.fillRect(128,106,384,20);
+      text(c,hint,320,112,'#ffe14a',1,.5);
+    }
     if (s.phase === 'won') this.tally(s, h);
     if (s.players.some((p) => h.slots.includes(p.slot) && !p.alive && p.lives <= 0 && p.deadT <= 0) && s.phase === 'play') text(c, 'Out of lives. A teammate can free a captive to bring you back.', 320, 300, '#ffb13d', 1, 0.5);
     h.chat.slice(-4).forEach((q, i) => text(c, q.s, 8, 296 + i * 10, '#ffe9c0'));
@@ -84,6 +96,11 @@ export class Hud {
       c.fillStyle = 'rgba(23,17,31,0.55)'; c.fillRect(x, y, 126, 38); c.fillStyle = col; c.fillRect(x, y, 3, 38);
       c.save(); c.translate(x + 6, y + (p.shotT>3?3:5)); c.scale(0.5, 0.5); spr(c, `p/${p.hero}`, 0, 0); c.restore(); if (!p.alive && s.phase !== 'hub') { c.fillStyle = 'rgba(23,17,31,0.7)'; c.fillRect(x + 5, y + 2, 32, 34); text(c, 'X', x + 21, y + 12, '#e5383b', 2, 0.5); }
       text(c, (h.names[i] || H.name).slice(0, 14), x + 40, y + 4, me ? '#fff3e0' : '#c8b8d0');
+      const stable=this.confirmed?.players[i];
+      if(me&&!p.alive&&stable?.lastCause&&!stable.alive&&stable.joined===p.joined&&this.confirmed?.mission===s.mission){
+        text(c,'DOWN / '+stable.lastCause.toUpperCase(),x+40,y+17,'#ff978d');
+        text(c,p.lives?'RESPAWNING':'RESCUE NEEDED',x+40,y+28,'#fff3e0');return;
+      }
       const n = Math.min(12, Math.max(maxSpec(p), p.spec)); for (let k = 0; k < n; k++) { c.fillStyle = k < p.spec ? '#ffd23f' : '#4a4058'; c.fillRect(x + 40 + k * 7, y + 15, 5, 7); if (k < p.spec) { c.fillStyle = '#fff3a0'; c.fillRect(x + 40 + k * 7, y + 15, 5, 1); } }
       if (s.mission > 0) { spr(c, 'i/life', x + 38, y + 22); text(c, `x${p.lives}`, x + 54, y + 27, '#fff3e0'); }
       let ix = x + 74; const chip = (icon: string, v: number) => { spr(c, icon, ix, y + 22); c.fillStyle = '#7dff8a'; c.fillRect(ix + 1, y + 36, Math.round(14 * Math.min(1, v)), 1); ix += 17; };
