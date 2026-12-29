@@ -57,3 +57,14 @@ Date: 2026-12-28. This file records the steps, the reasons behind them, and what
 - Physical gamepads and phones.
 - Play over the real internet. Lag, jitter and rejoining were simulated up to 180 ms.
 - Balance and fun with human players. The bot proves that missions can be finished, not that they feel right.
+
+## 2026-12-29 demolition playtest
+
+The [implementation plan](superpowers/plans/2026-12-29-demolition-playtest.md) records the design, acceptance criteria, reproduction commands and next playtest. The reviewed baseline was the source in draft PR #1 at 0a668da. The playable update preserves the 32 mission IDs and adds separate special jobs. The network protocol changed to 2. The profile still reads version 1.
+
+- Automated tests cover flag restoration, Ironhard, a predicted win reversed by rollback, personal guest credit, collapse contracts, the weekly boundary, survival, all eight rush stages, Docklands, editor isolation and release ordering.
+- The reachability runner cleared 32 missions. Using three reserves per player, the solo runner cleared 29 and the pair cleared 32. Solo missions 11, 19 and 28 are investigation targets. Human playtests should guide balance changes.
+- Local Chromium checks covered two host histories, a fresh guest profile, keyboard rebinding, F2, vertical and horizontal separation, four views, touch emulation and dedicated server host transfer. The three-browser rate fell to 45 ticks per second during competing verification work and returned to 60 in isolation. No shared hash differed.
+- Two packaged Linux x64 instances joined the same room. Leaving the built-in server closed the session and returned the guest to the title. The five other native platforms still need their matrix runs.
+- A clean Docker build failed during the npm install step here. Mounting the local package cache for an offline install allowed the same build and runtime to be tested. The health endpoint initially worked while root-owned assets returned 404 under the unprivileged server. The runtime now grants read access. The page, script, stylesheet, atlas and font all returned 200.
+- Both workflow files were parsed locally. Tagged builds now stage artifacts before the six native checks. Only the final publish job has write permission. GitHub Actions, real internet sessions, hardware input, listening tests and human playtests remain outstanding.

@@ -42,3 +42,9 @@ On a rising lift a respawning player appears on the platform, and the lift waits
 
 ## 6. Budgets
 A step SHOULD take under 1 ms and MUST take under 4 ms at the 99th percentile on the reference container, so that an 8-tick rollback fits in a frame.
+
+## 7. Checkpoints and statistics
+
+A retry rebuilds the authored layout. Object IDs follow builder order. A flag preserves completed targets, workers, gates, keycards, spires, nests, escort progress and the post-boss escape. Restoring the finale after victory removes the defeated boss and starts the escape hazard a safe distance from the respawn. A full restart restores the original objectives. The run clock, unique rescue credit, deaths, retries and destruction totals stay with the run. A fresh launch starts new counters.
+
+The tally freezes the world while accepting continue input. An optional contract and a clean run each add one medal tier to a clear. A clean run has no deaths or retries. Each mission keeps its fastest time, highest medal and most rescues independently. Adding a bot marks the attempt as assisted even if the bot later leaves.
