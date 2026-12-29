@@ -100,3 +100,13 @@ Measured on the build container:
 - The menu playtest, the three-browser online run and two packaged Linux x64 copies playing together all pass. Ten shared state hashes matched.
 
 Not verified: sound by ear, physical gamepads and phones, real internet play, the macOS, Windows and Linux arm64 packages, and how it feels to a person.
+
+## 2026-12-29 backflips and blasts out of sight
+
+Playtest notes: a special thrown and then left behind seemed to vanish without exploding, and heroes need a second jump.
+
+- **What was wrong.** A survey threw every lobbed special from many spots in 31 missions while walking away. All 445 sticks of dynamite went off, but off screen there was nothing to see and the sound was faint. Three cases really did end in silence: bottles, bombs and rockets that ran out of flight time in the air, and anything that fell out of the bottom of the map.
+- **Now** nothing explosive fizzles. Lobbed ones fall until they land, the rest burst where they are. Your own live charge shows at the edge of the picture with its fuse, and its blast lights up that edge, shakes the view and stays loud.
+- **Backflip.** Every hero can jump once more in mid-air, drawn as a full backwards turn. Hook gets a third jump and Whisper a dash after the flip. A press just before landing still counts as a normal jump. Hold Down to skip the flip.
+- The protocol is now 4. Six tests cover both changes.
+- 121 tests pass. The bot finishes 32 of 32 at the CI settings, 29 on the first try (11, 17 and 32 took two). On Normal with 3 lives, one bot and one seed, it cleared 25 first time and missed two after four tries. Mission 11 failed 4 of 8 single tries against 3 of 8 before the change.

@@ -18,7 +18,7 @@ export interface Hooks {
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const DIFF = [['Casual', 'Five reserves, slower enemies'], ['Normal', 'Three reserves, flags keep goals'], ['Ironhard', 'One life, friendly fire, no flags']];
-const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Taunt' };
+const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / flip / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Taunt' };
 const keyName = (c: string): string => c.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('Numpad', 'Num ');
 export class Ui {
   private brush=1; private region=-1;

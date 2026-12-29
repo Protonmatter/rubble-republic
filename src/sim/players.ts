@@ -11,7 +11,7 @@ import { heroesFor } from '../content/campaign.ts';
 
 export const RULES = {
   grav: 0.29, fall: 6.6, runA: 0.34, runF: 0.4, airA: 0.25, airF: 0.08, iceA: 0.09, iceF: 0.025, cut: 0.45, coyote: 6, buffer: 7,
-  slide: 0.9, climb: 1.55, ladder: 1.7, respawnInv: 90, melee: 16, burn: 16, lift: 6, carry: 120,
+  slide: 0.9, flip: 22, climb: 1.55, ladder: 1.7, respawnInv: 90, melee: 16, burn: 16, lift: 6, carry: 120,
 };
 
 export function newPlayer(slot: number): Player {
@@ -19,11 +19,12 @@ export function newPlayer(slot: number): Player {
     slot, homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
-    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0,
+    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0,
   };
 }
 
-export function setHero(p: Player, hero: string): void { p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; }
+const footing = (s: State, x: number, y: number): boolean => solidPx(s, x, y) || tileAt(s, Math.floor(x / TS), Math.floor(y / TS)) === T.PLANK;
+export function setHero(p: Player, hero: string): void { p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; p.flip = 0; }
 
 export function pickHero(s: State, p: Player): string {
   if (s.job?.hero) return s.job.hero;
@@ -61,7 +62,7 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
     else if (p.lives > 0 && s.phase === 'play') { p.lives--; respawn(s, p); }
     return;
   }
-  for (const k of ['inv', 'cool', 'cloak', 'over', 'dashT', 'taunt', 'shotT', 'rush'] as const) if (p[k] > 0) p[k]--;
+  for (const k of ['inv', 'cool', 'cloak', 'over', 'dashT', 'taunt', 'shotT', 'rush', 'flip'] as const) if (p[k] > 0) p[k]--;
   if (p.shieldT > 0 && --p.shieldT === 0) p.shield = false;
   const h = HERO[p.hero];
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
@@ -116,8 +117,10 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
     else {
       const back = solidPx(s, p.x - w / 2 - 4, p.y - 6) ? 1 : solidPx(s, p.x + w / 2 + 4, p.y - 6) ? -1 : 0;
       if (back && p.mech <= 0) { p.vy = -jv * 0.9; p.vx = back * max * 1.15; p.face = back; p.buf = 0; p.air = 0; emit(s, 'wjump', p.x, p.y); }
-      else if (p.air === 0 && has(p, 'doublejump')) { p.vy = -jv * 0.95; p.air = 1; p.buf = 0; emit(s, 'djump', p.x, p.y); }
-      else if (p.air === 0 && has(p, 'airdash')) { p.air = 1; p.buf = 0; p.dashT = 11; p.face = dir || p.face; p.vx = p.face * 6.2; p.vy = 0; p.inv = Math.max(p.inv, 8); emit(s, 'dash', p.x, p.y - 6, { d: p.face }); }
+      // Close to the ground the press waits for the landing, so a hurried hop does not waste the flip.
+      else if (p.mech > 0 || inp & B.D || (p.vy > 1 && (footing(s, p.x, p.y + p.vy * 3) || footing(s, p.x, p.y + p.vy * 6)))) { /* buffered */ }
+      else if (p.air < (has(p, 'doublejump') ? 2 : 1)) { p.vy = -jv * 0.92; p.air++; p.buf = 0; p.flip = RULES.flip; emit(s, 'djump', p.x, p.y, { slot: p.slot }); }
+      else if (p.air === 1 && has(p, 'airdash')) { p.air = 2; p.buf = 0; p.dashT = 11; p.face = dir || p.face; p.vx = p.face * 6.2; p.vy = 0; p.inv = Math.max(p.inv, 8); emit(s, 'dash', p.x, p.y - 6, { d: p.face }); }
     }
   }
   if (p.vy < -2 && !(inp & B.JUMP) && !p.grap && p.dashT <= 0) p.vy *= 1 - RULES.cut * 0.45;
@@ -153,6 +156,8 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   p.x = clamp(p.x, w / 2, s.W * TS - w / 2);
   if (hit & HIT.DOWN && wasAir) { if (fv > 3) emit(s, 'thud', p.x, p.y, { v: fv }); if (p.quake) quakeLand(s, p); }
   if (p.climb && p.ground && inp & B.D) p.climb = false;
+
+  if (p.ground || p.climb || p.wall || p.dashT > 0 || p.grap > 0) p.flip = 0;
 
   // Tile contact.
   const tx = Math.floor(p.x / TS);

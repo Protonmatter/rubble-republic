@@ -13,6 +13,8 @@ export interface Player extends Body {
   burn: number; work: number; quake: boolean; kills: number; streak: number; rescues: number; deaths: number; score: number; taunt: number; shotT: number;
   /** Enemy id being carried, ticks left to carry it, wind-up before a lift, and ticks left in a shoulder charge. */
   hold: number; holdT: number; grabT: number; ram: number;
+  /** Ticks left in a mid-air flip. */
+  flip: number;
 }
 export interface Enemy extends Body {
   id: number; k: string; hp: number; max: number; face: number; al: number; lost: number; cool: number; burst: number; t: number; st: number;

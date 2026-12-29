@@ -32,7 +32,7 @@ Tagged builds publish desktop packages on the Releases page after the native lau
 | Melee, dig | L or V | H | L |
 | Taunt | T | T | Slash |
 
-Choose **Same screen** at the title or press F2 during local play to toggle the second keyboard player. Move into a wall and hold Jump to climb. Hold Down and tap Melee to dig below you. Tap Melee to strike. Hold it beside someone light to lift them, then let go to throw: level, Up for high or Down for short. Shoot the rope above a hanging load, the tap on a gas tank or the straps on a stack of pipes. Stand close to a worker for a rescue. A rescue revives a fallen teammate first. On Ironhard, each player has one life and there are no flags or spare lives.
+Choose **Same screen** at the title or press F2 during local play to toggle the second keyboard player. Press Jump again in the air for a backflip. Hook gets a third jump and Whisper gets a dash. Move into a wall and hold Jump to climb. Hold Down and tap Melee to dig below you. Tap Melee to strike. Hold it beside someone light to lift them, then let go to throw: level, Up for high or Down for short. Shoot the rope above a hanging load, the tap on a gas tank or the straps on a stack of pipes. Stand close to a worker for a rescue. A rescue revives a fallen teammate first. On Ironhard, each player has one life and there are no flags or spare lives.
 
 Local views split automatically when players separate. Move closer to reunite. In Home Turf the pause menu can regroup the crew at spawn. **Crew kits** shows each local hero's special, passive and controls. A card with the hero's special and melee slides in on every swap.
 
@@ -52,7 +52,7 @@ See the [implementation plan and test protocol](docs/superpowers/plans/2026-12-2
 
 ## Host a lobby
 
-Hosts, clients and relays must all use protocol 3. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
+Hosts, clients and relays must all use protocol 4. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
 
 1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For friends outside your network, forward TCP port 7777.
 2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.

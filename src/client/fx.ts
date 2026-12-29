@@ -9,7 +9,7 @@ import { POWERS, WEAPONS } from '../content/weapons.ts';
 import { THEME_DUST } from './theme.ts';
 
 interface Bit { x: number; y: number; vx: number; vy: number; l: number; m: number; c: string; z: number; g: number; b: boolean; s: string; r: number; vr: number }
-interface Boom { x: number; y: number; t: number; z: number }
+interface Boom { x: number; y: number; t: number; z: number; own?: number }
 /** A body, or a piece of one. It tumbles, slides, lies still and fades. */
 interface Body { x: number; y: number; vx: number; vy: number; r: number; vr: number; n: string; q: readonly [number, number, number, number]; f: boolean; l: number; h: number; blood: string; fire: boolean; still: boolean }
 const WHOLE = [0, 0, 32, 32] as const, PIECES = [[9, 4, 14, 14], [9, 17, 14, 8], [9, 23, 7, 8], [16, 23, 8, 8]] as const;
@@ -47,14 +47,14 @@ export class Fx {
   kick(v: number, d: number): void { this.shake = Math.min(14, this.shake + v * Math.max(0, 1 - d / 420)); this.rumble = Math.max(this.rumble, Math.min(1, v / 8) * Math.max(0, 1 - d / 300)); }
 
   event(e: Ev, s: State, cx: number, cy: number, biome: string): void {
-    const d = Math.hypot(e.x - cx, e.y - cy), far = d > 700; if (far && !['won', 'lost', 'goal', 'phase', 'bossin', 'load', 'unlock'].includes(e.e)) return;
+    const mine = e.e === 'boom' && Number(e.own) >= 0 && Number(e.own) < 4, q0 = Math.hypot(e.x - cx, e.y - cy), d = mine ? Math.min(q0, 290) : q0, far = q0 > 700 && e.e !== 'boom'; // A hero's own blast is felt wherever it lands. if (far && !['won', 'lost', 'goal', 'phase', 'bossin', 'load', 'unlock'].includes(e.e)) return;
     const dust = THEME_DUST[biome] ?? THEME_DUST.jungle;
     switch (e.e) {
       case 'brk': { const m = Number(e.m), c = MATC[m] ?? dust; for (let i = 0; i < 3; i++) this.add(e.x + (Math.random() - 0.5) * 12, e.y + (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 3, -Math.random() * 3, 50 + Math.random() * 40, c[i % c.length], 2 + Math.random() * 2.5); this.chunks(e.x, e.y, 2, 2.4, c); if (Math.random() < 0.4) this.puff(e.x, e.y); break; }
       case 'chip': this.burst(e.x, e.y, 2, 1.6, MATC[Number(e.m)] ?? dust, 1.6, 24); break;
       case 'spark': case 'ric': this.burst(e.x, e.y, 4, 2.2, ['#fff3a0', '#ff9d2e', '#fff'], 1.3, 12); break;
       case 'ping': case 'clang': case 'parry': this.burst(e.x, e.y, 6, 2.6, ['#fff', '#a8dcf8'], 1.4, 14); break;
-      case 'boom': { const r = Number(e.r); this.booms.push({ x: e.x, y: e.y, t: 0, z: r / 34 }); this.burst(e.x, e.y, r / 3.4, 3.6, ['#ffe14a', '#ff9d2e', '#fff3a0', '#c4462e'], 2, 34); this.embers(e.x, e.y, r / 3, 1.4 + r / 22); this.smoke(e.x, e.y, r / 7, r * 1.1, 0.8 + r / 40); if (r > 26) { this.rings.push({ x: e.x, y: e.y, t: 0, r: r * 2.1, c: '#fff3d0' }); this.chunks(e.x, e.y, r / 7, 2 + r / 18, dust); for (let i = 0; i < 3; i++) this.booms.push({ x: e.x + (Math.random() - 0.5) * r * 1.3, y: e.y + (Math.random() - 0.5) * r, t: -3 - i * 3, z: r / 70 }); } this.scorch(s, e.x, e.y, r); { const q = d || 1; this.punch(((cx - e.x) / q) * r / 9, ((cy - e.y) / q) * r / 9, d); } this.kick(r / 5.5, d); if (r > 40 && d < 260) this.flash = Math.max(this.flash, 0.25); break; }
+      case 'boom': { const r = Number(e.r); this.booms.push({ x: e.x, y: e.y, t: 0, z: r / 34, own: mine ? Number(e.own) : -1 }); this.burst(e.x, e.y, r / 3.4, 3.6, ['#ffe14a', '#ff9d2e', '#fff3a0', '#c4462e'], 2, 34); this.embers(e.x, e.y, r / 3, 1.4 + r / 22); this.smoke(e.x, e.y, r / 7, r * 1.1, 0.8 + r / 40); if (r > 26) { this.rings.push({ x: e.x, y: e.y, t: 0, r: r * 2.1, c: '#fff3d0' }); this.chunks(e.x, e.y, r / 7, 2 + r / 18, dust); for (let i = 0; i < 3; i++) this.booms.push({ x: e.x + (Math.random() - 0.5) * r * 1.3, y: e.y + (Math.random() - 0.5) * r, t: -3 - i * 3, z: r / 70 }); } this.scorch(s, e.x, e.y, r); { const q = q0 || 1; this.punch(((cx - e.x) / q) * r / 9, ((cy - e.y) / q) * r / 9, d); } this.kick(r / 5.5, d); if (r > 40 && d < 260) this.flash = Math.max(this.flash, 0.25); break; }
       case 'gib': case 'shatter': {
         const ice = e.e === 'shatter', k = String(e.k), D = ENEMIES[k], dir = Number(e.d) || 0, n = 6 + (D ? D.w / 3 : 0);
         if (ice) { this.burst(e.x, e.y, 14, 3, ['#dff4ff', '#a4d8f4', '#fff'], 3, 50); break; }
@@ -94,7 +94,8 @@ export class Fx {
       case 'quake': this.kick(9, d); for (let i = -6; i <= 6; i++) this.add(e.x + i * 8, e.y - 2, i * 0.25, -1.4 - Math.random() * 2, 40, dust[Math.abs(i) % dust.length], 3); break;
       case 'land': { const n = Number(e.n); this.kick(Math.min(9, 1 + n / 14), d); for (let i = 0; i < Math.min(14, n); i++) this.puff(e.x + (Math.random() - 0.5) * Math.min(120, n * 5), e.y, 1, 0.8); break; }
       case 'thud': if (Number(e.v) > 4) this.puff(e.x, e.y, 2); break;
-      case 'jump': case 'wjump': case 'djump': this.puff(e.x, e.y); break;
+      case 'jump': case 'wjump': this.puff(e.x, e.y); break;
+      case 'djump': this.puff(e.x, e.y, 5, 0.9); this.rings.push({ x: e.x, y: e.y - 2, t: 4, r: 18, c: '#fff3d0' }); break;
       case 'climb': this.burst(e.x, e.y, 2, 0.9, dust, 1.4, 16); break;
       case 'dash': for (let i = 0; i < 5; i++) this.add(e.x - Number(e.d) * i * 6, e.y, 0, 0, 14, '#b48cff88', 6, 0, false); break;
       case 'jet': this.add(e.x, e.y + 4, (Math.random() - 0.5), 2, 14, Math.random() < 0.5 ? '#ffe14a' : '#ff7a3c', 3, 0, false); break;

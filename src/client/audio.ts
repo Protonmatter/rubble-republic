@@ -25,7 +25,7 @@ const S: Record<string, Fn> = {
 };
 export function play(k: string, v = 1, pan = 0): void { if (!ac || ac.state !== 'running') return; const f = S[k]; if (!f) return; const t = ac.currentTime, l = lastAt.get(k) ?? -1, gap = k === 'boom' ? 0.045 : 0.028; if (t - l < gap) return; lastAt.set(k, t); f(t, v, pan); }
 export function playEvent(e: Ev, cx: number, cy: number): void {
-  if (!ac || ac.state !== 'running') return; const d = Math.hypot(e.x - cx, (e.y - cy) * 1.3), glob = ['won', 'lost', 'goal', 'cutline', 'bossin', 'phase', 'vote', 'join', 'left', 'horn', 'ship', 'wave', 'bossdie'].includes(e.e), v = glob ? 1 : Math.max(0, 1 - d / 460), pan = glob ? 0 : Math.max(-0.7, Math.min(0.7, (e.x - cx) / 420)); if (v < 0.04) return;
+  if (!ac || ac.state !== 'running') return; const mine = e.e === 'boom' && Number(e.own) >= 0 && Number(e.own) < 4, q = Math.hypot(e.x - cx, (e.y - cy) * 1.3), d = mine ? Math.min(q, 200) : q, glob = ['won', 'lost', 'goal', 'cutline', 'bossin', 'phase', 'vote', 'join', 'left', 'horn', 'ship', 'wave', 'bossdie'].includes(e.e), v = glob ? 1 : Math.max(0, 1 - d / 460), pan = glob ? 0 : Math.max(-0.7, Math.min(0.7, (e.x - cx) / 420)); if (v < 0.04) return;
   if (e.e === 'shot') { const k = String(e.k), f = GUN[k]; if (!f) return; const t = ac.currentTime, id = 'g' + k + e.slot; if (t - (lastAt.get(id) ?? -1) < 0.03) return; lastAt.set(id, t); f(t, v * 0.8, pan); return; } play(e.e, e.e === 'crash' ? v * Math.min(1, 0.45 + Number(e.n) / 90) : v, pan);
 }
 /* ---------- Music ---------- */

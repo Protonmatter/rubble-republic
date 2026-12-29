@@ -94,7 +94,7 @@ export function killPlayer(s: State, p: Player, type: Dmg, dir = 0): void {
 }
 
 export function explode(s: State, x: number, y: number, r: number, d: number, own: number): void {
-  emit(s, 'boom', x, y, { r });
+  emit(s, 'boom', x, y, { r, own });
   blastTiles(s, x, y, r, d, own);
   for (const e of s.ents) {
     const def = ENEMIES[e.k], cx = clamp(x, e.x - def.w / 2, e.x + def.w / 2), cy = clamp(y, e.y - def.h, e.y), q = len(cx - x, cy - y);
@@ -209,11 +209,12 @@ export function stepShots(s: State): void {
             }
           }
         }
-        if (q.y > s.H * TS + 40 || q.x < 0 || q.x > s.W * TS || q.y < -400) dead = true;
+        if (q.y > s.H * TS + 40 || q.x < 0 || q.x > s.W * TS || q.y < -400) { dead = true; if (d.blast) boom = true; }
         if (!dead && d.fire && s.tick % 5 === 0 && MATS[k].flam) ignite(s, tx, ty);
       }
     }
-    if (q.life <= 0) { dead = true; if (d.fuse || (d.blast && d.homing)) boom = true; }
+    // Nothing explosive fizzles out. A lobbed one keeps falling until it lands, anything else bursts where it is.
+    if (q.life <= 0) { if (d.blast && d.g && !d.fuse) q.life = 1; else { dead = true; if (d.blast) boom = true; } }
     if (q.k === 'well' && !dead) pull(s, q.x, q.y, 70);
     if (dead && boom) {
       if (d.r) explode(s, q.x, q.y, d.r, (d.blast ?? 4) * (q.mul > 1 ? 1.5 : 1), q.own);

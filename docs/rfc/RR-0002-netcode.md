@@ -34,9 +34,9 @@ Co-op between friends. Peers can cheat, and this is accepted. A peer MUST NOT be
 2. A replay that reaches back to before a player left MUST use that player's recorded inputs.
 3. If a command lands inside a snapshot that is on its way, the server MUST ask for a new snapshot.
 
-## 8. Protocol 3 and personal progress
+## 8. Protocol 4 and personal progress
 
-Protocol 3 adds the turning group, the freeze counter, held and thrown enemies, and the melee and lift timers to the state. The input format is unchanged.
+Protocol 3 adds the turning group, the freeze counter, held and thrown enemies, and the melee and lift timers to the state. Protocol 4 adds the flip timer, the mid-air jump and the rule that every explosive goes off. The input format is unchanged.
 
 The room owns its shared campaign unlocks. A profile MUST only add the mission the player finished. A clear captures the tick, the result and the participants, including their seat and join tick. Result objects, rescue ID lists and job definitions are immutable after capture. The simulation replaces them on change, so historical snapshots remain valid.
 

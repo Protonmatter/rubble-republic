@@ -11,6 +11,7 @@ import { ENEMIES } from '../content/enemies.ts';
 import { HATS, HERO } from '../content/heroes.ts';
 import { SHOTS, WEAPONS } from '../content/weapons.ts';
 import { META, REGIONS, unlockedTo, heroesFor } from '../content/campaign.ts';
+import { RULES } from '../sim/players.ts';
 import { bossPhase } from '../sim/bosses.ts';
 const TS = 16, CH = 16, M = 8, sign = Math.sign;
 type C2 = CanvasRenderingContext2D;
@@ -28,7 +29,7 @@ export class Renderer {
   workers=0;
   mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
-  private lead = 0; private rise = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>();
+  private lead = 0; private rise = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>(); private flips = new Map<number, number>();
   private composite = mk(640,360);
   views:number[]=[];
 
@@ -104,8 +105,27 @@ export class Renderer {
     this.chaser(s, ox, oy, f);
     if (s.mods.dark) this.night(s, ox, oy); else if (!this.low) this.lights(s, ox, oy);
     this.weather(s, f);
+    this.beyond(s, slots, ox, oy, f, !!focus);
     if (this.fx.flash > 0.03) { c.fillStyle = `rgba(255,250,230,${this.fx.flash})`; c.fillRect(0, 0, this.vw, this.vh); }
     if (s.slow > 0) { c.fillStyle = 'rgba(80,140,255,0.10)'; c.fillRect(0, 0, this.vw, this.vh); }
+  }
+  /** Your own live charges and blasts, marked at the edge of the picture when they are outside it. */
+  private beyond(s: State, slots: number[], ox: number, oy: number, f: number, split: boolean): void {
+    const c = this.c, w = split && this.views.length === 2 ? 320 : this.vw, l = (this.vw - w) / 2, r = l + w, h = this.vh;
+    const at = (x: number, y: number, m: number): [number, number, number] | null => (x > l - 6 && x < r + 6 && y > -6 && y < h + 6 ? null : [Math.max(l + m, Math.min(r - m, x)), Math.max(m + 22, Math.min(h - m, y)), Math.atan2(y - h / 2, x - (l + r) / 2)]);
+    for (const b of this.fx.booms) {
+      if (b.t < 0 || b.own === undefined || !slots.includes(b.own)) continue; const q = at(b.x - ox, b.y - oy, 0); if (!q) continue;
+      const a = 1 - b.t / 24, R = 90 * (0.6 + b.z * 0.4), g = c.createRadialGradient(q[0], q[1], 4, q[0], q[1], R); g.addColorStop(0, `rgba(255,236,150,${0.95 * a})`); g.addColorStop(0.4, `rgba(255,157,46,${0.6 * a})`); g.addColorStop(1, 'rgba(196,70,46,0)');
+      c.fillStyle = g; c.fillRect(q[0] - R, q[1] - R, R * 2, R * 2);
+    }
+    for (const q of s.shots) {
+      const d = SHOTS[q.k]; if (!slots.includes(q.own) || !(d.fuse || q.k === 'molotov')) continue;
+      const [x, y] = this.at('s' + q.id, q.x, q.y), e = at(x - ox, y - oy, 17); if (!e) continue;
+      const hot = q.life < 30 && (f >> 1) & 1, X = Math.round(e[0]), Y = Math.round(e[1]);
+      c.save(); c.translate(X, Y); c.rotate(e[2]); c.fillStyle = '#17111f'; c.beginPath(); c.moveTo(16, 0); c.lineTo(7, -8); c.lineTo(7, 8); c.fill(); c.fillStyle = hot ? '#ffffff' : '#ff9d2e'; c.beginPath(); c.moveTo(13, 0); c.lineTo(8, -5); c.lineTo(8, 5); c.fill(); c.restore();
+      c.fillStyle = '#17111f'; c.beginPath(); c.arc(X, Y, 10, 0, 6.283); c.fill(); c.fillStyle = hot ? '#ffffff' : '#65435d'; c.beginPath(); c.arc(X, Y, 8, 0, 6.283); c.fill(); sprAt(c, `s/${q.k}/${(f >> 2) & 1}`, X, Y, f * 0.1);
+      if (d.fuse) { c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.beginPath(); c.arc(X, Y, 9, -1.571, -1.571 + 6.283 * Math.max(0, q.life / d.life)); c.stroke(); }
+    }
   }
   back(s: State | null, ox: number, oy: number, biome = this.biome): void {
     const c = this.c, h = s ? s.H * TS : 360, low = s ? Math.max(-40, Math.min(40, (h - this.vh - oy) * 0.08)) : 0;
@@ -187,6 +207,12 @@ export class Renderer {
       if (p.hold) fr = 15; else if (p.melT > 12) fr = 14; else if (p.ram > 0 || p.dashT > 0) fr = 2; else if (p.melT > 5) fr = 12; else if (p.taunt > 0) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) { const g = GAIT[p.hero] ?? [9, 1, 0], ph = (s.tick * Math.abs(p.vx)) / g[0]; fr = 2 + (Math.floor(ph) % 6); hop = Math.round(Math.abs(Math.sin((ph * Math.PI) / 3)) * g[1]); tilt = g[2] * p.face; } else fr = sq > 2 ? 18 : (s.tick >> 5) & 1;
       // Body, hat, tool and gun lean and bounce as one.
       c.save(); c.translate(X, Y - hop); c.rotate(tilt); c.translate(-X, -Y);
+      if (p.flip > 0 && !p.hold) {
+        // A full backwards turn about the belt, tucked in the middle.
+        if (p.flip >= RULES.flip - 1 || !this.flips.has(p.slot)) this.flips.set(p.slot, p.face);
+        const t = 1 - p.flip / RULES.flip, u = t * t * (3 - 2 * t); if (t > 0.12 && t < 0.86 && p.melT <= 5) { fr = 18; sx = sy = 1; }
+        c.translate(X, Y - 11); c.rotate(-(this.flips.get(p.slot) ?? 1) * u * Math.PI * 2); c.translate(-X, -(Y - 11));
+      }
       if (p.cloak > 0) c.globalAlpha = 0.35; const n = `h/${p.hero}/${fr}`; sprFeet(c, n, X + (fl ? -0 : 0), Y + 2, fl, sx, sy, p.ram > 0 || p.dashT > 0 ? p.face * 0.3 : 0);
       if (p.over > 0 || (p.rush > 0 && p.hero === 'intern')) sprTint(c, n, '#ffe14a', X - 16, Y - 30, fl, 0.25 + 0.2 * Math.sin(f * 0.4));
       const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 30 - rise + (fr === 1 || fr === 3 ? 1 : 0), fl);
