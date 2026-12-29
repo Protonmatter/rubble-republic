@@ -31,9 +31,11 @@ const applyOpts = () => { vol.sfx = save.opt.sfx; vol.music = save.opt.music; se
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { sess?.close(); sess = null; paused = false; void window.rr?.stop(); lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
-function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); R.fx.bits = []; chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
-function startLocal(fresh: boolean): void {
-  if (fresh) { save.cleared = []; save.book = bookFrom(null); persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (!save.cleared.length) launch(s, 1); enter(l);
+function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.bits = []; chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
+R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
+function startLocal(fresh: boolean, pair = false): void {
+  if (fresh) { save.cleared = []; save.book = bookFrom(null); persist(); } const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
+  if (!save.cleared.length) launch(s, 1); enter(l);
 }
 
 /* ---------- Online ---------- */
@@ -47,6 +49,7 @@ function wire(ws: WebSocket, n: NetSession, ready: () => void): void {
 const note = (s: string) => { chat.push({ s, t: 420 }); };
 const hooksFor = () => ({ onChat: (slot: number, m: string) => note(`${(sess as NetSession)?.names[slot] || 'Digger'}: ${m}`), onErr: (m: string) => { ui.say(m); }, onState: (m: string) => note(m), onNames: (n: string[]) => { n.forEach((x, i) => { if (x && !seenJoin[i] && sess instanceof NetSession && i !== sess.slot) note(`${x} joined`); if (!x && seenJoin[i]) note(`${seenJoin[i]} left`); seenJoin[i] = x; }); } });
 async function host(room: string, pass: string, pub: boolean): Promise<void> {
+  if (sess && sess.slots.length > 1) return ui.say('Each online player needs a separate device.');
   save.name = clean(save.name, 14) || 'Digger'; persist(); let url = address(); ui.say('Opening the room...');
   if (window.rr) { try { const r = await window.rr.host(PORT); lan = r.lan.map((a) => `${a}:${r.port}`); url = `ws://127.0.0.1:${r.port}`; } catch (e) { return ui.say(`Could not host: ${(e as Error).message}`); } }
   if (!url) return ui.say('Enter a server address first. The desktop app can host by itself.');
@@ -66,7 +69,8 @@ const ui = new Ui($('#ui'), {
   save, persist, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
   host: (a, b, c) => void host(a, b, c), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
   apply: applyOpts, fullscreen, erase: () => { save.cleared = []; save.book = bookFrom(null); save.hero = 'mags'; save.hat = 0; persist(); }, canHost: !!window.rr, app: !!window.rr,
-  info: () => ({ online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
+  info: () => ({ kits:sess?.slots.map(slot=>({slot,id:sess!.rb.s.players[slot].hero,keys:R.labels(slot)}))??[],
+    server:lan[0]||address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
 });
 ui.onOpen = (o) => { I.enabled = !o || !!sess?.online; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
 const pause = () => { if (!sess) return; if (ui.screen) { paused = false; ui.close(); } else { paused = true; ui.open('pause', true); } }; I.onPause = pause; $('#pause').addEventListener('click', pause);
@@ -77,13 +81,16 @@ $('#chat').addEventListener('keydown', (e) => { const c = e.target as HTMLInputE
 
 let menuPad = 0;
 function pads(): void {
-  for (const i of I.starts()) { if (sess instanceof LocalSession && i > 0 && !devices.some((d) => d.kind === 'pad' && d.i === i) && !ui.screen) { if (sess.join('ton', 0) >= 0) devices.push({ kind: 'pad', i }); } else if (sess) pause(); }
+  for (const i of I.starts()) { if (sess instanceof LocalSession && (i > 0 || devices[0].kind==='left') && !devices.some((d) => d.kind === 'pad' && d.i === i) && !ui.screen) { if (sess.join('ton', 0) >= 0) devices.push({ kind: 'pad', i }); } else if (sess) pause(); }
   if (ui.screen) { const v = I.pad(0), p = v & ~menuPad; menuPad = v; if (p & 8) ui.focus(1); if (p & 4) ui.focus(-1); if (p & 16) ui.press(); if (p & 128) { if (sess && ui.screen === 'pause') pause(); else if (ui.screen !== 'title') ui.back(); } }
 }
 function events(ev: Ev[], s: State, quiet: boolean): void {
   for (const e of ev) {
     R.fx.event(e, s, R.cx, R.cy, R.biome); if (!quiet) playEvent(e, R.cx, R.cy);
     if (quiet) continue;
+    if ((e.e==='swap'||e.e==='spawn') && sess?.slots.includes(Number(e.slot))) {
+      H.showKit(Number(e.slot),String(e.h),R.labels(Number(e.slot)),s.tick);
+    }
     if (e.e === 'swap' && s.phase === 'hub' && Number(e.slot) === sess?.slots[0]) { save.hero = String(e.h); persist(); }
     if (e.e === 'pdie' || e.e === 'boom') devices.forEach((d, i) => { if (d.kind === 'pad' || (i === 0 && d.kind === 'solo')) I.rumble(d.kind === 'pad' ? d.i : 0, R.fx.rumble); });
   }
@@ -109,7 +116,7 @@ function tick(): void {
 }
 function draw(a: number): void {
   const c = cur(); if (!c) return; const s = c.rb.s; if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
-  if (sess) H.draw(s, R.fx, { slots: sess.slots, names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
+  if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
   else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { spr(h, 'logo', 40, 34 + Math.sin(frame * 0.03) * 2); text(h, 'v1.0', 632, 346, '#8c96ae', 1, 1); } }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];

@@ -1,5 +1,7 @@
 // World renderer. Reads state, never writes it.
 import { bg, spr, sprAt, sprTint, text, size } from './assets.ts';
+import { splitSlots } from './camera.ts';
+import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
 import { SLOT_COLOR } from './theme.ts';
 import type { Enemy, Player, State } from '../sim/state.ts';
@@ -17,6 +19,10 @@ interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
 
 export class Renderer {
   cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
+  labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
+  private composite = mk(640,360);
+  views:number[]=[];
+
   biome = 'hub'; a = 1; low = false;
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv; this.c = cv.getContext('2d', { alpha: false })!; [this.dark, this.dc] = mk(640, 360);
@@ -30,23 +36,46 @@ export class Renderer {
 
   camera(s: State, slots: number[]): void {
     if (s.mission !== this.mission) { this.mission = s.mission; this.chunks.clear(); this.snap = true; this.trails.clear(); this.biome = s.mission ? META[s.mission].biome : 'hub'; }
+    const before=this.views.length;
+    this.views=splitSlots(s,slots,before>0);
+    if(before&&!this.views.length) this.snap=true;
+
     let who = s.players.filter((p) => p.on && slots.includes(p.slot) && p.alive && !p.out); if (!who.length) who = s.players.filter((p) => p.on && p.alive && !p.out);
     let x = this.cx, y = this.cy, z = 1;
     if (who.length) { const xs = who.map((p) => p.x), ys = who.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); x = (x0 + x1) / 2; y = (y0 + y1) / 2 - 18; if (who.length === 1) x += who[0].face * 34 + who[0].vx * 8; const need = Math.max((x1 - x0 + 140) / 640, (y1 - y0 + 120) / 360); z = need > 1.3 ? 1.6 : need > 1 ? 1.3 : 1; }
-    if (s.bossOn && !s.goalDone) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b) { x = x * 0.7 + b.x * 0.3; y = Math.min(y, y * 0.8 + (b.y - 30) * 0.2); } }
+    if (who.length === 1 && s.bossOn && !s.goalDone) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b) { x = x * 0.7 + b.x * 0.3; y = Math.min(y, y * 0.8 + (b.y - 30) * 0.2); } }
     if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
     const W = s.W * TS, H = s.H * TS; x = W < this.vw ? W / 2 : Math.max(this.vw / 2, Math.min(W - this.vw / 2, x)); y = Math.min(H - this.vh / 2, Math.max(this.vh / 2 - 60, y));
-    if (this.snap) { this.cx = x; this.cy = y; this.snap = false; } else { this.cx += (x - this.cx) * 0.11; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.2 : 0.1); }
+    if (this.snap || Math.abs(x-this.cx)>115 || Math.abs(y-this.cy)>90) { this.cx = x; this.cy = y; this.snap = false; } else { this.cx += (x - this.cx) * 0.11; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.2 : 0.1); }
   }
 
   draw(s: State, slots: number[], alpha: number): void {
+    if(!this.views.length) return this.view(s,slots,alpha);
+    const [canvas,c]=this.composite;
+    c.fillStyle='#17111f'; c.fillRect(0,0,640,360);
+    const h=this.views.length===2?360:180, width=h===360?320:640;
+    this.views.forEach((slot,i)=>{
+      if(i) this.frame--;
+      const p=s.players[slot], x=(i%2)*320, y=(i>>1)*h;
+      this.view(s,[slot],alpha,p);
+      c.drawImage(this.cv,Math.floor((this.vw-width)/2),Math.floor((this.vh-360)/2),width,360,x+1,y+1,318,h-2);
+      c.fillStyle=SLOT_COLOR[slot]; c.fillRect(x+1,y+h-3,318,2);
+      text(c,'P'+(slot+1),x+12,y+h-17,SLOT_COLOR[slot]);
+    });
+    if(this.views.length===3) {
+      text(c,'CREW SPLIT',480,253,'#ffb13d',2,0.5);
+      text(c,'Move closer to share a view',480,280,'#fff3e0',1,0.5);
+    }
+    this.c.drawImage(canvas,0,0,this.vw,this.vh);
+  }
+  private view(s:State,slots:number[],alpha:number,focus?:Player):void {
     const c = this.c, f = ++this.frame; this.a = alpha;
-    const [cx, cy] = this.at('cam', this.cx, this.cy), k = this.fx.shake * this.fx.shakeScale;
+    const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = this.fx.shake * this.fx.shakeScale;
     const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k);
     this.back(s, ox, oy);
     this.tiles(s, ox, oy);
     this.liquids(s, ox, oy, f);
-    for (const o of s.props) this.prop(s, o, ox, oy, f);
+    for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
     for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') { c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
     for (const q of s.picks) this.pick(q, ox, oy, f);
     for (const e of s.ents) this.enemy(s, e, ox, oy, f);
@@ -118,7 +147,7 @@ export class Renderer {
     if (p.burn > 4) spr(c, `fx/fire/${(f >> 2) % 6}`, X - 10, Y - 26);
     if (p.grap > 0) { c.strokeStyle = '#c8b48a'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y - 9); c.lineTo(p.gx - ox, p.gy - oy - 9); c.stroke(); }
     if (s.players.filter((q) => q.on).length > 1) { c.fillStyle = col; c.fillRect(Math.round(X) - 3, Math.round(Y) - 42 - (p.mech ? 12 : 0), 6, 2); c.fillRect(Math.round(X) - 2, Math.round(Y) - 40 - (p.mech ? 12 : 0), 4, 2); c.fillRect(Math.round(X) - 1, Math.round(Y) - 38 - (p.mech ? 12 : 0), 2, 2); }
-    void slots;
+    if(slots.includes(p.slot)&&s.players.filter(q=>q.on).length>1) text(c,'P'+(p.slot+1),X,Y-(p.mech?66:54),col,1,0.5);
   }
   private enemy(s: State, e: Enemy, ox: number, oy: number, f: number): void {
     const c = this.c, d = ENEMIES[e.k], [x, y] = this.at('e' + e.id, e.x, e.y), X = x - ox, Y = y - oy, fl = e.face < 0; if (X < -90 || X > this.vw + 90 || Y < -20 || Y > this.vh + 130) return;
@@ -126,6 +155,12 @@ export class Renderer {
       const act = e.a === 1 ? (f >> 2) % 2 : e.a === 2 ? 1 : 0, n = `b/${e.k}/${((s.tick >> 3) & 1) + act * 2}`;
       if (e.k === 'auditor') { let t = this.trails.get(e.id); if (!t) this.trails.set(e.id, (t = [])); if (!t.length || Math.hypot(t[0][0] - x, t[0][1] - y) > 6) t.unshift([x, y]); if (t.length > 26) t.pop(); for (let i = Math.min(t.length - 1, 24); i > 3; i -= 4) { c.fillStyle = i % 8 ? '#a8442a' : '#c4562e'; c.beginPath(); c.arc(t[i][0] - ox, t[i][1] - oy - 12, 15 - i * 0.35, 0, 6.283); c.fill(); c.strokeStyle = '#17111f'; c.lineWidth = 1; c.stroke(); } }
       const up = e.k === 'auditor' && e.vy > 1; if (up) { c.save(); c.translate(Math.round(X), Math.round(Y - 20)); c.scale(1, -1); spr(c, n, -64, -98); c.restore(); } else spr(c, n, X - 64, Y - 118, fl);
+      if(e.a===1) {
+        const attacks=d.attacks![bossPhase(e,d)], act=attacks[e.st%attacks.length];
+        const danger=act==='charge'||act==='laser';
+        if(danger) { c.fillStyle='#ff4060';for(let dx=44;dx<380;dx+=14) c.fillRect(X+dx*e.face,Y-d.h/2,8,2); }
+        text(c,act.toUpperCase()+' !',X,Y-d.h-22,danger?'#ff7568':'#ffe14a',1,0.5);
+      }
       if (e.hurt > 2) sprTint(c, n, '#ffffff', X - 64, Y - 118, fl && !up, 0.55); if (bossPhase(e, d) > 0 && s.tick % 9 === 0) this.fx.puff(x + (Math.random() - 0.5) * d.w, y - d.h * Math.random(), 1, 1); return;
     }
     const hum = HUMAN.has(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
@@ -151,15 +186,26 @@ export class Renderer {
     if (q.t > 1300 && (f >> 3) % 2) return; const X = q.x - ox, Y = q.y - oy - 10 + Math.sin(f * 0.08) * 2, c = this.c;
     c.fillStyle = 'rgba(255,240,180,0.25)'; c.beginPath(); c.arc(X, Y, 11 + Math.sin(f * 0.1), 0, 6.283); c.fill(); if (q.k !== 'mech' && WEAPONS[q.k]) spr(c, `w/${q.k}`, X - 14, Y - 7); else spr(c, `i/${q.k}`, X - 8, Y - 8);
   }
-  private prop(s: State, o: State['props'][number], ox: number, oy: number, f: number): void {
+  private prop(s: State, o: State['props'][number], ox: number, oy: number, f: number, slots:number[]): void {
     const c = this.c, [x, y] = this.at('o' + o.id, o.x, o.y), X = Math.round(x - ox), Y = Math.round(y - oy); if (o.k !== 'train' && (X < -90 || X > this.vw + 90 || Y < -20 || Y > this.vh + 210) && o.k !== 'ray') return;
     const put = (n: string, flip = false) => { const [w, h] = size(n); spr(c, n, X - w / 2, Y - h + 1, flip); };
     switch (o.k) {
+      case 'booth':
+        c.fillStyle='#17111f'; c.fillRect(X-8,Y-18,16,18);
+        c.fillStyle='#e5383b'; c.fillRect(X-6,Y-16,12,14); text(c,'X',X,Y-13,'#fff3e0',1,0.5);
+        for(const dx of [-32,32]) if(s.t[(y/16-1)*s.W+(x-8)/16+dx/16]) {
+          c.fillStyle='#17111f';c.fillRect(X+dx-8,Y-15,16,13);
+          c.fillStyle='#ffd23f';for(let j=0;j<10;j++) c.fillRect(X+dx-7+j,Y-4-j,6,2);
+        }
+        break;
       case 'cap': put(`o/cap/${(f >> 4) & 1}`); if ((f >> 5) % 3 === 0) text(c, 'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
       case 'cp': put(`o/cp/${o.on ? 1 : 0}`); break;
       case 'spire': put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
       case 'target': put(`o/target/${(f >> 4) & 1}`); text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
-      case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) this.bubble(o.s, X, Y - 30); } break;
+      case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) {
+        const labels=this.labels(p.slot);
+        this.bubble(o.s.replace(/\{(\w+)\}/g,(_,a:keyof Prompts)=>labels[a]??a), X, Y - 30);
+      } } break;
       case 'key': put(`o/key/${(o.n - 1) % 3}`); text(c, 'v', X, Y - 26 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
       case 'boulder': sprAt(c, 'o/boulder/0', X, Y - 15, o.x / 14); break;
       case 'icicle': spr(c, 'o/icicle/0', X - 6 + (o.on && o.t > 0 ? (f & 1) * 2 - 1 : 0), Y - 18); break;

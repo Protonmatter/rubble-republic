@@ -42,7 +42,8 @@ export class Fx {
       }
       case 'bossdie': this.kick(14, 0); this.flash = 0.8; this.burst(e.x, e.y, 60, 6, ['#ffe14a', '#ff9d2e', '#7a86a4', '#fff'], 4, 110, 2); this.big(`${ENEMIES[String(e.k)].name} DISMANTLED`, ''); break;
       case 'hit': this.burst(e.x, e.y, 3, 2, ['#fff', '#ffd1a0'], 1.6, 14); break;
-      case 'pdie': this.burst(e.x, e.y, 20, 3.6, ['#e5383b', '#ff9d2e', '#fff3a0'], 2.6, 70, 1); this.add(e.x, e.y - 10, (Number(e.d) || 1) * 1.6, -4.4, 130, '', 1, 0.16, true, 'helmet'); this.kick(5, d); break;
+      case 'creak': this.say(e.x,e.y-12,'FALLING  '+e.n,'#ffb13d'); this.puff(e.x,e.y,7,3); this.kick(3,d); break;
+      case 'pdie': this.say(e.x,e.y-20,'P'+(Number(e.slot)+1)+'  '+String(e.ty).toUpperCase(),'#ff7568'); this.burst(e.x, e.y, 20, 3.6, ['#e5383b', '#ff9d2e', '#fff3a0'], 2.6, 70, 1); this.add(e.x, e.y - 10, (Number(e.d) || 1) * 1.6, -4.4, 130, '', 1, 0.16, true, 'helmet'); this.kick(5, d); break;
       case 'shot': { const f = Number(e.d); if (!['beam', 'flame', 'frost', 'acid'].includes(String(e.k))) this.add(e.x - f * 6, e.y, -f * (0.6 + Math.random()), -1.6 - Math.random(), 40, '#ffd23f', 1.4); this.add(e.x + f * 4, e.y, 0, 0, 3, '', 1, 0, false, 'muzzle'); if (['shotgun', 'rail', 'rocket', 'hammer', 'thump'].includes(String(e.k))) this.kick(1.6, d); break; }
       case 'eshot': this.add(e.x, e.y, 0, 0, 3, '', 1, 0, false, 'muzzle'); break;
       case 'tell': case 'btell': this.rings.push({ x: e.x, y: e.y, t: 0, r: e.e === 'btell' ? 30 : 9, c: '#fff3a0' }); break;
@@ -63,7 +64,7 @@ export class Fx {
       case 'dig': this.burst(e.x, e.y, 4, 2, dust, 2.4, 26, 1); break;
       case 'burst': this.burst(e.x, e.y, 18, 4, dust, 3, 50, 2); this.kick(4, d); break;
       case 'grap': this.arcs.push({ x: e.x, y: e.y, x2: Number(e.x2), y2: Number(e.y2), t: -8, c: '#c8b48a' }); break;
-      case 'rescue': this.say(e.x, e.y - 14, String(e.s), '#7dff8a'); this.burst(e.x, e.y, 14, 2.4, ['#7dff8a', '#fff3a0'], 2, 40, 1); break;
+      case 'rescue': this.say(e.x, e.y - 14, 'P'+(Number(e.slot)+1)+'  '+String(e.s), '#7dff8a'); this.burst(e.x, e.y, 14, 2.4, ['#7dff8a', '#fff3a0'], 2, 40, 1); break;
       case 'swap': { const h = HEROES.find((q) => q.id === e.h); if (h) this.say(e.x, e.y - 24, h.name.toUpperCase(), h.color); this.rings.push({ x: e.x, y: e.y, t: 0, r: 26, c: h?.color ?? '#fff' }); break; }
       case 'get': { const k = String(e.s); this.say(e.x, e.y, (POWERS[k]?.name ?? WEAPONS[k]?.name ?? PERKS[k]?.name ?? k).toUpperCase()); break; }
       case 'cp': this.say(e.x, e.y - 20, 'CHECKPOINT', '#ff9d2e'); break;

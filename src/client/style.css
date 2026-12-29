@@ -8,8 +8,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-renderin
 #boot { position: fixed; inset: 0; display: grid; place-content: center; background: linear-gradient(var(--orange), var(--orange)) 0 100% / calc(var(--p, 0) * 100%) 6px no-repeat var(--ink); text-align: center; padding: 20px; }
 #ui { position: fixed; inset: 0; display: none; }
 #ui.on { display: grid; }
-#ui.s-title { align-content: end; justify-content: start; padding: 0 0 max(8vh, env(safe-area-inset-bottom)) max(6vw, env(safe-area-inset-left)); }
-#ui:not(.s-title) { background: rgba(23, 17, 31, .72); place-items: center; padding: 12px; overflow: auto; }
+#ui.s-title { align-content: center; justify-content: end; padding: 10px max(7vw, env(safe-area-inset-right)) 10px 0; overflow:auto; }
+#ui.s-title .menu { width:min(44vw,calc(196 * var(--u))); }
+@media (orientation:portrait) {
+  #ui.s-title { align-content:end;justify-content:center;padding:0 0 6vh; }
+  #ui.s-title .menu { width:min(86vw,340px); }
+}
+#ui:not(.s-title) { background: rgba(23, 17, 31, .72); place-items: safe center; padding: 12px; overflow: auto; }
 section { width: min(100%, calc(290 * var(--u))); background: var(--plum); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--orange); padding: calc(12 * var(--u)); display: grid; gap: calc(6 * var(--u)); }
 section::before { content: ""; height: calc(5 * var(--u)); margin: calc(-12 * var(--u)) calc(-12 * var(--u)) 0; background: repeating-linear-gradient(-45deg, var(--orange) 0 calc(6 * var(--u)), var(--ink) calc(6 * var(--u)) calc(12 * var(--u))); }
 section.wide { width: min(100%, calc(440 * var(--u))); }
