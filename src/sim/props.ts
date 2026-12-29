@@ -13,7 +13,8 @@ const near = (p: Player, o: Prop, rx: number, ry = 26): boolean => p.on && p.ali
 const drop = (s: State, k: string, x: number, y: number): void => { s.picks.push({ id: s.nid++, k, x, y, vy: -3, t: 0 }); };
 
 export function lootFor(s: State): string {
-  const w = cratesFor(s.cleared), p = powersFor(s.cleared).filter((k) => k !== 'mech');
+  const cleared=s.job?.mode==='weekly'?[]:s.cleared;
+  const w = cratesFor(cleared), p = powersFor(cleared).filter((k) => k !== 'mech');
   return w.length && rnd(s) < 0.55 ? w[rint(s, 0, w.length - 1)] : p[rint(s, 0, p.length - 1)];
 }
 
@@ -29,7 +30,7 @@ function rescue(s: State, p: Player, o: Prop): void {
   else {
     if (s.rules.diff !== 2) p.lives = Math.min(9, p.lives + 1);
     const steward = has(p, 'steward');
-    if (!s.rules.lock && p.mech <= 0) { setHero(p, pickHero(s, p)); emit(s, 'swap', p.x, p.y - 8, { slot: p.slot, h: p.hero }); }
+    if (!s.job?.hero && !s.rules.lock && p.mech <= 0) { setHero(p, pickHero(s, p)); emit(s, 'swap', p.x, p.y - 8, { slot: p.slot, h: p.hero }); }
     if (steward) p.spec = maxSpec(p) + 1;
     p.inv = Math.max(p.inv, 40);
   }

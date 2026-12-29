@@ -42,6 +42,34 @@ try{
   await p.evaluate(`for(let i=2;i<4;i++){__rr.sess.join('mags',0);__rr.s.players[i].x=1450+i*70}`);
   await until(p,'__rr.R.views.length===4');await shot(p,'four');
   await p.close();console.log('Local pair, F2, split, regroup and four seat display passed');
+  const q=await open([1]);
+  await click(q,'go','board');await shot(q,'board');
+  assert.ok(await q.locator('[data-a=launch][data-v="3"]').isDisabled());
+  assert.ok(await q.locator('[data-a=launch][data-v="2"]').isEnabled());
+  await click(q,'go','jobs');await shot(q,'jobs');
+  for(const mode of ['weekly','survival','rush','dock','dig']){
+    await click(q,'job',mode);await until(q,`__rr.s.job?.mode==='${mode}'&&__rr.s.time>8`);
+    if(mode==='dock') {
+      await q.evaluate('__rr.s.players[0].x=600');
+      await until(q,'__rr.s.time>232');await shot(q,'dock');
+    }
+    await q.keyboard.press('Escape');await click(q,'retry');await until(q,'__rr.s.wipes===1');
+    await q.keyboard.press('Escape');await click(q,'hub');await until(q,"__rr.s.phase==='hub'&&!__rr.s.job");
+    assert.deepEqual(await q.evaluate('__rr.s.cleared'),[1]);
+    await q.keyboard.press('Escape');await click(q,'go','board');await click(q,'go','jobs');
+  }
+  await click(q,'back');await click(q,'go','yard');await click(q,'brush','3');await click(q,'paint','94');await shot(q,'yard');
+  await click(q,'job','yard');await until(q,'__rr.s.job?.grid[94]==="3"');
+  await q.reload();await q.waitForSelector('#boot',{state:'detached'});
+  await click(q,'go','board');await click(q,'go','yard');assert.equal(await q.locator('[data-a=paint][data-v="94"]').getAttribute('class'),'tile mat3');
+  await click(q,'cleargrid');await click(q,'back');await click(q,'launch','2');await until(q,'__rr.s.mission===2');
+  await q.close();console.log('Board locks, all special jobs, retry, exit and saved yard passed');
+  const touch=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  touch.on('pageerror',e=>errors.push(e.message));
+  await touch.goto(url);await touch.waitForSelector('#boot',{state:'detached'});
+  await touch.tap('[data-v=board]');await touch.tap('[data-v=jobs]');await touch.tap('[data-v=dig]');
+  await until(touch,'__rr.s.time>45');await shot(touch,'portrait');
+  assert.match(await touch.locator('#briefing').innerText(),/Etta Core/);await touch.close();
   for(const cleared of [[1,7],[]]){
     const h=await open(cleared),g=await open();
     if(cleared.length){await click(h,'continue');await h.evaluate('__rr.go(1)');}

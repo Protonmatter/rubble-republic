@@ -26,6 +26,7 @@ export function newPlayer(slot: number): Player {
 export function setHero(p: Player, hero: string): void { p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; }
 
 export function pickHero(s: State, p: Player): string {
+  if (s.job?.hero) return s.job.hero;
   if (s.rules.lock) return p.start;
   const used = s.players.filter((q) => q.on && q !== p).map((q) => q.hero);
   const all = heroesFor(s.cleared).filter((h) => h !== p.hero), pool = all.filter((h) => !used.includes(h));
@@ -135,7 +136,13 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
     }
     if (p.jet > 0 && inp & B.JUMP && !p.ground && p.vy > -2.6) { p.vy = approach(p.vy, -2.6, 0.55); p.jet--; if (s.tick % 3 === 0) emit(s, 'jet', p.x - p.face * 4, p.y - 4); }
   }
-  if (p.mech > 0) smash(s, p);
+  if (p.mech > 0) {
+    smash(s,p);
+    if(s.job?.mode==='dig' && (inp & B.MELEE)) {
+      const down=!!(inp & B.D), tx=Math.floor(p.x/TS), ty=Math.floor((p.y-1)/TS);
+      for(let i=-1;i<=1;i++) for(let n=1;n<=2;n++) damageTile(s,tx+(down?i:n*p.face),ty+(down?n:i-1),9,'crush',p.slot);
+    }
+  }
   // Buried by debris: break the tile around the hero, or rise out of bedrock.
   else if (solidPx(s, p.x, p.y - 7)) { const ex = Math.floor(p.x / TS), ey = Math.floor((p.y - 7) / TS); damageTile(s, ex, ey, 99, 'crush', p.slot); if (solidPx(s, p.x, p.y - 7)) { p.y -= 2; p.vy = 0; } }
   const wasAir = !p.ground, fv = p.vy;
@@ -213,6 +220,17 @@ function special(s: State, p: Player, inp: number): void {
   const x = p.x + p.face * 6, y = p.y - 9, up = !!(inp & B.U), f = p.face, own = p.slot;
   const toss = (k: string, vx: number, vy: number) => shoot(s, k, x, y, f * vx + p.vx * 0.4, up ? vy - 2.2 : vy, own);
   switch (h.spec) {
+    case 'brace': {
+      const ty=Math.floor((p.y-1)/TS);
+      for(let i=1;i<=6;i++) {
+        const tx=Math.floor(p.x/TS)+i*f, at=ty*s.W+tx;
+        if(tx>=0&&tx<s.W&&ty>=0&&ty<s.H&&!s.t[at]) { s.t[at]=T.PLANK; s.hp[at]=MATS[T.PLANK].hp; }
+      }
+      break;
+    }
+    case 'bore':
+      for(let i=-1;i<=1;i++) for(let j=0;j<6;j++) damageTile(s,Math.floor(p.x/TS)+i,Math.floor(p.y/TS)+j,12,'crush',own);
+      break;
     case 'dynamite': toss('dynamite', 3.6, -2.8); break;
     case 'rockets': for (let i = 0; i < 6; i++) shoot(s, 'rocketlet', p.x - f * 4, p.y - 12, f * (2.2 + i * 0.35), -3.4 + i * 0.75, own); p.vx -= f * 2; break;
     case 'emp':

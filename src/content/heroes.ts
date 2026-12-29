@@ -34,6 +34,11 @@ export const HEROES: HeroDef[] = [
     'fast', 'Eager', 'Runs 25 percent faster and jumps higher', 2.7, 5.6, '#e8b06a'),
 ];
 export const HERO: Record<string, HeroDef> = Object.fromEntries(HEROES.map((x) => [x.id, x]));
+// Dockworkers have their own loadouts outside the campaign roster.
+HERO.pip=h('pip','Pip Rafter','Crane operator','Mind the load.','buzz','brace','Safety Deck',5,'Build a temporary route of planks ahead',
+  'armor','Steel Toes','Survive the first hit of each life',2.1,5.2,'#60ebd1');
+HERO.etta=h('etta','Etta Core','Boring engineer','Going down.','flame','bore','Core Sample',6,'Bore a deep shaft beneath your boots',
+  'digger','Wide Chisel','Melee digs through several tiles',2.15,5.3,'#ff9966');
 export const START_HEROES = ['mags', 'ton', 'sparks'];
 
 export const PERKS: Record<string, { name: string; desc: string }> = {

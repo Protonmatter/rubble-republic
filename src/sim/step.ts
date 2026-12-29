@@ -2,6 +2,7 @@
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
 import { B, emit, type Mods, type Prop, type Rules, type State } from './state.ts';
+import { levelFor, RUSH, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
 import { settle, stepFires, stepGroups, stepRegrow } from './world.ts';
 import { hitPlayer, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
@@ -35,7 +36,7 @@ function statsOf({saved,revives,deaths,wipes,rubble,largest,contract,assisted}: 
 
 export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: number[] = []): State {
   const s: State = {
-    ...emptyStats, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
+    ...emptyStats, job:null, homeRules:rules, runTicks:0, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
     W: 0, H: 0, t: new Uint8Array(0), hp: new Uint8Array(0), bg: new Uint8Array(0), players: [0, 1, 2, 3].map(newPlayer), ents: [], shots: [], picks: [], props: [], groups: [], fires: [], blasts: [], plats: [],
     dq: [], regrow: [], goal: '', need: 0, done: 0, goalDone: false, timer: 0, bossOn: false, outT: 0, sx: 0, sy: 0, ex: 0, ey: 0, cp: -1, cpx: 0, cpy: 0,
     chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0,
@@ -45,11 +46,15 @@ export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: num
 }
 
 export function buildLevel(id: number): Builder { return LEVELS[id](); }
-const AFTER = new Map<number, Chaser | null>();
+export function startJob(s:State,job:Job):void {
+  s.job=job; s.seed=job.seed; s.runTicks=0;
+  s.rules=job.mode==='weekly'?{...DEFAULT_RULES,lock:true}:s.homeRules;
+  loadMission(s,job.mission);
+}
 
 export function loadMission(s: State, id: number, cp = -1): void {
-  const b = buildLevel(id);
-  AFTER.set(id, b.after);
+  if (!id) { s.job=null; s.rules=s.homeRules; s.runTicks=0; }
+  const b = levelFor(id,s.job);
   Object.assign(s, emptyStats);
   s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
   s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
@@ -77,7 +82,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
   for (const p of s.players) if (p.on) {
     const {slot, joined, bot, start, perk, hat, score} = p;
     Object.assign(p,newPlayer(slot),{joined,bot,start,perk,hat,score,on:true});
-    setHero(p, p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
+    setHero(p, s.job?.hero || p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
     p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 ? 0 : p.score; p.prev = 0xffff;
     spawnPlayer(s, p, s.cpx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11, s.cpy); i++;
   }
@@ -106,12 +111,12 @@ export function applyCmd(s: State, c: Cmd): void {
     p.joined = s.tick; p.on = true; p.bot = !!c.bot; if (p.bot) s.assisted = true;
     p.start = c.hero && HERO[c.hero] && heroesFor(s.cleared).includes(c.hero) ? c.hero : 'mags';
     p.hat = c.hat && hatsFor(s.cleared).includes(c.hat) ? c.hat : 0;
-    setHero(p, p.start); p.lives = s.phase === 'hub' ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives;
+    setHero(p, s.job?.hero || p.start); p.lives = s.phase === 'hub' ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives;
     const m = s.players.find((q) => q.on && q.alive && q !== p && !q.out);
     if (s.phase !== 'cut') spawnPlayer(s, p, m ? m.x : s.cpx, m ? m.y : s.cpy);
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
   } else if (c.c === 'leave') { const p = s.players[c.slot]; if (p.on) emit(s, 'left', p.x, p.y - 20, { slot: c.slot }); s.players[c.slot] = newPlayer(c.slot); }
-  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (c.m >= 1 && c.m <= 32 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 32 : 0)) launch(s, c.m); }
+  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 32 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 32 : 0)) launch(s, c.m); }
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }
 
@@ -139,7 +144,7 @@ function restart(s: State): void {
   s.goalDone = true;
   if (s.goal === 'boss') s.ents = s.ents.filter(e => !ENEMIES[e.k].boss);
   addShip(s);
-  setChaser(s, AFTER.get(s.mission) ?? null);
+  setChaser(s, levelFor(s.mission,s.job).after);
 }
 
 export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
@@ -188,7 +193,9 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
   for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', -1, 0); }
   for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
-    s.contract = true; o.hp = 0; o.on = true; emit(s,'planted',o.x,o.y);
+    s.contract = s.goal !== 'demolition' || s.saved===2;
+    if(s.goal==='demolition') s.done++;
+    o.hp = 0; o.on = true; emit(s,'planted',o.x,o.y);
   }
   for (const o of s.props) if ((o.k === 'barrel' || o.k === 'gas' || o.k === 'crate') && over(o.x, o.y, o.w, o.h)) o.hp = 0;
 }
@@ -229,15 +236,19 @@ function stepGoal(s: State): void {
     else if (s.goal === 'survive') s.done = Math.min(s.need, Math.floor(s.timer / 60));
     if (s.goal !== 'escape' && s.done >= s.need) {
       s.goalDone = true; addShip(s); emit(s, 'goal', s.ex, s.ey);
-      const a = AFTER.get(s.mission) ?? (AFTER.has(s.mission) ? null : buildLevel(s.mission).after);
+      const a = levelFor(s.mission,s.job).after;
       if (a) setChaser(s, a);
       if (s.goal === 'survive') for (const e of s.ents) e.lost = 0;
     }
   }
-  if (s.mission > 3) s.contract = [s.rubble >= 30, s.wipes === 0, s.largest >= 12][s.mission % 3];
+  if (s.job?.mode==='dig') s.contract = s.saved===2;
+  else if (s.job?.mode==='rush'||s.job?.mode==='survival') s.contract=!s.wipes;
+  else if (s.job?.mode==='yard') s.contract=false;
+  else if (s.mission === 4) s.contract = !s.props.some(o=>o.k==='cap');
+  else if (s.mission > 3 && s.goal!=='demolition') s.contract = [s.rubble >= 30, s.wipes === 0, s.largest >= 12][s.mission % 3];
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
-      s.result = {...statsOf(s), diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time,
+      s.result = {...statsOf(s), operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
         crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills}) => ({slot, joined, hero, bot, rescues, deaths, kills}))};
       s.tally = on.reduce((a, p) => a + p.score, 0); for (const p of on) if (!p.alive || !p.out) p.out = true; emit(s, 'won', s.ex, s.ey); return; }
   }
@@ -270,10 +281,19 @@ function stepHub(s: State): void {
 
 function stepWon(s: State, pressed: number): void {
   s.pt++;
-  if (s.pt === 1 && !s.cleared.includes(s.mission)) { s.cleared = [...s.cleared, s.mission].sort((a, b) => a - b); emit(s, 'unlock', 0, 0, { m: s.mission }); }
+  if (!s.job && s.pt === 1 && !s.cleared.includes(s.mission)) { s.cleared = [...s.cleared, s.mission].sort((a, b) => a - b); emit(s, 'unlock', 0, 0, { m: s.mission }); }
   if (s.pt < 100) return;
   const go = pressed & (B.JUMP | B.FIRE), hub = pressed & (B.MELEE | B.SPEC);
   if (!go && !hub && s.pt < 1500) return;
+  if (s.job) {
+    const nextBoss=RUSH[RUSH.indexOf(s.mission)+1];
+    if (hub || s.job.mode!=='rush' || !nextBoss) return loadMission(s,0);
+    const total=statsOf(s);
+    s.runTicks+=s.time;
+    loadMission(s,nextBoss);
+    Object.assign(s,total);
+    return;
+  }
   const next = hub || s.mission >= 32 ? 0 : s.mission + 1;
   if (SCENES[`post${s.mission}`]) startCut(s, `post${s.mission}`, next); else launch(s, next);
 }

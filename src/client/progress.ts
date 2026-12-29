@@ -26,10 +26,11 @@ export function workers(book:Book):number {
 }
 export function award(profile:{book:Book;cleared:number[]},f:Finish,slot:number,joined:number):boolean {
   const who=f.crew.find(p=>p.slot===slot&&p.joined===joined&&!p.bot);
-  if(!who) return false;
-  const {book,cleared}=profile, key=recordKey(f.mission,f.diff,f.assisted), old=book.runs[key];
+  if(!who||f.operation==='yard'||(f.operation==='rush'&&f.mission!==32)) return false;
+  const {book,cleared}=profile, key=recordKey(f.operation||f.mission,f.diff,f.assisted), old=book.runs[key];
   book.runs[key]={best:Math.min(old?.best??Infinity,f.elapsed),rescued:Math.max(old?.rescued??0,f.saved),
     medal:Math.max(old?.medal??0,medal(f)),contract:f.contract||!!old?.contract};
+  if(f.operation) return true;
   if(!cleared.includes(f.mission)) profile.cleared=[...cleared,f.mission].sort((a,b)=>a-b);
   book.mastery[who.hero]=(book.mastery[who.hero]??0)+1;
   return true;

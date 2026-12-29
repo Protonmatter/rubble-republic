@@ -19,6 +19,8 @@ interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
 
 export class Renderer {
   cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
+  workers=0;
+  mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
   private composite = mk(640,360);
   views:number[]=[];
@@ -74,6 +76,7 @@ export class Renderer {
     const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k);
     this.back(s, ox, oy);
     this.tiles(s, ox, oy);
+    if(!s.mission) this.workshops(ox,oy,f);
     this.liquids(s, ox, oy, f);
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
     for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') { c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
@@ -93,6 +96,22 @@ export class Renderer {
   back(s: State | null, ox: number, oy: number, biome = this.biome): void {
     const c = this.c, h = s ? s.H * TS : 360, low = s ? Math.max(-40, Math.min(40, (h - this.vh - oy) * 0.08)) : 0;
     for (let l = 0; l < 4; l++) { const im = bg(biome, l); if (!im) continue; const p = [0, 0.12, 0.26, 0.44][l], w = 640 * this.zoom, x = -(((ox * p) % w) + w) % w, y = l ? low * p * 3 : 0; for (let i = 0; i < 2; i++) c.drawImage(im, Math.round(x + i * w), Math.round(y), w + 1, this.vh + (l ? 40 : 1)); }
+  }
+  private workshops(ox:number,oy:number,f:number):void {
+    const c=this.c;
+    ['TOOLS','CLINIC','CANTEEN'].forEach((name,i)=>{
+      const x=864+i*98-ox, y=262-oy, goal=[1,4,8][i], open=this.workers>=goal;
+      c.fillStyle='#17111f'; c.fillRect(x,y-38,88,40);
+      c.fillStyle=open?'#65435d':'#342540'; c.fillRect(x+2,y-36,84,32);
+      c.fillStyle=open?['#ff9d2e','#7dff8a','#66c4ff'][i]:'#60516a';
+      c.fillRect(x-2,y-44,92,5); c.fillRect(x-2,y-2,92,4);
+      for(let j=0;j<5;j++) c.fillRect(x+j*18,y-39,9,5);
+      if(open) {
+        spr(c,'h/'+['pip','doc','etta'][i]+'/'+((f>>5)&1),x+3,y-32);
+        spr(c,['w/buzz','i/shield','i/life'][i],x+50,y-18);
+      }
+      text(c,open?name:goal+' SAVED',x+53,y-29,open?'#fff3e0':'#b3a3bf',1,.5);
+    });
   }
   private tiles(s: State, ox: number, oy: number): void {
     const px = CH * TS, x0 = Math.floor(ox / px), x1 = Math.floor((ox + this.vw) / px), y0 = Math.floor(oy / px), y1 = Math.floor((oy + this.vh) / px), W = s.W, H = s.H; let budget = 5;
@@ -141,6 +160,16 @@ export class Renderer {
       const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 30 + (fr === 1 || fr === 3 ? 1 : 0), fl);
       if (!p.climb && !p.wall && p.melT <= 6 && p.taunt <= 0) { const w = p.gun || HERO[p.hero].weapon, kick = p.shotT > 3 ? -2 : 0; spr(c, `w/${w}`, X + (fl ? -22 - kick : -6 + kick), Y - 15 + (fr === 1 ? 1 : 0), fl); }
       c.globalAlpha = 1;
+    }
+    if (slots.includes(p.slot) && this.mastery[p.hero]>=3) {
+      c.fillStyle='#ffd23f';
+      for(let k=-4;k<=4;k++) c.fillRect(Math.round(X)+k,Math.round(Y)-32-Math.abs(k),1,3);
+    }
+    if(p.mech && s.job?.mode==='dig') {
+      c.fillStyle='#17111f';c.fillRect(X-18,Y-9,36,9);
+      c.fillStyle='#ffc044';
+      for(let j=0;j<4;j++) c.fillRect(X-16+j*9,Y-7,5,5);
+      for(let j=0;j<6;j++) c.fillRect(X+(16+j*2)*p.face,Y-22+j,2,12-2*j);
     }
     if (p.shield) { c.strokeStyle = p.shieldT > 0 && p.shieldT < 90 && (f >> 2) % 2 ? '#ffffff' : '#ffb13d'; c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); c.arc(X, Y - 9, 14 + Math.sin(f * 0.15), 0, 6.283); c.stroke(); c.globalAlpha = 1; }
     if (p.jet > 0) { c.fillStyle = '#c4562e'; c.fillRect(Math.round(X - p.face * 8 - 2), Math.round(Y - 14), 4, 8); }

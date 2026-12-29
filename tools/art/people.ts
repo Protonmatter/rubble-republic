@@ -6,6 +6,10 @@ const SK = { a: '#e8b088', b: '#8a5638', c: '#c98a5e', d: '#f2c9a4', e: '#5f3a28
 const P = (skin: string, hair: string, hat: string, c2 = '#ffffff'): Pal => ({ s: skin, S: dk(skin, 0.28), h: hair, H: dk(hair, 0.4), c: hat, C: dk(hat, 0.35), l: lt(hat, 0.45), d: c2, D: dk(c2, 0.35), e: '#1b1426', w: '#f6f3ea', g: '#6fe3ff', G: '#2a88b8', k: '#241c30', m: '#aab4c4', M: '#66708a', r: '#e5383b', y: '#ffd23f' });
 
 export const HERO_LOOK: Record<string, Look> = {
+  pip: { pal: P(SK.b, '#201b38', '#48d6c4'), top: '#307b88', stripe: '#a3ffdd', pants: '#34577a', boots: '#4b384a', glove: '#ffc750', head: [
+    '..yy..yy....', '.ycllcccCy..', '.ycckggkcC..', '.CCCCCCCCCC.', '.hssssssss..', 'hhsswesswe..', '.hssssssss..', '.hhhSwwShh..', '..hhhhhhh...'] },
+  etta: { pal: P(SK.c, '#6a2636', '#fc7242'), top: '#ad3348', stripe: '#ffcc7e', pants: '#432242', boots: '#20172a', glove: '#ffe4c8', head: [
+    '.h..cccc....', 'hhclllcccC..', '.hccyyyycc..', 'hhCCCCCCCCCC', 'hhsGggGGggG.', 'hhsGGGGGGGG.', 'hhssssssss..', 'h.hssSwwss..', '...SssssS...'] },
   mags: { pal: P(SK.a, '#7a3b1e', '#ff9d2e'), top: '#ff9d2e', stripe: '#fff3a0', pants: '#46506b', boots: '#6b3f22', glove: '#d8c49a', head: [
     '....llcc....', '..lcccccc...', '.lccccccccc.', '.CCCCCCCCCCC', '.hhsssssss..', 'hhhsswesswe.', 'hhhsssssss..', '.hhsssSSss..', '..hSssssS...'] },
   ton: { pal: P(SK.b, '#1d1620', '#4fb0ff'), top: '#3b82c4', stripe: '#d8ecff', pants: '#2f3547', boots: '#20242f', glove: '#b8c4d8', bulk: 2, head: [

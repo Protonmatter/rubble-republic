@@ -1,4 +1,5 @@
 export function contractName(id: number): string {
+  if (id === 4) return 'Free every worker';
   if (id === 1) return 'Free a worker';
   if (id === 2) return 'Drop the tower on the booth';
   if (id === 3) return 'Save the worker below bridge 1';

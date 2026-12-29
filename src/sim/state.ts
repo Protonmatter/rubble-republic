@@ -33,6 +33,7 @@ interface Stats {
   saved: number; revives: number; deaths: number; wipes: number; rubble: number; largest: number; contract: boolean; assisted: boolean;
 }
 export interface Finish extends Stats {
+  operation: string;
   diff: number;
   tick: number; mission: number; elapsed: number;
   crew: { slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
@@ -41,6 +42,7 @@ export interface State extends HasRng, Stats {
   rescuedIds: number[];
   // Completed results are replaced as a whole so rollback snapshots can share them.
   result: Finish | null;
+  job: import('../content/operations.ts').Job | null; homeRules: Rules; runTicks: number;
   tick: number; seed: number; mission: number; phase: 'hub' | 'cut' | 'play' | 'won' | 'lost'; pt: number;
   cutId: string; cutLine: number; cutT: number; cutThen: number;
   W: number; H: number; t: Uint8Array; hp: Uint8Array; bg: Uint8Array;

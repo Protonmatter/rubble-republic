@@ -76,7 +76,7 @@ export class Fx {
       case 'bossin': this.big(ENEMIES[String(e.k)].name, ENEMIES[String(e.k)].intro ?? ''); this.kick(6, 0); break;
       case 'phase': this.kick(7, 0); this.rings.push({ x: e.x, y: e.y, t: 0, r: 120, c: '#ff4060' }); break;
       case 'goal': this.big('JOB DONE', 'GET TO THE DROPSHIP'); break;
-      case 'lost': this.big('CREW DOWN', 'Back to the last flag'); break;
+      case 'lost': this.big('CREW DOWN', s.cp>=0?'Back to the last flag':'Restarting from the start'); break;
       case 'stomp': this.kick(2, d); this.burst(e.x, e.y, 6, 2, ['#fff'], 1.6, 14); break;
       case 'jumpfx': break;
     }
