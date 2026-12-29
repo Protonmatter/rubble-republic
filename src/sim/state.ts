@@ -19,6 +19,8 @@ export interface Enemy extends Body {
   froz: number; stun: number; burn: number; cloak: boolean; down: number; a: number; b: number; hurt: number; src: number;
   /** Panic ticks and direction, ticks left in the air after a throw, who threw it, and the carrier's slot plus one. */
   fear: number; run: number; toss: number; by: number; held: number;
+  /** One of the people a hunt mission is about. */
+  mark: boolean;
 }
 export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }

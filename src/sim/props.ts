@@ -56,9 +56,9 @@ export function stepProps(s: State): void {
         break;
       case 'spire': {
         fall(s, o);
-        if (o.on) { if (o.t > 0 && --o.t % 9 === 0) emit(s, 'boom', o.x + (rnd(s) - 0.5) * 30, o.y - rnd(s) * 90, { r: 20 }); break; }
+        if (o.on) { if (o.t === 1) topple(s, o); if (o.t > 0 && --o.t % 9 === 0 && o.t > 40) emit(s, 'boom', o.x + (rnd(s) - 0.5) * 30, o.y - rnd(s) * 90, { r: 20 }); break; }
         const p = s.players.find((q) => near(q, o, 22, 40) && q.ground);
-        if (p) { p.work = 2; o.n += fast(p); if (o.n % 10 === 0) emit(s, 'tick', o.x, o.y - 10); if (o.n >= 80) { o.on = true; o.t = 90; s.done++; p.score += 200; emit(s, 'planted', o.x, o.y - 40); } }
+        if (p) { p.work = 2; o.n += fast(p); if (o.n % 10 === 0) emit(s, 'tick', o.x, o.y - 10); if (o.n >= 80) { o.on = true; o.s = p.x > o.x ? 'L' : 'R'; o.t = 90; s.done++; p.score += 200; emit(s, 'planted', o.x, o.y - 40); } }
         else if (o.n > 0) o.n--;
         break;
       }
@@ -129,11 +129,18 @@ export function stepProps(s: State): void {
   s.props = s.props.filter((o) => o.hp > 0);
 }
 
+/** A charged spire falls away from whoever planted the charge and hits like the tower it is. */
+function topple(s: State, o: Prop): void {
+  const d = o.s === 'L' ? -1 : 1;
+  for (let i = 1; i < 5; i++) s.blasts.push({ x: o.x + d * i * 22, y: o.y - 8, r: 32, d: 8, own: 9, t: i * 2 });
+  emit(s, 'crash', o.x + d * 50, o.y - 8, { n: 70, v: 6 }); scare(s, o.x, o.y, 320, 160); freeze(s, 5);
+}
 /** A crate on a rope. t is the rope length, h the crate. Falls through weak floors. */
 function load(s: State, o: Prop): void {
   if (!o.on) { if (!o.ground && o.t > 0 && !solidPx(s, o.x, o.y - o.h - o.t - 4)) { o.on = true; emit(s, 'snap', o.x, o.y - o.h - 6); } return; }
   o.vy = Math.min(o.vy + 0.34 * s.mods.grav, 8.5); o.y += o.vy;
   if (o.vy > 1.5) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y + 3, 'crush', 14, o.n);
+  if (o.vy > 1.5) for (const e of s.ents) { const d = ENEMIES[e.k]; if (d.boss && e.hurt <= 0 && Math.abs(e.x - o.x) < (d.w + o.w) / 2 && o.y > e.y - d.h && o.y - o.h < e.y) { hurtEnemy(s, e, 22, 'crush', o.n >= 0 && o.n < 4 ? o.n : -1, 0); o.vy = Math.min(o.vy, 2); o.hp = 0; emit(s, 'crash', o.x, o.y - 10, { n: 18, v: 4 }); freeze(s, 4); return; } }
   for (const q of s.props) if (q !== o && q.hp > 0 && Math.abs(q.x - o.x) < (q.w + o.w) / 2 && q.y > o.y - o.h && q.y - q.h < o.y) hitProp(s, q, 20, o.n);
   const ty = Math.floor((o.y + 1) / TS), a = Math.floor((o.x - o.w / 2 + 2) / TS), b = Math.floor((o.x + o.w / 2 - 2) / TS);
   let hard = false, hit = false;
@@ -160,6 +167,7 @@ function tank(s: State, o: Prop): void {
 /** A bundle of pipes. Once loose it flattens enemies, never the crew. */
 function roller(s: State, o: Prop): void {
   if (!o.on) { fall(s, o); return; }
+  if (o.t === 260) { const drop = (f: number) => { let n = 0; while (n < 5 && !solidPx(s, o.x + f * 34, o.y + 3 + n * TS)) n++; return n; }, l = drop(-1), r = drop(1); if (l !== r) o.vx = r > l ? 1.2 : -1.2; } // Downhill, if there is one.
   const d = sign(o.vx) || 1; o.vx = approach(o.vx, d * 3.3, 0.09);
   const vx = o.vx, v = o.vy; body(s, o, 22, 20);
   for (const e of s.ents) { const f = ENEMIES[e.k]; if (e.hp > 0 && Math.abs(e.x - o.x) < f.w / 2 + 11 && e.y > o.y - 22 && e.y - f.h < o.y && e.hurt <= 0) { hurtEnemy(s, e, f.boss ? 4 : 9, 'crush', o.n >= 0 && o.n < 4 ? o.n : -1, d); emit(s, 'smack', e.x, e.y - 8); } }
@@ -179,7 +187,9 @@ function fall(s: State, o: Prop, fr = 1): void { if (o.vx) o.vx = approach(o.vx,
 
 function cart(s: State, o: Prop): void {
   const p = s.players.find((q) => q.on && q.alive && Math.abs(q.x - o.x) < 130 && Math.abs(q.y - o.y) < 90);
-  const foe = s.ents.some((e) => e.hp > 0 && Math.abs(e.x - o.x) < 34 && Math.abs(e.y - o.y) < 24);
+  // Temps and porters get bowled over. Everybody else stops the cart.
+  if (o.vx > 0.4) for (const e of s.ents) if (ENEMIES[e.k].fear === 1 && e.k !== 'medic' && e.hp > 0 && !e.held && e.toss <= 0 && e.x > o.x - 6 && e.x - o.x < 24 && Math.abs(e.y - o.y) < 24) { e.toss = 60; e.by = p?.slot ?? -1; e.vx = 3.4; e.vy = -3.6; e.ground = false; emit(s, 'smack', e.x, e.y - 8); }
+  const foe = s.ents.some((e) => e.hp > 0 && e.toss <= 0 && !(ENEMIES[e.k].fear === 1 && e.k !== 'medic') && Math.abs(e.x - o.x) < 34 && Math.abs(e.y - o.y) < 24);
   o.vx = approach(o.vx, p && !foe ? 0.85 : 0, 0.05);
   o.on = !!p && !foe;
   const v = o.vx, x0 = o.x;

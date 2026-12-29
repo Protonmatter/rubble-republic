@@ -252,6 +252,11 @@ function shove(s: State, i: number, tip: number): boolean {
   detach(s, q, tip, ...corner(s, q, tip, y1), 1);
   return true;
 }
+/** A chasing machine knocks structures over in front of itself. */
+export function flatten(s: State, x: number, dir: number): void {
+  if (x < 1 || x >= s.W - 1) return;
+  for (let y = 0; y < s.H - 1; y++) { const i = y * s.W + x; if (BUILT[s.t[i]] && !paved(s, i) && !shove(s, i, dir)) damageTile(s, x, y, 99, 'crush', -1); }
+}
 /** Removes the scaffold drawn behind a structure that is gone. The array is shared with snapshots, so it is replaced. */
 function strip(s: State, cells: number[]): void {
   const lo = new Map<number, number>(), hi = new Map<number, number>();

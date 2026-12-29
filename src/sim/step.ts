@@ -4,7 +4,7 @@ import { MATS, SOLID, T } from './tiles.ts';
 import { B, emit, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
 import { levelFor, RUSH, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
-import { settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
+import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
 import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
 import { newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
 import { spawnEnemy, stepEnemies } from './enemies.ts';
@@ -82,7 +82,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
     s.props.push(o);
   }
   if (b.goal === 'escape') addShip(s);
-  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); if (ENEMIES[e.k].boss) o.t = 60; }
+  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) o.t = 60; }
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
@@ -145,6 +145,7 @@ function restart(s: State): void {
     return !!old || !['cap','key','gate','target','booth'].includes(o.k);
   });
   if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
+  if (s.goal === 'hunt') s.ents = s.ents.filter(e => !e.mark || ents.some(old => old.id === e.id && old.hp > 0));
   s.done = done;
   if (!goalDone) return;
   s.goalDone = true;
@@ -255,6 +256,7 @@ function stepGoal(s: State): void {
   if (!s.goalDone) {
     if (s.goal === 'boss') { if (s.bossOn && !s.ents.some((e) => ENEMIES[e.k].boss && e.hp > 0)) s.done = s.need; }
     else if (s.goal === 'nests') s.done = s.need - s.ents.filter((e) => e.k === 'nest').length;
+    else if (s.goal === 'hunt') s.done = s.need - s.ents.filter((e) => e.mark && e.hp > 0).length;
     else if (s.goal === 'survive') s.done = Math.min(s.need, Math.floor(s.timer / 60));
     if (s.goal !== 'escape' && s.done >= s.need) {
       s.goalDone = true; addShip(s); emit(s, 'goal', s.ex, s.ey);
@@ -291,6 +293,7 @@ function stepChaser(s: State): void {
   const hit = (x: number, y: number) => (up ? y > s.chP + 6 : d > 0 ? x < s.chP - 4 : x > s.chP + 4);
   for (const p of live) if (hit(p.x, p.y)) { p.inv = 0; killPlayer(s, p, s.chK === 'acid' ? 'acid' : s.chK === 'lava' ? 'fire' : 'crush'); }
   for (const e of s.ents) if (!ENEMIES[e.k].boss && hit(e.x, e.y)) e.hp = 0;
+  if (!up && s.tick % 6 === 0) flatten(s, Math.floor(s.chP / TS), d);
   s.ents = s.ents.filter((e) => e.hp > 0);
 }
 

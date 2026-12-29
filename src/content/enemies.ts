@@ -11,6 +11,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   porter: { name: 'Gas Porter', hp: 2, w: 11, h: 16, ai: 'walker', spd: 0.7, shot: 'epellet', rate: 170, burst: 1, range: 120, react: 50, fear: 1, light: true, score: 15 },
   guard: { name: 'Car Park Guard', hp: 3, w: 10, h: 16, ai: 'walker', spd: 0.9, shot: 'ebullet', rate: 70, burst: 2, range: 190, react: 34, fear: 0.8, light: true, score: 10 },
   lobber: { name: 'Lobber', hp: 3, w: 10, h: 16, ai: 'thrower', spd: 0.8, shot: 'egrenade', rate: 110, range: 170, react: 36, fear: 0.8, light: true, score: 15 },
+  landlord: { name: 'Absentee Landlord', hp: 9, w: 11, h: 17, ai: 'walker', spd: 1.0, shot: 'ebullet', rate: 84, burst: 3, range: 200, react: 40, fear: 0.5, light: true, score: 100 },
   bomber: { name: 'Overachiever', hp: 2, w: 10, h: 16, ai: 'bomber', spd: 2.0, react: 22, range: 220, light: true, score: 15 },
   shield: { name: 'Riot Clerk', hp: 6, w: 12, h: 17, ai: 'shield', spd: 0.7, shot: 'epellet', rate: 90, burst: 1, range: 110, react: 34, score: 25 },
   hound: { name: 'Audit Hound', hp: 2, w: 16, h: 11, ai: 'rush', spd: 2.3, react: 18, range: 240, contact: true, light: true, score: 15 },
