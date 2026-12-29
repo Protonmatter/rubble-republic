@@ -118,11 +118,13 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   const settled = p.ground || p.climb || p.wall !== 0;
   const og = m.goal % s.W, moved = m.goal < 0 || Math.abs(og - gx) + Math.abs((m.goal - og) / s.W - gy) > 2;
   if (settled && (!m.path || s.tick - m.at > (s.goal === 'boss' ? 60 : 240) || moved)) { m.path = plan(s, cx, cy, gx, gy, reach, m.salt);
-    const n = m.path ? m.path.length : 9999; if (n < m.best - 3 || Math.abs(m.gkey - gk) > 3) { m.best = n; m.bestAt = s.tick; m.gkey = gk; } else if (s.tick - m.bestAt > 900) { m.salt = (m.salt * 31 + 17) & 0xffff; m.best = n; m.bestAt = s.tick; } m.i = 0; m.at = s.tick; m.goal = gk; if (!m.path) m.fail++; }
+    const n = m.path ? m.path.length : 9999; if (n < m.best - 3 || Math.abs(m.gkey - gk) > 3) { m.best = n; m.bestAt = s.tick; m.gkey = gk; } else if (s.tick - m.bestAt > 900) { m.salt = (m.salt * 31 + 17) & 0xffff; m.best = n; m.bestAt = s.tick; if (s.goal !== 'survive' || s.goalDone) { m.wig = 90; m.wigD = sign((gk % s.W) - (cell % s.W)) || 1; m.path = null; } } m.i = 0; m.at = s.tick; m.goal = gk; if (!m.path && m.wig <= 0) m.fail++; }
   const arrived = Math.abs(cx - gx) <= reach && Math.abs(cy - gy) <= 1;
   const plat = p.plat ? s.plats.find((q) => q.id === p.plat) : undefined;
+  // Bouncing on a cap never settles, so the route goes stale. Walk off it and think again.
+  if (m.path && m.wig <= 0 && s.tick - m.at > 420 && !plat && p.alive) { m.wig = 60; m.wigD = roll(m) < 0.6 ? sign(gx - cx) || 1 : -(sign(gx - cx) || 1); m.path = null; m.at = s.tick; }
   if (m.wig > 0) {
-    m.wig--; inp |= m.wigD > 0 ? B.R : B.L; if (m.wig % 14 < 9) inp |= B.JUMP; if (m.wig % 18 === 0) inp |= B.MELEE; if (roll(m) < 0.3) inp |= B.FIRE;
+    m.wig--; inp |= m.wigD > 0 ? B.R : B.L; if (m.wig % 14 < 9) inp |= B.JUMP; if (m.wig % 18 === 0) inp |= B.MELEE; if (roll(m) < (m.wig > 40 ? 0.8 : 0.3)) inp |= B.FIRE;
   } else if (m.stuck > 110 && !(arrived || plat || s.goal === 'survive' || (s.goal === 'escort' && !s.goalDone && s.props.some((o) => o.k === 'cart' && o.on)))) { m.stuck = 0; m.wig = 26 + Math.floor(roll(m) * 26); m.wigD = roll(m) < 0.5 ? -1 : 1; m.path = null; }
   else if (m.path && !(arrived && s.goal !== 'boss' && Math.abs(p.x - gx * TS - 8) < 8)) {
     const path = m.path;

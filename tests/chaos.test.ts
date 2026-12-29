@@ -88,3 +88,15 @@ test('all of it survives rollback, late join and the same inputs', () => {
   }
   assert.ok(tips > 0, 'a structure toppled during the run');
 });
+
+test('a target broken by its own fall, or hit after its turn, still counts', () => {
+  const s = wide();
+  const prop = (k: string, x: number, y: number, h = 24) => { const o = { id: s.nid++, k, x, y, vx: 0, vy: 0, ground: false, plat: 0, t: 0, hp: 14, n: 0, w: 30, h, s: '', on: false }; s.props.push(o); return o; };
+  s.goal = 'targets'; s.need = 3; s.done = 0;
+  s.goalDone = false; prop('target', 400, 100); run(s, 90);
+  assert.equal(s.done, 1, 'broken by the fall');
+  // The billboard comes first in the list, so the stone load crushes it after its turn.
+  const t = prop('target', 800, 400), l = prop('load', 800, 200); l.s = 'stone'; l.on = true;
+  run(s, 200);
+  assert.ok(!s.props.includes(t)); assert.equal(s.done, 2, 'crushed by a later prop');
+});

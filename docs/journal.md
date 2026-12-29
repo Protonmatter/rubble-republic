@@ -68,3 +68,35 @@ The [implementation plan](superpowers/plans/2026-12-29-demolition-playtest.md) r
 - Two packaged Linux x64 instances joined the same room. Leaving the built-in server closed the session and returned the guest to the title. The five other native platforms still need their matrix runs.
 - A clean Docker build failed during the npm install step here. Mounting the local package cache for an offline install allowed the same build and runtime to be tested. The health endpoint initially worked while root-owned assets returned 404 under the unprivileged server. The runtime now grants read access. The page, script, stylesheet, atlas and font all returned 200.
 - Both workflow files were parsed locally. Tagged builds now stage artifacts before the six native checks. Only the final publish job has write permission. GitHub Actions, real internet sessions, hardware input, listening tests and human playtests remain outstanding.
+
+## 2026-12-29 weight and chaos
+
+The [design](superpowers/specs/2026-12-29-weight-and-chaos-design.md) answers the note that shooting, reactions, impact, levels and chain reactions felt flat.
+
+What changed:
+
+- **Structures topple.** Cut the feet on one side and the whole thing turns about the last foot, sweeps through what is in the way and sets off the next one.
+- **Chain props.** Loads on ropes, gas tanks that jet before they blow, pipe racks that roll, and a survey spire that falls after its charge.
+- **People react.** Staff panic, trip, get thrown and hit each other. Office temps, porters and landlords are new.
+- **Fourteen melees**, each with its own tool, reach and effect. Hold to lift, let go to throw.
+- **Every mission** has a set piece, a crowd and, in several, a different goal. Mission 7 is now a hunt.
+- **Picture.** Closer camera with look-ahead, distinct outlines for every hero and enemy, tumbling bodies, blood and soot that stay on the tiles, tracers, bigger muzzle flashes and explosions, camera punch, furniture and plants.
+- **Interface.** Hero cards, drawn site plans, goal wording that names the thing to break, and a lower-profile mission banner.
+
+Bugs found on the way:
+
+- A billboard that broke by falling, or was hit late in a tick, vanished without being counted. That could leave a mission impossible to finish. Fixed, with a test.
+- Only the first local player earned hero mastery on a shared screen. Fixed, with a test.
+- Loose ceilings killed heroes who merely touched them. A straight fall must now drop 13 px first.
+- The bot followed stale routes while bouncing on a cap. It now walks off and replans.
+- Mission 19 asked for near-perfect jumps between its rest pylons. They are wider and closer, and three drones and a sniper are gone.
+
+Measured on the build container:
+
+- 115 tests pass. The bot finishes 32 of 32 missions at the CI settings, each on the first try.
+- Normal with 3 lives, one bot, three seeds: 27, 24 and 26 of 32 on the first try. After four tries each seed missed one mission (21, 30 and 28). Two bots: 28 first time, all 32 within four tries.
+- A step takes 0.15 ms or less at the 99th percentile. Rare single steps reach 20 to 35 ms with four processes running.
+- In Chromium with software rendering, a three-tower collapse and twelve overlapping blasts both held 60 frames per second. No frame took longer than 34 ms.
+- The menu playtest, the three-browser online run and two packaged Linux x64 copies playing together all pass. Ten shared state hashes matched.
+
+Not verified: sound by ear, physical gamepads and phones, real internet play, the macOS, Windows and Linux arm64 packages, and how it feels to a person.

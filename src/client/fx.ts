@@ -71,7 +71,7 @@ export class Fx {
       case 'hit': { const k = String(e.k), D = ENEMIES[k]; this.burst(e.x, e.y, 4, 2.2, ['#fff', '#ffd1a0'], 1.8, 12); if (!D?.mech) this.spray(e.x, e.y, Number(e.d) || 0, 4, D?.fear || D?.light ? RED : GOO, 2.6); break; }
       case 'creak': if (e.tip) this.big2(e.x, e.y - 14, 'TIMBER!', '#ffe14a'); else this.say(e.x,e.y-12,'FALLING  '+e.n,'#ffb13d'); this.puff(e.x,e.y,7,3); this.kick(e.tip ? 2 : 3,d); break;
       case 'crash': { const n = Number(e.n), v = Number(e.v); this.smoke(e.x, e.y, Math.min(26, 4 + n / 3), Math.min(150, 30 + n * 1.6), 1.5); this.chunks(e.x, e.y, Math.min(20, n / 3), 4, dust); this.kick(Math.min(13, 3 + n / 9), d); this.punch(0, Math.min(8, 2 + v), d); this.rings.push({ x: e.x, y: e.y, t: 0, r: Math.min(110, 30 + n), c: '#e8d8c0' }); break; }
-      case 'panic': this.say(e.x, e.y, ['AAAH!', 'NOPE!', 'RUN!', 'I QUIT!', 'HELP!', 'NOT PAID ENOUGH!'][(Math.random() * 6) | 0], '#fff3e0'); break;
+      case 'panic': if (this.floats.filter((q) => q.t < 40 && Math.abs(q.x - e.x) < 90 && Math.abs(q.y - e.y) < 24).length) break; this.say(e.x, e.y, ['AAAH!', 'NOPE!', 'RUN!', 'I QUIT!', 'HELP!', 'NOT PAID ENOUGH!'][(Math.random() * 6) | 0], '#fff3e0'); break;
       case 'trip': this.puff(e.x, e.y, 3, 0.8); break;
       case 'smack': this.burst(e.x, e.y, 9, 3, ['#fff', '#ffe14a'], 2.2, 14); this.puff(e.x, e.y, 2, 0.8); this.kick(3, d); break;
       case 'whack': { const f = Number(e.d); this.burst(e.x, e.y, 10, 3.4, ['#fff', '#fff3a0', '#ffb13d'], 2.4, 12); this.rings.push({ x: e.x, y: e.y, t: 6, r: 26, c: '#ffffff' }); this.punch(f * 3, 0, d); this.kick(2.6, d); break; }

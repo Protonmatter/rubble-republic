@@ -3,7 +3,7 @@ import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
 import { B, emit, freeze, type Player, type Prop, type State } from './state.ts';
 import { damageTile, ignite, moveBody, scare, solidPx, tileAt, wake } from './world.ts';
-import { explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
+import { SHOOTABLE, explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
 import { enterMech, pickHero, setHero, spawnPlayer } from './players.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { WEAPONS } from '../content/weapons.ts';
@@ -43,6 +43,8 @@ const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type:
 
 export function stepProps(s: State): void {
   const fast = (p: Player) => (p.perk === 'fastplant' ? 2 : 1);
+  // Something breakable that is hit after its turn stays one more tick, so that it still counts or blows up.
+  const seen = new Set<Prop>();
   for (const o of s.props) {
     switch (o.k) {
       case 'cap': {
@@ -62,9 +64,10 @@ export function stepProps(s: State): void {
         else if (o.n > 0) o.n--;
         break;
       }
-      case 'target':
-        if (o.hp <= 0) { s.done++; emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); }
-        else { const v = o.vy; fall(s, o); if (o.ground && v > 5) o.hp = 0; } break;
+      case 'target': {
+        const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
+        if (o.hp <= 0) { s.done++; emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
+      }
       case 'load': load(s, o); break;
       case 'tank': tank(s, o); break;
       case 'roller': roller(s, o); break;
@@ -125,8 +128,9 @@ export function stepProps(s: State): void {
       }
       case 'portal': case 'stand': case 'perk': case 'hat': hubProp(s, o); break;
     }
+    if (o.hp <= 0) seen.add(o);
   }
-  s.props = s.props.filter((o) => o.hp > 0);
+  s.props = s.props.filter((o) => o.hp > 0 || (!seen.has(o) && SHOOTABLE.has(o.k)));
 }
 
 /** A charged spire falls away from whoever planted the charge and hits like the tower it is. */

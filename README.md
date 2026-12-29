@@ -2,8 +2,10 @@
 
 An original co-op run and gun platformer for 1 to 4 players. Everything except bedrock can be blown up, burned, dug through or dropped on someone. The setting, characters, code, art and sound are all made for this project.
 
-- 12 campaign heroes and two Docklands specialists, each with a weapon, special and trait.
-- 32 missions in 6 regions, 26 regular enemies and 9 bosses, a hub you walk around in, and a story with cutscenes.
+- 12 campaign heroes and two Docklands specialists, each with a weapon, special, trait and melee of their own.
+- Towers, chimneys and billboards topple away from the cut and take their neighbours with them. Every mission has a set piece to bring down.
+- Frightened staff run, trip and drop things. Lift them and throw them.
+- 32 missions in 6 regions, 29 regular enemies and 9 bosses, a hub you walk around in, and a story with cutscenes.
 - 1 to 4 players on one screen or online, with rollback netcode. Players can join in the middle of a mission. On a dedicated server, leadership transfers when the host leaves. Leaving a desktop-hosted room shuts down its built-in server.
 - Runs on macOS, Windows and Linux, on arm64 and x64, and in a browser.
 
@@ -30,17 +32,17 @@ Tagged builds publish desktop packages on the Releases page after the native lau
 | Melee, dig | L or V | H | L |
 | Taunt | T | T | Slash |
 
-Choose **Same screen** at the title or press F2 during local play to toggle the second keyboard player. Move into a wall and hold Jump to climb. Hold Down and tap Melee to dig below you. Stand close to a worker for a rescue. A rescue revives a fallen teammate first. On Ironhard, each player has one life and there are no flags or spare lives.
+Choose **Same screen** at the title or press F2 during local play to toggle the second keyboard player. Move into a wall and hold Jump to climb. Hold Down and tap Melee to dig below you. Tap Melee to strike. Hold it beside someone light to lift them, then let go to throw: level, Up for high or Down for short. Shoot the rope above a hanging load, the tap on a gas tank or the straps on a stack of pipes. Stand close to a worker for a rescue. A rescue revives a fallen teammate first. On Ironhard, each player has one life and there are no flags or spare lives.
 
-Local views split automatically when players separate. Move closer to reunite. In Home Turf the pause menu can regroup the crew at spawn. **Crew kits** shows each local hero's special, passive and controls.
+Local views split automatically when players separate. Move closer to reunite. In Home Turf the pause menu can regroup the crew at spawn. **Crew kits** shows each local hero's special, passive and controls. A card with the hero's special and melee slides in on every swap.
 
 Gamepads work for up to 4 players. Press Start on a pad to join. Keys can be changed under Controls.
 
 ## Mission board
 
-Open the board from the title or the local Home Turf pause menu. Select a region and any unlocked job. At the tally use Jump to advance or Melee to return home.
+Open the board from the title or the local Home Turf pause menu. Each region is a site plan with one marker per mission. Highlight a marker to read its goal, set piece, contract and record. The marker's edge shows the best medal. At the tally use Jump to advance or Melee to return home.
 
-- A clear earns bronze. Complete the side contract or finish with zero deaths and retries for silver. Do both in a single run for gold. Records separate difficulty and AI assistance. All humans sharing a screen use the same local profile.
+- A clear earns bronze. Complete the side contract or finish with zero deaths and retries for silver. Do both in a single run for gold. Records separate difficulty and AI assistance. All humans sharing a screen use the same local profile, and each of them earns the clear for the hero they played.
 - Complete a contract for a blue helmet lamp. Three campaign clears as a hero unlock gold chevrons. Toggle these in **Crew & gear**. Best rescues per mission count toward the three Home Turf workshops at 1, 4 and 8 workers.
 - **Special jobs** offers a rotating weekly mission, **Last Shift** for 120 seconds of survival, **Boss Rush** across eight arenas and two **Docklands** missions. In **Crane Strike**, save both workers before dropping the tower for the bonus. In **Deep Storage**, board the drill with Up, hold Down and Melee to drill, and eject with Special.
 - **Build a test yard** stores one 14 by 7 layout locally. Pick a material, paint the cells and play from left to right. Practice awards no records. Special jobs never unlock campaign doors.
@@ -50,7 +52,7 @@ See the [implementation plan and test protocol](docs/superpowers/plans/2026-12-2
 
 ## Host a lobby
 
-Hosts, clients and relays must all use protocol 2. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
+Hosts, clients and relays must all use protocol 3. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
 
 1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For friends outside your network, forward TCP port 7777.
 2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.

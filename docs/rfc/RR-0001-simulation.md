@@ -18,8 +18,11 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 ## 3. World
 1. A map is a grid of 16 px tiles. Each tile has a material and hit points. Materials are defined in `src/sim/tiles.ts`.
 2. Every material except bedrock MUST be destroyable by at least one source. Armoured materials subtract their armour from each hit.
-3. When tiles are destroyed, neighbours MUST be tested for support. A connected component that touches neither bedrock nor the map edge, and has at most 420 tiles, MUST detach and fall as one rigid group. It crushes what it lands on.
-4. A falling group of fewer than 3 tiles MUST NOT kill a hero.
+3. When tiles are destroyed, neighbours MUST be tested for support. A connected component that touches neither bedrock nor the map edge, and has at most 420 tiles, MUST detach and fall as one rigid group. It crushes what it lands on. A tall, narrow built structure that has lost the feet on one side MUST topple towards that side as one rigid group instead, turning about its last foot.
+   - A toppling group is harmless until it has turned by 26 of 1024 units (about 9 degrees), so there is time to run.
+   - It breaks what it sweeps through, and a standing structure it hits topples the same way.
+   - It counts as one drop for contracts and statistics.
+4. A falling group of fewer than 3 tiles MUST NOT kill a hero. A straight fall MUST NOT kill a hero before it has dropped 13 px.
 5. Checkpoints and spires MUST stand on a bedrock plinth, which is placed when the map loads, so no explosion can remove a mission's goal or respawn point.
 6. An escort cart MUST grind through soft tiles that block it or land on it.
 7. Sand falls tile by tile. Fire spreads through flammable tiles. TNT and barrels chain with a short delay, so a chain reads as a sequence.
@@ -33,7 +36,10 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 6. Explosions hurt enemies regardless of who caused them. Heroes MUST NOT hurt each other with bullets. A hero's own blasts and teammates' blasts MUST NOT kill heroes, except at Ironhard difficulty. Blasts from barrels, gas bottles, oil and TNT MUST be able to kill anyone.
 7. A riot shield MUST break after it has blocked 10 damage, so a frontal fight always ends.
 8. A hero buried inside tiles MUST be able to break out.
-9. Enemies perceive a hero through line of sight, then show an alert mark for a reaction delay before attacking.
+9. The state MAY freeze for a few ticks on a melee kill, a crush, a large nearby explosion, a hero's death or a boss's death. The freeze is part of the state, so every peer freezes on the same ticks.
+10. Staff with `fear` run from a teetering structure, a lit tank or a colleague's death. An enemy marked `light` can be lifted and thrown. A thrown enemy hurts whoever it hits, and itself.
+11. Something breakable that is hit after its turn in a tick MUST still count, explode or open on the next tick.
+12. Enemies perceive a hero through line of sight, then show an alert mark for a reaction delay before attacking.
 
 ## 5. Mission flow
 Phases: `hub`, `cut`, `play`, `won`, `lost`. Transitions happen inside `step`, so they roll back like everything else. If no player is alive or able to respawn, the mission restarts from the last checkpoint with fresh terrain and completed objectives intact, including the escape phase. Without a flag the mission restarts from the beginning. Ironhard always starts over.

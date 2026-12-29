@@ -294,15 +294,15 @@ function m19(): Builder {
   const peak = (x: number, w: number, y: number) => { for (let i = 0; i < w; i++) { const d = Math.min(i, w - 1 - i); b.rect(x + i, y, 1, Math.min(56 - y, 8 + d * 5), T.ROCK).set(x + i, y, T.ICE); } };
   peak(0, 24, 24); peak(50, 16, 26); peak(92, 18, 20); peak(136, 16, 28); peak(172, 24, 22); b.base(1);
   for (const x of [10, 57, 100, 143, 182]) b.set(x, b.top(x) + 7, T.BEDROCK);
-  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 36, 16).foe('drone', 42, 18);
-  b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 23, 3, 1, T.CONCRETE).rect(80, 24, 3, 2, T.BEDROCK).foe('drone', 80, 12);
+  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
+  b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 24, 3, 1, T.CONCRETE).rect(80, 25, 3, 2, T.BEDROCK).foe('drone', 80, 12);
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
-  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 126, 16).foe('drone', 130, 18).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
-  b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 160, 14).foe('drone', 166, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
+  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 129, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
+  b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
-  // Pylons to rest on under the long spans, each with something hanging from it.
-  for (const [x, y] of [[72, 27], [87, 24], [120, 28], [127, 30], [159, 29], [166, 26]]) b.rect(x, y, 5, 1, T.CONCRETE).rect(x + 2, y + 1, 1, 5, T.BEDROCK);
-  b.tower(8, 24, 8, 'temp').tower(143, 28, 9, 'sniper').tank(180, 22);
+  // Pylons to rest on under the long spans.
+  for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [120, 28, 5], [127, 30, 5], [156, 28, 6], [164, 25, 6]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
+  b.tower(8, 24, 8, 'temp').tower(143, 28, 9, 'guard').tank(180, 22);
   return b;
 }
 function m20(): Builder {
