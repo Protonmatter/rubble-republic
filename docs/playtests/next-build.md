@@ -4,18 +4,22 @@ The branch targets main at `9c105be`. Treat it as a draft. All measurements belo
 
 ## Normal campaign
 
-Each row covers all 32 missions and seeds 11, 37, 73, 101 and 193. The trial uses three reserves, swaps enabled, up to four attempts and a 300 second limit per attempt. A team can wipe and restart from a checkpoint within an attempt. The wipe counts below are for opening attempts. These are scripted crews, so the results describe reachability and trouble spots.
+Each row covers all 32 missions and seeds 11, 37, 73, 101 and 193. The trial uses three reserves, swaps enabled, up to four attempts and a 300-second limit per attempt. A team can wipe and restart from a checkpoint within an attempt. The wipe counts below are for opening attempts. These are scripted crews, so the results describe reachability and trouble spots.
 
 | Crew | Revision | First clear | First clear without a wipe | Wipes | Cleared within budget | Attempts |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Solo | Main | 135/160 | 60/160 | 285 | 155/160 | 203 |
-| Solo | Candidate | 151/160 | 67/160 | 235 | 160/160 | 172 |
+| Solo | Updated PR | 153/160 | 70/160 | 224 | 160/160 | 171 |
 | Pair | Main | 146/160 | 96/160 | 95 | 160/160 | 176 |
-| Pair | Candidate | 154/160 | 97/160 | 96 | 160/160 | 166 |
+| Pair | Updated PR | 158/160 | 104/160 | 80 | 160/160 | 163 |
 
-[Per-mission counts](comparison.csv) cover both revisions. The final comparison replaces the M1 and M19 rows with reruns after adding the cave and transfer ladders. Rainmaker and Mother Compost recovered all five previously exhausted solo cases. Oil Change and Cable Guy cleared 10/10 opening attempts each. The final roof route recovered all three solo Monolith opening misses. Boss health was unchanged.
+[Per-mission counts](comparison.csv) compare the full rerun with the main baseline. The [reviewed PR run at `f70eea9`](https://github.com/Protonmatter/rubble-republic/actions/runs/52610030896) had 304 opening clears and 162 wipe-free opening clears. The updated build recorded 311 and 174 respectively. All 320 cases finished within budget, with no missing attempts. Each mission matched or exceeded the number of first clears on main for both crew sizes.
 
-**Level design follow-up.** Observe the M11 co-op approach (19 opening wipes, up from 10), M24 solo nests (15, up from 4), and M19 transfers (17 solo, 8 pair, previously 30 and 6). M2 and M13 solo and M22 in both modes dropped one opening win apiece. Reproduce with the same five seeds before adjusting difficulty. Keep M6, M8 and M16 in the playtest set.
+- **M1 and M24.** Bots can jump to the remaining cave ladder after the bottom rungs break. All ten M1 cases cleared on the first attempt without wiping. Giving a respawned bot a fresh rescue timer brought M24 solo opening wipes down from 15 on the reviewed PR to 4, matching main. Seed 193 went from nine wipes to zero.
+- **M11.** Removing the fuel tank beside the recovery lane brought pair opening wipes down from 19 on the reviewed PR to 7. All five pairs finished on their first attempt. Boss health and attack patterns are unchanged.
+- **M13 and M19.** A landing under the last cart bridge and two lower footholds at cable transfers let players recover with ordinary movement. Both missions cleared all ten opening attempts. M19 recorded 12 solo and 6 pair wipes, compared with 30 and 6 on main.
+
+**Level design follow-up.** Watch solo deaths on M6, M8 and M16 and how players find the M19 recovery routes. All five solo M19 crews wiped at least once. In a separate solo trial on seed 127, the bot cleared M19 on the second attempt. On M11, only one of five pairs finished without a wipe. These samples measure scripted recovery. Human difficulty and the visibility of the routes still need playtesting.
 
 ## Reproduce the checks
 
@@ -26,6 +30,13 @@ npm ci --no-audit --no-fund
 npm run typecheck
 npm test
 node tools/bot-run.ts --max=300 --tries=4
+reports=$(mktemp -d)
+for players in 1 2; do
+  for seed in 11 37 73 101 193; do
+    node tools/bot-run.ts --players="$players" --seed="$seed" --lives=3 --max=300 --tries=4 --jsonl > "$reports/$players-$seed.jsonl"
+  done
+done
+node tools/balance-report.ts "$reports"/*.jsonl
 npm run build
 node tools/playtest.ts
 node tools/online.ts
@@ -39,6 +50,8 @@ node tools/frame-check.ts
 - The Linux x64 desktop rehearsal restored and reversed progress, hosted a room, joined from a second packaged copy, entered M1 and handled shutdown. The **Desktop rehearsal** workflow builds and launches each OS/architecture on matching runners without posting binaries. Publication remains a separate tag-only workflow.
 
 ## Frame budget
+
+These measurements predate the PR review fixes. The new campaign runs measure mission outcomes only.
 
 [Raw percentiles](frames.csv) come from headless Chromium 156 on a shared Linux VM with an AMD EPYC 9V74 and a four-CPU quota. Each of 30 combinations used 120 sampled animation frames after warm-up at 960 × 540. The probe holds firing characters in staged positions. It measures local session updates, CPU work per frame and animation callback intervals separately. The two passes ran with different background loads, including regression tests. Use a dedicated reference system before making frame rate claims.
 

@@ -120,15 +120,17 @@ export class ProfileStore {
       // Selections must still be unlocked. Keep the Input instance's live bindings.
       const next = readProfile({ ...current, cleared, grid, book: { ...book, badge: current.book.badge } });
       const encoded = JSON.stringify(next);
-      const previous = disk.getItem(BACKUP);
-      if (old !== null) disk.setItem(BACKUP, old);
+      // A damaged primary cannot serve as an undo point. Keep the last readable backup.
+      const destination = this.protected ? DAMAGED : BACKUP;
+      const previous = disk.getItem(destination);
+      if (old !== null) disk.setItem(destination, old);
       try {
         disk.setItem(KEY, encoded);
       } catch {
         // The only usable copy may have been the backup we just previewed.
         if (old !== null) {
-          if (previous === null) disk.removeItem(BACKUP);
-          else disk.setItem(BACKUP, previous);
+          if (previous === null) disk.removeItem(destination);
+          else disk.setItem(destination, previous);
         }
         return false;
       }

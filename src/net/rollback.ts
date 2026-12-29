@@ -3,7 +3,8 @@ import { step, type Cmd } from '../sim/step.ts';
 import { cloneState, hashState, type Ev, type State } from '../sim/state.ts';
 export const DELAY = 2, WINDOW = 12, KEEP = 64, HASH_EVERY = 120;
 const RING = 2048;
-const outcome = (e:Ev) => e.e==='pdie'||e.e==='won'||e.e==='goal'||e.e==='lost'||e.e==='ship';
+const confirmedCues = new Set(['pdie', 'won', 'goal', 'lost', 'ship', 'cp', 'rescue']);
+const outcome = (e: Ev) => confirmedCues.has(e.e);
 const key = (e: Ev): string => `${e.e}|${Math.round(e.x / 4)}|${Math.round(e.y / 4)}|${e.slot ?? ''}|${e.k ?? ''}`;
 
 export class Rollback {

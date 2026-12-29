@@ -261,3 +261,24 @@ test('one local AI seat flags an assisted result and earns no personal mastery',
   assert.deepEqual(profile.book.mastery, { mags: 1 });
   assert.ok(profile.book.runs['5/1/1']);
 });
+
+for (const [id, kind, offset, cue] of [[7, 'cp', 15.9, 'cp'], [1, 'cap', 13.9, 'rescue']] as const) {
+  test('a predicted ' + cue + ' is silent until confirmed and cancelled on late movement', () => {
+    for (const move of [B.L, 0]) {
+      const s = start(id), o = s.props.find(p => p.k === kind)!;
+      if (kind === 'cap') o.t = 16;
+      Object.assign(s.players[0], { x: o.x - offset, y: o.y, ground: true, vx: 0, vy: 0 });
+      const rb = new Rollback(s), at = s.tick + 1;
+      const shown = rb.tick();
+      assert.equal(kind === 'cp' ? rb.s.cp : rb.s.saved, kind === 'cp' ? 0 : 1);
+      assert.ok(!shown.some(e => e.e === cue));
+      rb.put(0, at, move);
+      const events = [...rb.repair(), ...rb.tick(true)].filter(e => e.e === cue);
+      assert.equal(events.length, move ? 0 : 1);
+      const stable = rb.confirmedState();
+      assert.equal(stable.cp, !move && kind === 'cp' ? 0 : -1);
+      assert.equal(stable.saved, !move && kind === 'cap' ? 1 : 0);
+      assert.equal(stable.players[0].lives, 3 + stable.saved);
+    }
+  });
+}

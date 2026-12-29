@@ -24,3 +24,35 @@ for (const [mission,players,seed] of [[1,1,193],[19,2,37],[19,2,73]]) {
     assert.equal(run.status,0,run.stdout+run.stderr);
   });
 }
+
+function openingAttempt(id: number, players: number, seed: number) {
+  const result = spawnSync(process.execPath, [
+    'tools/bot-run.ts', String(id), '--seed=' + seed, '--players=' + players,
+    '--lives=3', '--max=300', '--tries=1', '--jsonl',
+  ], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const run = JSON.parse(result.stdout.trim());
+  assert.ok(run.won, 'Timed out at checkpoint ' + run.checkpoint + ' with ' + run.done + '/' + run.need + ' objectives');
+  return run;
+}
+test('M1 pair escapes the cave below the plank on the first attempt', () => {
+  openingAttempt(1, 2, 193);
+});
+test('M24 solo keeps the wipe-free first clear after losing a life near the tunnel rescue', () => {
+  assert.equal(openingAttempt(24, 1, 193).wipes, 0);
+});
+test('M11 pair can recover without repeated wipes after the approach flag', () => {
+  assert.ok(openingAttempt(11, 2, 11).wipes <= 2);
+});
+
+test('M13 solo and pair can get back to the ship after the cart drops through the last bridge', () => {
+  openingAttempt(13, 1, 37);
+  openingAttempt(13, 1, 73);
+  openingAttempt(13, 2, 193);
+});
+test('M19 solo recovers from missed cable transfers on the opening attempt', () => {
+  openingAttempt(19, 1, 11);
+  openingAttempt(19, 1, 37);
+  openingAttempt(19, 1, 73);
+});

@@ -272,3 +272,55 @@ test('cutting the actual crane attachment can release a load for the crew', () =
     }
   }
 });
+
+test('M29 credits a crew cut through the crane arm or mast after all three anchors', () => {
+  for (const [x, y] of [[181, 16], [180, 16], [175, 25]]) {
+    for (const owner of [-1, 0]) {
+      const s = run(29);
+      for (const o of s.props.filter(o => o.k === 'target')) hitProp(s, o, 100, 0);
+      step(s, [0]);
+      assert.equal(s.done, 3);
+      const load = s.props.find(o => o.k === 'load')!;
+      assert.ok(damageTile(s, x, y, 100, 'bullet', owner));
+      settle(s);
+      for (let i = 0; i < 18; i++) step(s, [0]);
+      assert.ok(load.on);
+      assert.equal(s.contract, owner === 0, 'cut at ' + [x, y, owner]);
+    }
+  }
+});
+
+test('M10 credits crew-dropped TNT that hits a wave after the arm or mast falls', () => {
+  for (const [x, y] of [[24, 20], [25, 20], [34, 31]]) {
+    for (const owner of [-1, 0]) {
+      const s = run(10), load = s.props.find(o => o.s === 'tnt')!;
+      const enemy = spawnEnemy(s, 'temp', load.x, 32 * 16, 1);
+      enemy.wave = true;
+      assert.ok(damageTile(s, x, y, 100, 'bullet', owner));
+      settle(s);
+      for (let i = 0; i < 100; i++) {
+        stepProps(s);
+        stepBlasts(s);
+      }
+      assert.ok(load.on && enemy.hp <= 0);
+      assert.equal(s.contract, owner === 0, 'cut at ' + [x, y, owner]);
+    }
+  }
+});
+
+test('pending cuts survive a snapshot and cannot credit a different crane in the same tick', () => {
+  const s = run(10);
+  applyCmd(s, { c: 'join', slot: 1 });
+  assert.ok(damageTile(s, 25, 20, 100, 'bullet', 1));
+  assert.ok(damageTile(s, 95, 20, 100, 'bullet', -1));
+  const snap = unpackState(packState(s));
+  for (const state of [s, snap]) {
+    settle(state);
+    stepProps(state);
+    const loads = state.props.filter(o => o.s === 'tnt');
+    assert.ok(loads.every(o => o.on));
+    assert.deepEqual(loads.map(o => !!o.crewTnt), [true, false]);
+    assert.equal(loads[0].n, 1, 'the second player cut the arm');
+  }
+  assert.equal(hashState(s), hashState(snap));
+});

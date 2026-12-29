@@ -124,4 +124,13 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - **Mission 3.** The rescue ladder ended above spikes and cut a hole in the bridge. It now starts under the planks and ends on the captive's ledge. The sign says how to drop through.
 - **Mission 1.** The cave shaft swallowed a guard and anyone walking past. A plank covers it. Down and jump opens it, up and jump leads out.
 - **Saves.** Erase and New republic reported success over a damaged save that was never replaced. A confirmed fresh start now replaces it, keeps the original in `rubble-republic.save.damaged` and leaves the readable backup alone. An erase that cannot be stored says so and changes nothing.
-- These bugs passed the bot runs, so the new tests walk each route with plain movement and no weapons. The figures in `docs/playtests/next-build.md` predate these edits.
+- These bugs passed the bot runs, so the new tests walk each route with plain movement and no weapons.
+
+## 2026-12-29 PR 4 regression pass
+
+- Importing over damaged data keeps the last readable backup. Both a successful restore and a failed write have regression coverage.
+- Checkpoint and rescue announcements wait for confirmed inputs. A late movement correction can cancel either event without playing a false cue.
+- When a crane arm or mast collapses, the game credits the player who cut it if the falling section contains the load’s attachment. Tests cover M10, M29 and two cranes falling together.
+- In Crane Strike, the bot frees both workers before shooting the tower. In the campaign, bots can jump to damaged ladders, climb through a plank and reconsider a nearby rescue on their next life.
+- M11 has a safer recovery lane. M13 and M19 have places to land after a missed crossing. Movement tests cover the return jumps without weapons.
+- The [Normal campaign rerun](playtests/next-build.md) finished all 320 cases. Crews cleared 311 on the opening attempt and 174 without a wipe.

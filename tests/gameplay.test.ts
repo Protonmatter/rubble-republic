@@ -272,3 +272,37 @@ test('cause follows the confirmed seat through serialization and clears on respa
  assert.equal(copy.players[0].lastCause,'');
  advance(s,90);assert.equal(s.players[0].lastCause,'');
 });
+
+test('M13 a fall through the last bridge leaves a short jump back to the road', () => {
+  const s = mission(13), p = stand(s, 187, 23);
+  for (let x = 184; x < 189; x++) s.t[23 * s.W + x] = T.AIR;
+  advance(s, 90);
+  assert.ok(p.alive && p.ground && p.y === 26 * 16);
+  advance(s, 18, B.R | B.JUMP);
+  advance(s, 17, B.R);
+  advance(s, 35);
+  assert.ok(p.ground && p.x > 189 * 16 && p.y <= 26 * 16);
+});
+
+test('M19 missing the second car leaves a way back to the transfer on foot', () => {
+  const s = mission(19), p = stand(s, 42, 25);
+  s.plats = [];
+  advance(s, 90);
+  assert.ok(p.alive && p.ground && p.y === 30 * 16);
+  advance(s, 18, B.L | B.JUMP);
+  advance(s, 2, B.L);
+  advance(s, 32, B.L | B.JUMP);
+  advance(s, 15);
+  assert.ok(p.alive && p.ground && p.y <= 25 * 16 && p.x < 39 * 16);
+});
+
+test('M19 a short landing under the third cable still reaches the middle transfer', () => {
+  const s = mission(19), p = stand(s, 78, 22);
+  s.plats = [];
+  advance(s, 90);
+  assert.ok(p.alive && p.ground && p.y === 27 * 16);
+  advance(s, 19, B.R | B.JUMP);
+  advance(s, 5, B.R);
+  advance(s, 35);
+  assert.ok(p.alive && p.ground && p.y === 24 * 16 && p.x >= 80 * 16);
+});

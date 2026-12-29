@@ -154,3 +154,35 @@ test('an erase that cannot be stored reports failure and changes nothing', () =>
   assert.equal(store.erase(s), false);
   assert.equal(files.get(KEY), newer);
 });
+
+test('restoring an export over damaged data preserves the last readable backup', () => {
+  const incoming = parseSave('{"v":1,"cleared":[5]}');
+  for (const raw of ['{', '{"v":1,"cleared":[1,"bad",3]}']) {
+    const { io, files, store, s } = fixture(raw);
+    const backup = '{"v":1,"cleared":[1,2]}';
+    files.set(KEY + '.backup', backup);
+    assert.ok(store.damaged);
+    assert.ok(store.restore(s, incoming));
+    assert.deepEqual(s.cleared, [5]);
+    assert.equal(files.get(KEY + '.backup'), backup);
+    assert.equal(files.get(DAMAGED), raw);
+    const reopened = new ProfileStore(() => io);
+    const live = reopened.load();
+    assert.deepEqual(live.cleared, [5]);
+    assert.ok(reopened.restore(live, reopened.previous()));
+    assert.deepEqual(live.cleared, [1, 2]);
+  }
+});
+
+test('a failed damaged-save import preserves the original and readable backup', () => {
+  for (const key of [DAMAGED, KEY]) {
+    const { io, files, store, s } = fixture('{');
+    files.set(KEY + '.backup', '{"v":1,"cleared":[1,2]}');
+    io.blocked = key;
+    assert.equal(store.restore(s, parseSave('{"v":1,"cleared":[5]}')), false);
+    assert.ok(store.damaged);
+    assert.equal(files.get(KEY), '{');
+    assert.deepEqual(s.cleared, []);
+    assert.deepEqual(store.previous().cleared, [1, 2]);
+  }
+});

@@ -223,7 +223,7 @@ export class Ui {
         ${i.crew?'<p>Return to the title to restore a save.</p>':`
         <label>Choose a local save<input id="restore-file" type="file" accept=".json,application/json"></label>
         ${b('previous','Preview previous backup')}
-        ${incoming?`<p class="warn">Replace clears, medals, mastery and Test Yard with ${incoming.cleared.length} clears and ${Object.keys(incoming.book.runs).length} records? The current local save will become your backup. Settings and controls stay.</p>${b('confirm-restore','Replace progress','','bad')}`:''}`}
+        ${incoming?`<p class="warn">Replace clears, medals, mastery and Test Yard with ${incoming.cleared.length} clears and ${Object.keys(incoming.book.runs).length} records? ${h.store.damaged?'The damaged copy will be set aside. Your previous backup stays.':'The current local save will become your backup.'} Settings and controls stay.</p>${b('confirm-restore','Replace progress','','bad')}`:''}`}
         ${msg}${back}</section>`;
         break;
       }

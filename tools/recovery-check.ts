@@ -39,6 +39,21 @@ export async function checkRecovery(p: Page, download = true) {
   await p.click('[data-a=confirm-restore]');
   await p.reload();
   assert.deepEqual(await current(), [1]);
+
+  // The last undo left [2,3] in the backup. A damaged primary must never displace it.
+  await p.evaluate(() => localStorage.setItem('rubble-republic.save', '{'));
+  await p.reload();
+  await go();
+  await choose('{"v":1,"cleared":[5]}');
+  await p.getByText(/previous backup stays/).waitFor();
+  await p.click('[data-a=confirm-restore]');
+  assert.deepEqual(await current(), [5]);
+  assert.equal(await p.evaluate(() => localStorage.getItem('rubble-republic.save.damaged')), '{');
+  await p.reload();
+  await go();
+  await p.click('[data-a=previous]');
+  await p.click('[data-a=confirm-restore]');
+  assert.deepEqual(await current(), [2, 3]);
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForSelector('[data-a=go][data-v=new]');

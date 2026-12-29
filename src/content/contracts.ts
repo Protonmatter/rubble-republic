@@ -1,4 +1,5 @@
 import type { State, Prop } from '../sim/state.ts';
+import { TS } from '../sim/math.ts';
 
 type Rule =
   'event' | 'all' | 'rubble' | 'clean' | 'drop' | 'scaffold' | 'wave' | 'cables' | 'chimney' | 'sacs' | 'orbit';
@@ -45,23 +46,19 @@ export function contractStatus(s: State) {
   }
   return s.contract ? 'DONE' : 'BONUS';
 }
+// The attachment can break directly or leave the map with a falling arm.
+export function markLoadSupports(s: State, owner: number, cells: readonly number[]) {
+  if (s.mission !== 10 && s.mission !== 24 && s.mission !== 29) return;
+  for (const o of s.props) {
+    if (o.k !== 'load' || o.on || o.ground || o.t <= 0) continue;
+    const x = Math.floor(o.x / TS), y = Math.floor((o.y - o.h - o.t - 4) / TS);
+    if (cells.includes(y * s.W + x)) releaseLoad(s, o, owner);
+  }
+}
 // A break and a real detachment must agree on the same piece of scenery.
 export function markCut(s: State, x: number, y: number, owner: number) {
   if (!s.players[owner]?.on || !campaignRules(s)) return;
-  if (s.mission === 10 || s.mission === 24 || s.mission === 29) {
-    // Cutting a crane's attachment releases its load just like a direct hit.
-    for (const o of s.props)
-      if (
-        o.k === 'load' &&
-        !o.on &&
-        !o.ground &&
-        o.t > 0 &&
-        Math.floor(o.x / 16) === x &&
-        Math.floor((o.y - o.h - o.t - 4) / 16) === y
-      ) {
-        releaseLoad(s, o, owner);
-      }
-  }
+  markLoadSupports(s, owner, [y * s.W + x]);
   if (s.mission === 13 && x >= 201 && x <= 203 && y >= 14 && y <= 25) s.cutTick = s.tick;
   if (s.mission === 5 && (x === 173 || x === 177) && y >= 9 && y <= 16) s.cutTick = s.tick;
 }
@@ -73,6 +70,7 @@ export function markDrop(s: State, x0: number, x1: number, y0: number, y1: numbe
 }
 export function releaseLoad(s: State, o: Prop, owner: number) {
   if (!s.players[owner]?.on || !campaignRules(s)) return;
+  o.n = owner;
   if (s.mission === 10 && o.s === 'tnt') o.crewTnt = true;
   if (s.mission === 24 && o.s === 'sac') {
     s.feats |= o.x < 80 * 16 ? 1 : 2;

@@ -198,7 +198,8 @@ function m11(): Builder {
   b.mods.weather = 'rain'; b.mods.wind = 0.3;
   // Start the next attempt under the flight path, with cover and a launcher in reach.
   b.sign(10,'Take the launcher. Dodge the volley.').cp(29,30).crate(31,'bazooka',30);
-  b.crate(38,'chain',30).tanks([35, 61]);
+  // Keep the recovery lane clear of fuel blasts when the whole crew respawns.
+  b.crate(38, 'chain', 30).tank(61);
   return b;
 }
 
@@ -225,6 +226,8 @@ function m13(): Builder {
   b.clear(100, 26, 6, 9).bridge(100, 106, 26, 0).foes('guard', [110, 114]).foe('burrow', 118).bunker(121, 26, 9, ['wrecker', 'guard'], T.BRICK).cap(126, 26).cp(112).rect(134, 21, 2, 3, T.CRATE);
   b.foe('wrecker', 148).tower(156, 22, 9, 'sniper').foe('hound', 162).foe('hound', 166).crate(152, 'mech').cage(170).foe('wrecker', 176).cp(160);
   b.clear(184, 24, 5, 12).bridge(184, 189, 23, 0).foes('guard', [196, 200]).foe('shield', 204).foe('wrecker', 210).barrels([199, 206]).end(224);
+  // Catch the cart at road level if the last bridge burns out.
+  b.rect(184, 26, 6, 1, T.BEDROCK);
   b.goal = 'escort'; b.mods.weather = 'sand';
   b.crane(116, 26, 9, -5, 5, '', T.WOOD).chimney(201, 26, 12).pipes(178);
   return b;
@@ -304,6 +307,10 @@ function m19(): Builder {
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
   b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 115, 13).foe('drone', 134, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
   b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
+  // A lower shelf beneath the second car leads back to the first transfer.
+  b.rect(41, 30, 5, 1, T.CONCRETE).rect(43, 31, 1, 4, T.BEDROCK);
+  // Finish the landing below the third cable with a jump back to the transfer.
+  b.rect(78, 27, 2, 1, T.CONCRETE);
   b.ladder(91, 20, 25).ladder(152, 28, 33);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
   // Pylons to rest on under the long spans.

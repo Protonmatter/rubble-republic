@@ -64,7 +64,9 @@ export interface State extends HasRng, Stats {
   cutId: string; cutLine: number; cutT: number; cutThen: number;
   W: number; H: number; t: Uint8Array; hp: Uint8Array; bg: Uint8Array;
   players: Player[]; ents: Enemy[]; shots: Shot[]; picks: Pick[]; props: Prop[]; groups: Group[]; fires: Fire[]; blasts: Blast[]; plats: Plat[];
-  dq: number[]; regrow: number[];
+  // Ordinary stability checks carry a cell index. A crew cut also records who caused it.
+  // Entries are immutable so pending checks can be shared across rollback snapshots.
+  dq: (number | Readonly<{ cell: number; owner: number }>)[]; regrow: number[];
   goal: string; need: number; done: number; goalDone: boolean; timer: number; bossOn: boolean; outT: number;
   sx: number; sy: number; ex: number; ey: number; cp: number; cpx: number; cpy: number;
   chK: string; chD: string; chP: number; chV: number;
