@@ -339,7 +339,7 @@ function detach(s: State, idx: number[], tip = 0, px = 0, py = 0, av = 0): void 
   if (idx.length === 1) wake(s, x0, y0);
   if (tip) for (let n = 0; n < cells.length; n += 4) wake(s, cells[n], cells[n + 1]);
   if (idx.length > 14 || tip) strip(s, cells);
-  markDrop(s,x0,x1,y0,idx.length);
+  markDrop(s,x0,x1,y0,y1,idx.length);
   s.largest = Math.max(s.largest, idx.length);
   s.groups.push({ id: s.nid++, cells, off: 0, vy: tip ? 0 : 0.4, x0, x1, y0, y1, tip, ang: 0, av, px, py });
   if (tip) return ride(s, tip, x0, x1, y0, y1, idx.length);

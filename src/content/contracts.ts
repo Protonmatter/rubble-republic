@@ -48,11 +48,25 @@ export function contractStatus(s: State) {
 // A break and a real detachment must agree on the same piece of scenery.
 export function markCut(s: State, x: number, y: number, owner: number) {
   if (!s.players[owner]?.on || !campaignRules(s)) return;
+  if (s.mission === 10 || s.mission === 24 || s.mission === 29) {
+    // Cutting a crane's attachment releases its load just like a direct hit.
+    for (const o of s.props)
+      if (
+        o.k === 'load' &&
+        !o.on &&
+        !o.ground &&
+        o.t > 0 &&
+        Math.floor(o.x / 16) === x &&
+        Math.floor((o.y - o.h - o.t - 4) / 16) === y
+      ) {
+        releaseLoad(s, o, owner);
+      }
+  }
   if (s.mission === 13 && x >= 201 && x <= 203 && y >= 14 && y <= 25) s.cutTick = s.tick;
   if (s.mission === 5 && (x === 173 || x === 177) && y >= 9 && y <= 16) s.cutTick = s.tick;
 }
-export function markDrop(s: State, x0: number, x1: number, y0: number, count: number) {
-  if (s.tick !== s.cutTick || count < 5 || !campaignRules(s)) return;
+export function markDrop(s: State, x0: number, x1: number, y0: number, y1: number, count: number) {
+  if (s.tick !== s.cutTick || y1 - y0 < 3 || count < 5 || !campaignRules(s)) return;
   if (s.mission === 13 && x0 <= 203 && x1 >= 201 && y0 <= 15 && s.props.some((o) => o.k === 'cart' && o.x < 201 * 16))
     s.contract = true;
   if (s.mission === 5 && s.chP < 173 * 16 && x0 <= 177 && x1 >= 173 && y0 <= 13) s.contract = true;

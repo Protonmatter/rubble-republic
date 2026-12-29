@@ -243,3 +243,32 @@ test('last crane requires three broken anchors and crew release', () => {
     assert.equal(s.contract, earned);
   }
 });
+
+test('knocking off a roof or cap alone leaves the main structure standing', () => {
+  for (const [id, row, feet] of [
+    [5, 10, [173, 177]],
+    [13, 15, [201, 202, 203]],
+  ] as const) {
+    const s = run(id);
+    for (const x of feet) damageTile(s, x, row, 100, 'bullet', 0);
+    settle(s);
+    assert.ok(s.groups.length);
+    assert.equal(s.contract, false);
+  }
+});
+test('cutting the actual crane attachment can release a load for the crew', () => {
+  for (const [id, x, y] of [
+    [10, 24, 20],
+    [29, 181, 16],
+  ]) {
+    for (const owner of [0, -1]) {
+      const s = run(id);
+      s.done = s.need;
+      const load = s.props.find((o) => o.k === 'load')!;
+      damageTile(s, x, y, 100, 'bullet', owner);
+      stepProps(s);
+      assert.ok(load.on);
+      assert.equal(id === 10 ? !!load.crewTnt : s.contract, owner === 0);
+    }
+  }
+});
