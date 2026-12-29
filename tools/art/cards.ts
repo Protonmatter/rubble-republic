@@ -1,0 +1,20 @@
+// Cuts review images for the design canvas out of the atlas.
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { PNG } from 'pngjs';
+import { Px } from './px.ts';
+import { HEROES } from '../../src/content/heroes.ts';
+import { ENEMIES } from '../../src/content/enemies.ts';
+const a = PNG.sync.read(readFileSync('assets/atlas.png')), ix = JSON.parse(readFileSync('assets/atlas.json', 'utf8')) as Record<string, number[]>, out = process.argv[2]; rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
+const get = (n: string): Px => { const [x, y, w, h] = ix[n], p = new Px(w, h); for (let j = 0; j < h; j++) p.d.set(a.data.subarray(((y + j) * a.width + x) * 4, ((y + j) * a.width + x + w) * 4), j * w * 4); return p; };
+const up = (p: Px, z: number): Px => { const o = new Px(p.w * z, p.h * z); for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { const s = (Math.floor(j / z) * p.w + Math.floor(i / z)) * 4; o.d.set(p.d.subarray(s, s + 4), (j * o.w + i) * 4); } return o; };
+const save = (n: string, p: Px, z: number) => writeFileSync(`${out}/${n}.png`, up(p, z).png());
+const strip = (ns: string[], cw: number, ch: number): Px => { const o = new Px(cw * ns.length, ch); ns.forEach((n, i) => { const p = get(n); o.blit(p, i * cw + ((cw - p.w) >> 1), ch - p.h); }); return o; };
+save('portraits', (() => { const o = new Px(60 * 12, 60); HEROES.forEach((h, i) => o.blit(get(`p/${h.id}`), i * 60, 0)); return o; })(), 3);
+save('moves', (() => { const o = new Px(32 * 8, 32 * 12); HEROES.forEach((h, i) => o.blit(strip([0, 2, 3, 5, 8, 10, 12, 13].map((f) => `h/${h.id}/${f}`), 32, 32), 0, i * 32)); return o; })(), 3);
+save('guns', (() => { const o = new Px(28, 14 * 12); HEROES.forEach((h, i) => o.blit(get(`w/${h.weapon}`), 0, i * 14)); return o; })(), 4);
+const foes = Object.keys(ENEMIES).filter((k) => !ENEMIES[k].boss && k !== 'dummy'); save('foes', (() => { const o = new Px(48 * foes.length, 42); foes.forEach((k, i) => { const p = get(`e/${k}/5`); o.blit(p, i * 48 + ((48 - p.w) >> 1), 42 - p.h); }); return o; })(), 3); console.log(foes.join(' '));
+const boss = Object.keys(ENEMIES).filter((k) => ENEMIES[k].boss); save('bosses', strip(boss.map((k) => `b/${k}/2`), 128, 120), 3); console.log(boss.join(' '));
+save('crates', strip(['flame', 'chain', 'bazooka', 'frost', 'laser', 'well', 'acid', 'buzz'].map((k) => `w/${k}`), 30, 16), 4); save('powers', strip(['shield', 'ammo', 'life', 'overtime', 'jetpack', 'slowmo', 'mech'].map((k) => `i/${k}`), 18, 18), 4); save('hats', strip(['cone', 'crown', 'pan', 'propeller', 'plant', 'halo'].map((k) => `hat/${k}`), 18, 14), 4);
+save('logo', get('logo'), 2);
+const mats = ['dirt', 'rock', 'brick'], bi = ['jungle', 'city', 'desert', 'ice', 'bio', 'hq']; save('ground', (() => { const o = new Px(16 * 12, 48 * 6); bi.forEach((b, j) => { for (let i = 0; i < 12; i++) for (let y = 0; y < 3; y++) o.blit(get(`t/${b}/${mats[Math.min(2, (i >> 2))]}/${(i * 5 + y * 3) & 3}`), i * 16, j * 48 + y * 16); for (let i = 0; i < 8; i++) o.blit(get(`t/${b}/cap/${i & 3}`), i * 16, j * 48); }); return o; })(), 2);
+save('materials', (() => { const l = ['steel', 'bedrock', 'wood', 'crate', 'ladder', 'plank', 'ice', 'sand', 'glass', 'tnt', 'spike', 'lava', 'acid', 'bounce', 'flesh', 'oil', 'door', 'grate', 'concrete'], o = new Px(16 * l.length + 4 * (l.length - 1), 16); l.forEach((k, i) => o.blit(get(`t/${k}/0`), i * 20, 0)); return o; })(), 3);

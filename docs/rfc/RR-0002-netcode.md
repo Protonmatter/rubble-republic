@@ -1,0 +1,35 @@
+# RR-0002: Lobbies and rollback netcode
+
+Status: Accepted. Key words per RFC 2119 and RFC 8174.
+
+## 1. Transport
+WebSocket (RFC 6455). Control frames are UTF-8 JSON text (RFC 8259). Input frames are binary. The server is a relay and MUST NOT run the simulation. The same port serves the browser client over HTTP and `GET /healthz`.
+
+## 2. Rooms
+1. A room has a 5-character code, a public flag, an optional password, 4 slots and one host (the lowest occupied slot).
+2. The server MUST validate every message, cap frames at 4 MiB for snapshots and 64 KiB otherwise, limit message rate, and strip control characters from names.
+3. If the host leaves, the next lowest slot becomes host. The game continues, because every peer holds the full state.
+
+## 3. Input frame (binary, little endian)
+`u8 type=1, u8 slot, u32 firstTick, i8 advantage, u8 count, u16 bits[count]`. The server MUST overwrite `slot` with the sender's slot.
+
+## 4. Rollback
+1. A peer applies its own input after a delay of 2 ticks and predicts remote input by repeating the last known value.
+2. When a real input differs from the prediction, the peer MUST restore the snapshot before that tick and re-simulate.
+3. A peer MUST NOT run more than 12 ticks past the oldest unconfirmed input. It stalls instead.
+4. A peer that is ahead of the others SHOULD skip single frames to converge.
+5. Events re-emitted during re-simulation MUST NOT be presented twice.
+
+## 5. Membership
+Join and leave are commands bound to a tick that the server chooses, so all peers apply them on the same tick. A joiner receives a serialised snapshot from the host plus the input log since that tick.
+
+## 6. Desync
+Every 120 ticks, each peer reports the hash of a confirmed state. If a hash differs from the host's, the server MUST request a snapshot from the host and send it to the peer that differs.
+
+## 7. Trust model
+Co-op between friends. Peers can cheat, and this is accepted. A peer MUST NOT be able to crash the server or another peer with malformed data.
+
+## Snapshot rules
+1. A snapshot or hash MUST NOT be sent for a tick that still needs repair.
+2. A replay that reaches back to before a player left MUST use that player's recorded inputs.
+3. If a command lands inside a snapshot that is on its way, the server MUST ask for a new snapshot.

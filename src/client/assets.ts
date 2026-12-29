@@ -1,0 +1,39 @@
+// Loads the atlas and backdrops, from files or from data embedded by the single-file build.
+import { glyphCols } from './font.ts';
+export type Img = HTMLImageElement | HTMLCanvasElement;
+declare global { interface Window { RR_ASSETS?: Record<string, string>; rr?: { host(port: number): Promise<{ port: number; lan: string[] }>; stop(): Promise<void>; quit(): void; fullscreen(on: boolean): void; platform: string } } }
+let atlas: HTMLImageElement, idx: Record<string, [number, number, number, number]> = {};
+const bgs = new Map<string, HTMLImageElement>(), tints = new Map<string, HTMLCanvasElement>();
+const url = (n: string): string => window.RR_ASSETS?.[n] ?? `assets/${n}`;
+const img = (n: string): Promise<HTMLImageElement> => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(`Missing asset ${n}`)); i.src = url(n); });
+export async function loadAssets(progress: (p: number) => void): Promise<void> {
+  const biomes = ['jungle', 'city', 'desert', 'ice', 'bio', 'hq', 'hub']; let n = 0; const total = biomes.length * 4 + 2, tick = () => progress(++n / total);
+  const inline = window.RR_ASSETS?.['atlas.json']; idx = inline ? JSON.parse(atob(inline.split(',')[1])) : await (await fetch(url('atlas.json'))).json(); tick(); atlas = await img('atlas.png'); tick();
+  await Promise.all(biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); })));
+}
+export const bg = (b: string, l: number): HTMLImageElement | undefined => bgs.get(`${b}${l}`);
+export const size = (n: string): [number, number] => { const r = idx[n]; return r ? [r[2], r[3]] : [0, 0]; };
+export const hasSprite = (n: string): boolean => n in idx;
+type Ctx = CanvasRenderingContext2D;
+/** Draws a sprite with its top left at x, y. */
+export function spr(c: Ctx, n: string, x: number, y: number, flip = false): void {
+  const r = idx[n]; if (!r) return;
+  if (!flip) { c.drawImage(atlas, r[0], r[1], r[2], r[3], Math.round(x), Math.round(y), r[2], r[3]); return; }
+  c.save(); c.translate(Math.round(x) + r[2], Math.round(y)); c.scale(-1, 1); c.drawImage(atlas, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); c.restore();
+}
+export function sprAt(c: Ctx, n: string, x: number, y: number, ang: number, sx = 1, sy = 1): void { const r = idx[n]; if (!r) return; c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(ang); c.scale(sx, sy); c.drawImage(atlas, r[0], r[1], r[2], r[3], -r[2] / 2, -r[3] / 2, r[2], r[3]); c.restore(); }
+/** Solid colour silhouette, for hit flashes and freezing. */
+export function sprTint(c: Ctx, n: string, color: string, x: number, y: number, flip: boolean, a: number): void {
+  const k = n + color; let t = tints.get(k); const r = idx[n]; if (!r) return;
+  if (!t) { t = document.createElement('canvas'); t.width = r[2]; t.height = r[3]; const q = t.getContext('2d')!; q.drawImage(atlas, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, r[2], r[3]); tints.set(k, t); if (tints.size > 500) tints.delete(tints.keys().next().value!); }
+  c.globalAlpha = a; if (flip) { c.save(); c.translate(Math.round(x) + r[2], Math.round(y)); c.scale(-1, 1); c.drawImage(t, 0, 0); c.restore(); } else c.drawImage(t, Math.round(x), Math.round(y)); c.globalAlpha = 1;
+}
+const fonts = new Map<string, HTMLCanvasElement>();
+/** Bitmap text. align: 0 left, 0.5 centre, 1 right. */
+export function text(c: Ctx, s: string, x: number, y: number, color = '#fff3e0', z = 1, align = 0, shadow = '#17111f'): void {
+  let f = fonts.get(color); if (!f) { f = document.createElement('canvas'); f.width = 95 * 6; f.height = 8; const q = f.getContext('2d')!; q.fillStyle = color; for (let i = 0; i < 95; i++) glyphCols(i).forEach((g, k) => { for (let b = 0; b < 7; b++) if (g & (1 << b)) q.fillRect(i * 6 + k, b, 1, 1); }); fonts.set(color, f); }
+  x = Math.round(x - s.length * 6 * z * align); y = Math.round(y);
+  if (shadow) { text(c, s, x + z, y + z, shadow, z, 0, ''); }
+  for (let i = 0; i < s.length; i++) { const k = s.charCodeAt(i) - 32; if (k > 0 && k < 95) c.drawImage(f, k * 6, 0, 6, 8, x + i * 6 * z, y, 6 * z, 8 * z); }
+}
+export function wrap(s: string, n: number): string[] { const o: string[] = []; let l = ''; for (const w of s.split(' ')) { if ((l + ' ' + w).trim().length > n) { o.push(l); l = w; } else l = (l + ' ' + w).trim(); } if (l) o.push(l); return o; }

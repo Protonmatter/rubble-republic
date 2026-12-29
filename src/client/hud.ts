@@ -1,0 +1,82 @@
+// Heads-up display and cutscene stage, on their own 640 by 360 canvas.
+import { bg, spr, sprTint, text, wrap, size } from './assets.ts';
+import { SLOT_COLOR } from './theme.ts';
+import type { State } from '../sim/state.ts';
+import type { Fx } from './fx.ts';
+import { ENEMIES } from '../content/enemies.ts';
+import { HERO } from '../content/heroes.ts';
+import { POWERS, WEAPONS } from '../content/weapons.ts';
+import { META, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
+import { SCENES, SPEAKERS } from '../content/story.ts';
+import { maxSpec } from '../sim/combat.ts';
+type C2 = CanvasRenderingContext2D;
+const GOAL: Record<string, (s: State) => string> = {
+  plant: () => 'Plant the charge on the spire', targets: (s) => `Destroy depots ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
+  boss: (s) => (s.bossOn ? 'Take it apart' : 'Find the boss'), escape: () => 'Run for the dropship', keys: (s) => `Find keycards ${s.done}/${s.need}`, escort: () => 'Escort the cart', nests: (s) => `Burn the nests ${s.done}/${s.need}`, none: () => '',
+};
+export interface HudInfo { slots: number[]; names: string[]; ping: number; stalled: boolean; chat: { s: string; t: number }[]; touch: boolean; fps: number; showFps: boolean; online: boolean; code: string }
+export class Hud {
+  c: C2; private intro = 0; private last = -1;
+  constructor(cv: HTMLCanvasElement) { this.c = cv.getContext('2d')!; this.c.imageSmoothingEnabled = false; }
+  draw(s: State, fx: Fx, h: HudInfo, f: number): void {
+    const c = this.c; c.clearRect(0, 0, 640, 360);
+    if (s.phase === 'cut') { this.scene(s, f, h.touch); return; }
+    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 220 : 160; } if (this.intro > 0) this.intro--;
+    this.panels(s, h, f);
+    if (s.mission > 0 && s.phase !== 'won') { const t = s.goalDone ? 'Board the dropship' : (GOAL[s.goal] ?? GOAL.none)(s); const w = t.length * 6 + 16; c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(320 - w / 2, 6, w, 15); c.fillStyle = s.goalDone ? '#7dff8a' : '#ff9d2e'; c.fillRect(320 - w / 2, 21, w, 2); text(c, t, 320, 10, '#fff3e0', 1, 0.5, ''); this.arrow(s, h, f); }
+    if (s.outT > 0 && s.phase === 'play') text(c, `Leaving in ${Math.ceil((420 - s.outT) / 60)}`, 320, 28, '#7dff8a', 1, 0.5);
+    if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
+    // Boss bars.
+    let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
+    if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 118; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
+    else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 30, (220 - this.intro) / 14 + 0.1); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, 92, 640, 72); this.hazard(88, f); this.hazard(164, f); const m = META[s.mission]; text(c, m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, m ? m.brief : 'Pick a hero, then a door. UP to use things.', 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; }
+    if (s.phase === 'won') this.tally(s, h);
+    if (s.players.some((p) => h.slots.includes(p.slot) && !p.alive && p.lives <= 0 && p.deadT <= 0) && s.phase === 'play') text(c, 'Out of lives. A teammate can free a captive to bring you back.', 320, 300, '#ffb13d', 1, 0.5);
+    h.chat.slice(-4).forEach((q, i) => text(c, q.s, 8, 296 + i * 10, '#ffe9c0'));
+    if (h.stalled) text(c, 'WAITING FOR A PLAYER', 320, 48, (f >> 4) % 2 ? '#ff4060' : '#ffd23f', 1, 0.5);
+    if (h.online) text(c, `${h.code}  ${Math.round(h.ping)}ms`, 632, 348, '#8c96ae', 1, 1); if (h.showFps) text(c, `${h.fps} FPS`, 632, 338, '#8c96ae', 1, 1);
+  }
+  private hazard(y: number, f: number): void { const c = this.c; c.fillStyle = '#ffb13d'; c.fillRect(0, y, 640, 4); c.fillStyle = '#17111f'; for (let x = -(f >> 1) % 16; x < 640; x += 16) for (let i = 0; i < 4; i++) c.fillRect(x + i, y + i, 8, 1); }
+  private panels(s: State, h: HudInfo, f: number): void {
+    const c = this.c; s.players.forEach((p, i) => {
+      if (!p.on) return; const x = i % 2 ? 640 - 132 : 6, y = i < 2 ? 6 : 50, col = SLOT_COLOR[i], H = HERO[p.hero], me = h.slots.includes(i);
+      c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(x, y, 126, 38); c.fillStyle = col; c.fillRect(x, y, 3, 38);
+      c.save(); c.translate(x + 6, y + 5); c.scale(0.5, 0.5); spr(c, `p/${p.hero}`, 0, 0); c.restore(); if (!p.alive && s.phase !== 'hub') { c.fillStyle = 'rgba(23,17,31,0.7)'; c.fillRect(x + 5, y + 2, 32, 34); text(c, 'X', x + 21, y + 12, '#e5383b', 2, 0.5); }
+      text(c, (h.names[i] || H.name).slice(0, 14), x + 40, y + 4, me ? '#fff3e0' : '#c8b8d0');
+      const n = Math.min(12, Math.max(maxSpec(p), p.spec)); for (let k = 0; k < n; k++) { c.fillStyle = k < p.spec ? '#ffd23f' : '#4a4058'; c.fillRect(x + 40 + k * 7, y + 15, 5, 7); if (k < p.spec) { c.fillStyle = '#fff3a0'; c.fillRect(x + 40 + k * 7, y + 15, 5, 1); } }
+      if (s.mission > 0) { spr(c, 'i/life', x + 38, y + 22); text(c, `x${p.lives}`, x + 54, y + 27, '#fff3e0'); }
+      let ix = x + 74; const chip = (icon: string, v: number) => { spr(c, icon, ix, y + 22); c.fillStyle = '#7dff8a'; c.fillRect(ix + 1, y + 36, Math.round(14 * Math.min(1, v)), 1); ix += 17; };
+      if (p.gun && p.gun !== 'mech') { spr(c, `w/${p.gun}`, x + 72, y + 23); text(c, String(p.ammo), x + 122, y + 27, '#ffe14a', 1, 1); } else { if (p.shield) chip('i/shield', p.shieldT ? p.shieldT / 480 : 1); if (p.over > 0) chip('i/overtime', p.over / 480); if (p.jet > 0) chip('i/jetpack', p.jet / 420); if (p.mech > 0) chip('i/mech', p.mech / 24); }
+    }); void f;
+  }
+  /** Points at the goal when it is off screen. */
+  private arrow(s: State, h: HudInfo, f: number): void {
+    const p = s.players.find((q) => h.slots.includes(q.slot) && q.alive && !q.out); if (!p) return;
+    const o = s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' ? s.ents.find((e) => e.k === 'nest') : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
+    if (!o) return; const dx = o.x - p.x, dy = o.y - p.y; if (Math.abs(dx) < 280 && Math.abs(dy) < 150) return; const a = Math.atan2(dy, dx), k = 1 + Math.sin(f * 0.12) * 0.03, x = 320 + Math.cos(a) * 292 * k, y = Math.max(70, Math.min(318, 190 + Math.sin(a) * 150 * k)), c = this.c;
+    c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#17111f'; c.beginPath(); c.moveTo(13, 0); c.lineTo(-9, -11); c.lineTo(-5, 0); c.lineTo(-9, 11); c.fill(); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-3, 0); c.lineTo(-6, 7); c.fill(); c.restore(); text(c, `${Math.round(Math.hypot(dx, dy) / 16)}m`, x - Math.cos(a) * 22, y - 4 - Math.sin(a) * 16, '#fff3e0', 1, 0.5);
+  }
+  private tally(s: State, h: HudInfo): void {
+    const c = this.c, a = Math.min(1, s.pt / 24), m = META[s.mission]; c.fillStyle = `rgba(23,17,31,${0.82 * a})`; c.fillRect(120, 44, 400, 262); if (a < 1) return; this.hazard(44, 0); this.hazard(302, 0);
+    text(c, 'MISSION CLEAR', 320, 60, '#ffd23f', 3, 0.5); text(c, m.name.toUpperCase(), 320, 90, '#fff3e0', 1, 0.5); const t = s.time / 60; text(c, `TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 320, 104, '#ffb13d', 1, 0.5);
+    text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
+    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 242, 340, 22); text(c, REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 249, '#17111f', 1, 0.5, ''); }
+    if (s.pt > 100) text(c, h.touch ? 'JUMP: next mission     MELEE: home' : 'JUMP or FIRE: next mission     MELEE: home turf', 320, 280, '#fff3e0', 1, 0.5);
+  }
+  private scene(s: State, f: number, touch: boolean): void {
+    const S = SCENES[s.cutId], c = this.c; if (!S) return; const n = Math.min(S.lines.length - 1, s.cutLine), L = S.lines[n], t = s.cutT;
+    const k = L.fx === 'shake' || L.fx === 'boom' ? Math.max(0, 7 - t * 0.12) : 0, ox = (Math.random() - 0.5) * k, oy = (Math.random() - 0.5) * k; c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 360); c.save(); c.translate(ox, oy);
+    for (let l = 0; l < 4; l++) { const im = bg(S.bg, l); if (im) { const x = -(((f * [0, 0.05, 0.1, 0.18][l]) % 640)); c.drawImage(im, x, -40); c.drawImage(im, x + 640, -40); } }
+    c.fillStyle = '#17111f'; c.fillRect(0, 236, 640, 130); for (let x = 0; x < 40; x++) { spr(c, `t/${S.bg}/dirt/${(x * 7) & 3}`, x * 16, 236); spr(c, `t/${S.bg}/cap/${(x * 5) & 3}`, x * 16, 233); }
+    // Replay entrances, exits and walks up to the current line.
+    const cast = new Map<string, { x: number; f: number; mv: boolean }>(); for (const [id, x, d] of S.cast) { const e = n === 0 ? Math.min(1, t / 40) : 1; cast.set(id, { x: d > 0 ? x - (1 - e) * 200 : x + (1 - e) * 200, f: d, mv: e < 1 }); }
+    for (let i = 0; i <= n; i++) { const q = S.lines[i], e = i === n ? Math.min(1, t / 36) : 1; if (q.add) cast.set(q.add[0], { x: q.add[1] + (1 - e) * 220, f: q.add[2], mv: e < 1 }); if (q.go) { const a = cast.get(q.go[0]); if (a) { a.mv = e < 1; a.x += (q.go[1] - a.x) * e; } } if (q.rem && (i < n || t > 8)) cast.delete(q.rem); }
+    c.save(); c.imageSmoothingEnabled = false; for (const [id, a] of cast) { const talk = L.w === id, fr = a.mv ? 2 + ((f >> 2) % 6) : talk && (t >> 3) % 4 === 0 ? 13 : (f >> 4) & 1, z = 3; c.setTransform(z, 0, 0, z, Math.round(a.x + ox - 16 * z), Math.round(238 + oy - 31 * z)); if (id === 'slate' || size(`h/${id}/0`)[0]) spr(c, `h/${id}/${fr}`, 0, 0, a.f < 0); if (id === 'slate') { c.globalAlpha = 0.12; sprTint(c, `h/${id}/${fr}`, '#6fe3ff', 0, 0, a.f < 0, 0.18); } } c.setTransform(1, 0, 0, 1, 0, 0); c.restore();
+    if (L.fx === 'boom' && t < 50) for (let i = 0; i < 4; i++) { const g = Math.floor((t - i * 6) / 5); if (g >= 0 && g < 8) { c.save(); c.translate(120 + i * 130, 170 + (i % 2) * 40); c.scale(2, 2); spr(c, `fx/boom/${g}`, -36, -36); c.restore(); } } if (L.fx === 'flash' && t < 14) { c.fillStyle = `rgba(255,250,230,${1 - t / 14})`; c.fillRect(0, 0, 640, 360); } c.restore();
+    c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 26); if (S.title && n === 0) { c.globalAlpha = Math.min(1, t / 20) * Math.max(0, Math.min(1, (260 - t) / 40)); text(c, S.title, 320, 70, '#ffd23f', 4, 0.5); c.globalAlpha = 1; }
+    c.fillStyle = '#17111f'; c.fillRect(0, 268, 640, 92); this.hazard(266, 0); const who = SPEAKERS[L.w] ?? '', px = who ? 92 : 40; if (who) { c.fillStyle = '#3a2c4a'; c.fillRect(20, 280, 60, 62); spr(c, `p/${L.w}`, 20, 282); text(c, who, px, 282, '#ff9d2e'); }
+    const shown = Math.floor(t * 1.3); let left = shown; wrap(L.t, who ? 86 : 92).forEach((q, i) => { if (left > 0) text(c, q.slice(0, left), px, (who ? 298 : 292) + i * 14, who ? '#fff3e0' : '#ffe9c0'); left -= q.length; });
+    if (shown > L.t.length && (f >> 4) % 2) text(c, touch ? 'TAP JUMP' : 'JUMP', 620, 340, '#ffd23f', 1, 1); text(c, touch ? 'SKIP' : 'TAB: SKIP', 632, 9, '#8c96ae', 1, 1); text(c, `${n + 1}/${S.lines.length}`, 8, 9, '#8c96ae');
+  }
+}
+void MISSIONS;
