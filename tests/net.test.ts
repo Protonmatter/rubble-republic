@@ -65,3 +65,14 @@ test('the server survives hostile traffic', { timeout: 20000 }, async () => {
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json']) assert.equal((await fetch(`http://127.0.0.1:${srv.port}${p}`)).status, 404);
   await srv.close();
 });
+
+test('the previous client receives a clear version mismatch before opening a room',async()=>{
+ const srv=await startServer({port:0,quiet:true,host:'127.0.0.1'});
+ const ws=new WebSocket('ws://127.0.0.1:'+srv.port);
+ try{
+  await new Promise<void>((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)});
+  const reply=new Promise<string>(resolve=>ws.once('message',raw=>resolve(raw.toString())));
+  ws.send(JSON.stringify({t:'create',v:5,name:'Guest',room:'Testing',tick:0}));
+  assert.deepEqual(JSON.parse(await reply),{t:'err',m:'Version mismatch. Update the game.'});
+ }finally{ws.terminate();await srv.close();}
+});

@@ -25,3 +25,11 @@ test('a Normal diagnostic reports rather than failing a bot timeout', () => {
     /^mission,players,reserves,seed,attempt,won,ticks,deaths,wipes,x,y,goal,done,need\n1,1,3,12,1,false,/,
   );
 });
+
+test('PR rehearsals build on native runners and leave no downloadable release',()=>{
+ const wf=readFileSync('.github/workflows/native.yml','utf8');
+ assert.match(wf,/pull_request:/);assert.match(wf,/contents: read/);
+ assert.doesNotMatch(wf,/upload-artifact|gh release|contents: write/);
+ for(const os of ['mac','win','linux'])for(const arch of ['x64','arm64'])assert.ok(wf.includes('target: '+os+'-'+arch));
+ assert.match(wf,/node tools\/package.ts/);assert.match(wf,/node tools\/desktop.ts/);
+});

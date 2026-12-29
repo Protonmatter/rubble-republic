@@ -135,3 +135,36 @@ test('late movement cancels a speculative extraction', () => {
   assert.equal(rb.s.phase, 'play');
   assert.ok(!rb.confirmedState().result);
 });
+
+import {spawnEnemy} from '../src/sim/enemies.ts';
+import {B} from '../src/sim/state.ts';
+import {contractStatus} from '../src/content/contracts.ts';
+
+test('a late held input replaces a predicted melee swing with a grab',()=>{
+ const s=start(1),p=s.players[0];
+ const e=spawnEnemy(s,'temp',p.x+12,p.y);e.stun=60;p.face=1;p.prev=0;
+ const rb=new Rollback(s);
+ for(let t=1;t<=9;t++){rb.put(0,t,B.MELEE);rb.tick();}
+ rb.tick();assert.equal(rb.s.players[0].hold,0);
+ rb.put(0,10,B.MELEE);rb.repair();
+ assert.equal(rb.s.players[0].hold,e.id);assert.equal(rb.confirmedState().players[0].hold,e.id);
+});
+for(const m of [7,32])test('late movement withdraws a predicted flag on mission '+m,()=>{
+ const s=start(m),p=s.players[0];
+ if(m===32){s.ents=s.ents.filter(e=>!ENEMIES[e.k].boss);s.bossOn=true;step(s,[0]);}
+ const flag=s.props.find(o=>o.k==='cp')!;
+ Object.assign(p,{x:flag.x-15.9,y:flag.y,ground:true,vx:0,vy:0});
+ const rb=new Rollback(s),at=s.tick+1;
+ rb.tick();assert.equal(rb.s.cp,0);
+ rb.put(0,at,B.L);rb.repair();assert.equal(rb.s.cp,-1);
+ assert.equal(rb.confirmedState().cp,-1);
+ if(m===32){assert.ok(rb.s.goalDone);assert.equal(rb.s.chK,'lava');}
+ else assert.equal(contractStatus(rb.s),'ON TRACK');
+});
+test('a late retry cancels the predicted clean bonus',()=>{
+ const rb=new Rollback(start(7));
+ rb.tick();assert.equal(contractStatus(rb.s),'ON TRACK');
+ rb.command(1,{c:'retry'});rb.put(0,1,0);rb.repair();
+ assert.equal(contractStatus(rb.confirmedState()),'MISSED');
+ assert.equal(rb.confirmedState().result,null);
+});
