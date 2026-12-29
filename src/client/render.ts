@@ -256,6 +256,14 @@ export class Renderer {
       if(e.a===1) {
         const attacks=d.attacks![bossPhase(e,d)], act=attacks[e.st%attacks.length];
         const danger=act==='charge'||act==='laser';
+        if(e.k==='rainmaker' && act==='volley'){
+          const target=s.players.filter(p=>p.on&&p.alive&&!p.out).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
+          if(target)for(const offset of [-40,0,40]){
+            const sx=X+e.face*d.w*.4,sy=Y-d.h*.55;
+            c.fillStyle='#ffe14a';
+            for(let i=1;i<10;i++)c.fillRect(Math.round(sx+(target.x-ox-sx)*i/10),Math.round(sy+(target.y-oy-8+offset-sy)*i/10),3,2);
+          }
+        }
         if(danger) { c.fillStyle='#ff4060';for(let dx=44;dx<380;dx+=14) c.fillRect(X+dx*e.face,Y-d.h/2,8,2); }
         text(c,act.toUpperCase()+' !',X,Y-d.h-22,danger?'#ff7568':'#ffe14a',1,0.5);
       }

@@ -165,3 +165,22 @@ test('a distant player blast still has feedback and local debris is visible', ()
   fx.event({ e: 'boom', x: 2100, y: 400, r: 52, own: 0 }, s, 100, 400, 'city');
   assert.equal(fx.booms.filter(b => b.own === 0).length, 1);
 });
+
+test('Rainmaker signals the volley before any projectiles, with a launcher at recovery',()=>{
+ const s=mission(11),p=s.players[0];
+ const flag=s.props.find(o=>o.k==='cp')!;
+ assert.ok(s.props.some(o=>o.s==='bazooka'&&o.x>flag.x&&o.x-flag.x<=48));
+ const boss=s.ents.find(e=>e.k==='rainmaker')!;
+ p.x=boss.x-110;s.bossOn=true;boss.a=0;boss.st=1;boss.burst=0;boss.t=1;
+ step(s,[0]);assert.ok(s.ev.some(e=>e.e==='btell'&&e.act==='volley'));
+ advance(s,29);assert.equal(s.shots.length,0);
+ assert.ok(advance(s,22).some(e=>e.e==='eshot'&&e.k==='ebullet'));
+});
+test('Mother Compost gives a dry route to fire after retry',()=>{
+ const s=mission(26),flag=s.props.find(o=>o.k==='cp')!;
+ s.cp=flag.n;applyCmd(s,{c:'retry'});
+ const flame=s.props.find(o=>o.s==='flame'&&o.x>flag.x&&o.x-flag.x<=48)!;
+ assert.ok(flame.x-flag.x<=48);
+ for(let x=flag.x;x<=flame.x;x+=16)assert.notEqual(s.t[(flag.y/16-1)*s.W+Math.floor(x/16)],T.ACID);
+});
+

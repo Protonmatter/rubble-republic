@@ -193,7 +193,9 @@ function m11(): Builder {
   b.rect(18, 25, 8, 1, T.CONCRETE).rect(18, 26, 1, 4, T.BRICK).rect(25, 26, 1, 4, T.BRICK).rect(64, 25, 8, 1, T.CONCRETE).rect(64, 26, 1, 4, T.BRICK).rect(71, 26, 1, 4, T.BRICK);
   b.rect(40, 27, 3, 3, T.CONCRETE).rect(52, 27, 3, 3, T.CONCRETE).plank(30, 22, 8).plank(56, 22, 6).plank(42, 18, 10).crate(12, 'bazooka').crate(80, 'bazooka').crate(46, 'jetpack', 18).cap(22, 25).cap(67, 25);
   b.mods.weather = 'rain'; b.mods.wind = 0.3;
-  b.tanks([33, 61]);
+  // Start the next attempt under the flight path, with cover and a launcher in reach.
+  b.sign(10,'Take the launcher. Dodge the volley.').cp(29,30).crate(31,'bazooka',30);
+  b.crate(38,'chain',30).tanks([35, 61]);
   return b;
 }
 
@@ -392,6 +394,7 @@ function m26(): Builder {
   const b = arena(126, 86, 28, 'mother', T.DIRT, T.FLESH);
   b.ents[0].x = 43; b.plank(14, 22, 10).plank(62, 22, 10).plank(22, 17, 8).plank(56, 17, 8).rect(26, 27, 2, 1, T.ACID).rect(58, 27, 2, 1, T.ACID);
   b.crate(9, 'flame').crate(76, 'flame').cap(18, 22).cap(67, 22).crate(26, 'jetpack', 17).crate(60, 'ammo', 17).foe('spitter', 30).foe('spitter', 56); b.mods.weather = 'spore';
+  b.sign(7,'Fire beats mould. Stay on dry ground.').cp(22,28).crate(24,'flame',28);
   b.crane(33, 28, 17, 9, 14, '', T.WOOD).crane(54, 28, 17, -9, 14, '', T.WOOD);
   return b;
 }

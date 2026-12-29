@@ -51,7 +51,7 @@ test('a retry before the fight still has the boss', () => {
   applyCmd(s, { c: 'retry' });
   assert.ok(s.ents.some((e) => e.k === 'monolith'));
 });
-for (const id of [21, 30, 32]) {
+for (const id of [11, 21, 26, 30, 32]) {
   test(`mission ${id} has an approach flag that restarts the full fight on solid ground`, () => {
     const s = start(id);
     const bosses = s.ents.filter(e => ENEMIES[e.k].boss);
@@ -68,7 +68,7 @@ for (const id of [21, 30, 32]) {
       }
     }
     step(s, [0]);
-    assert.equal(s.players[0].x, flag.x);
+    assert.equal(s.players[0].x, flag.x + s.mods.wind * 0.012); // Wind acts once before landing.
     assert.ok(s.players[0].ground);
     assert.equal(s.ents.filter(e => ENEMIES[e.k].boss && e.hp === e.max).length, bosses.length);
     assert.ok(!start(id, true).props.some(o => o.k === 'cp'));
