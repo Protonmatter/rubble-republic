@@ -36,7 +36,7 @@ Define the single source of truth for gameplay. The client, the tests, the bots 
 6. Explosions hurt enemies regardless of who caused them. Heroes MUST NOT hurt each other with bullets. A hero's own blasts and teammates' blasts MUST NOT kill heroes, except at Ironhard difficulty. Blasts from barrels, gas bottles, oil and TNT MUST be able to kill anyone.
 7. A riot shield MUST break after it has blocked 10 damage, so a frontal fight always ends.
 8. A hero buried inside tiles MUST be able to break out.
-9. The state MAY freeze for a few ticks on a melee kill, a crush, a large nearby explosion, a hero's death or a boss's death. The freeze is part of the state, so every peer freezes on the same ticks.
+9. The state MAY freeze for a few ticks on a melee kill, a crush, a large nearby explosion, a hero's death or a boss's death. The freeze is part of the state, so every peer freezes on the same ticks. During a freeze the network tick continues. Players retain new action presses for the next active step. Timed traps, train horns and warning indicators use the gameplay clock, which pauses.
 10. Staff with `fear` run from a teetering structure, a lit tank or a colleague's death. An enemy marked `light` can be lifted and thrown. A thrown enemy hurts whoever it hits, and itself.
 11. Something breakable that is hit after its turn in a tick MUST still count, explode or open on the next tick.
 12. Enemies perceive a hero through line of sight, then show an alert mark for a reaction delay before attacking.

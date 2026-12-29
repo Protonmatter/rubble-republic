@@ -6,7 +6,7 @@ import { levelFor, RUSH, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
 import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
 import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
-import { newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
+import { bufferActions, newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
 import { spawnEnemy, stepEnemies } from './enemies.ts';
 import { openGate, stepPicks, stepProps } from './props.ts';
 import { ENEMIES } from '../content/enemies.ts';
@@ -69,7 +69,10 @@ export function loadMission(s: State, id: number, cp = -1): void {
   s.rng = (s.seed ^ Math.imul(id + 1, 2654435761)) | 0;
   s.plats = b.plats.map((p, i) => ({ id: i + 1, x: p.x * TS, y: p.y * TS, w: p.w * TS, ax: p.x * TS, ay: p.y * TS, bx: p.bx * TS, by: p.by * TS, spd: p.spd, dir: 1, vx: 0, vy: 0, wait: 0, k: p.k }));
   s.goal = b.goal; s.need = b.need; s.done = 0; s.goalDone = false; s.timer = 0; s.bossOn = false; s.outT = 0; s.slow = 0; s.vote = 0; s.voteT = 0;
-  s.mods = b.mods; s.waves = b.waves; s.wi = 0;
+  s.mods = b.mods;
+  // Mission and operation builders can append waves independently. Dispatch in time order.
+  s.waves = b.waves.sort((a, b) => a.t - b.t);
+  s.wi = 0;
   s.sx = b.start.x * TS + 8; s.sy = b.start.y * TS; s.ex = b.exit.x * TS + 8; s.ey = b.exit.y * TS; s.cp = cp; s.cpx = s.sx; s.cpy = s.sy;
   let n = 0;
   for (const q of b.props) {
@@ -170,7 +173,11 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
     }
     return stepWon(s, pressed);
   }
-  if (s.stop > 0) { s.stop--; return; } // Hit freeze: buttons pressed now still count when it ends.
+  if (s.stop > 0) {
+    for (const p of s.players) if (p.on && p.alive && !p.out) bufferActions(p, inputs[p.slot] | 0);
+    s.stop--;
+    return;
+  }
   s.time++;
   if (s.slow > 0) s.slow--;
   stepPlats(s);

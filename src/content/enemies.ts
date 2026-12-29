@@ -36,7 +36,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   payloader: { name: 'Payloader', hp: 34, w: 26, h: 32, ai: 'heavy', spd: 0.6, shot: 'erocket', rate: 110, burst: 3, range: 250, react: 34, mech: true, contact: true, res: { bullet: 0.7, fire: 0.4, shock: 2 }, score: 120 },
   exo: { name: 'Exo Trooper', hp: 7, w: 13, h: 18, ai: 'jumper', spd: 1.2, shot: 'eorb', rate: 100, burst: 2, range: 220, react: 28, mech: true, score: 45 },
   enforcer: { name: 'Golden Parachute', hp: 9, w: 12, h: 18, ai: 'walker', spd: 1.1, shot: 'ebullet', rate: 64, burst: 5, range: 220, react: 26, res: { bullet: 0.7 }, fear: 0.15, light: true, score: 60 },
-  dummy: { name: 'Practice Manager', hp: 8, w: 10, h: 16, ai: 'dummy', spd: 0, score: 0 },
+  dummy: { name: 'Practice Manager', hp: 8, w: 10, h: 16, ai: 'dummy', spd: 0, light: true, score: 0 },
   // Bosses. attacks[phase] lists what each phase cycles through.
   crusher: { name: 'THE CRUSHER', hp: 190, w: 58, h: 52, ai: 'boss', spd: 0.7, boss: true, mech: true, score: 1000, contact: true, move: 'ground', res: { fire: 0.4, bullet: 0.9 },
     attacks: [['volley', 'charge', 'lob'], ['charge', 'stomp', 'lob', 'adds']], intro: 'Middle management, large machinery' },

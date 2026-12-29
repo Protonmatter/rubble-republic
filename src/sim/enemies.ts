@@ -17,6 +17,7 @@ export function spawnEnemy(s: State, k: string, x: number, y: number, face = -1)
     id: s.nid++, k, x, y, vx: 0, vy: 0, ground: false, plat: 0, hp, max: hp, face, al: 0, lost: 0, cool: 40, burst: 0, t: Math.floor(rnd(s) * 90), st: 0,
     froz: 0, stun: 0, burn: 0, cloak: d.ai === 'cloaker', down: 0, a: 0, b: d.boss ? y : 0, hurt: 0, src: d.boss ? x : 0, fear: 0, run: 0, toss: 0, by: -1, held: 0, mark: false,
   };
+  if (d.ai === 'dummy') { e.rackX = x; e.rackY = y; }
   s.ents.push(e);
   return e;
 }
@@ -43,7 +44,17 @@ export function stepEnemies(s: State): void {
     const d = ENEMIES[e.k];
     if (e.hurt > 0) e.hurt--;
     if (e.held) { const q = s.players[e.held - 1]; if (q.on && q.alive && q.hold === e.id) continue; e.held = 0; }
-    if (e.toss > 0) { flight(s, e, d); continue; }
+    if (e.toss > 0) {
+      flight(s, e, d);
+      if (d.ai === 'dummy') e.st = 60;
+      continue;
+    }
+    // Return thrown targets even if the crew has left the range. Keep their entity IDs.
+    if (d.ai === 'dummy' && e.st > 0 && --e.st === 0) {
+      e.x = e.rackX!; e.y = e.rackY!; e.hp = e.max;
+      e.vx = e.vy = e.stun = e.froz = e.burn = e.plat = 0;
+      e.by = -1;
+    }
     const p = nearest(s, e.x, e.y);
     const wake = d.boss ? s.bossOn : !!p && Math.abs(p.x - e.x) < 440 && Math.abs(p.y - e.y) < 300;
     if (!wake && (e.ground || d.fly || d.ai === 'nest')) continue;

@@ -1,7 +1,7 @@
 // Plays the game through the same input bits a person uses. Used by tests, attract mode and AI teammates.
 import { TS, sign } from '../sim/math.ts';
 import { MATS, T } from '../sim/tiles.ts';
-import { B, type Player, type State } from '../sim/state.ts';
+import { B, hazardPhase, type Player, type State } from '../sim/state.ts';
 import { los, solidPx, tileAt } from '../sim/world.ts';
 import { ENEMIES } from '../content/enemies.ts';
 
@@ -71,7 +71,7 @@ function target(s: State, p: Player, m: BotMem): [number, number, number] {
   if (s.phase === 'hub') return cell(p.x, p.y);
   // Trains: hide in the nearest alcove until the train has gone past.
   for (const o of s.props) if (o.k === 'train') {
-    const c = (s.tick + o.t) % o.n, passed = o.on && (o.vx > 0 ? o.x - o.w / 2 > p.x + 30 : o.x + o.w / 2 < p.x - 30), up = Math.floor(o.y / TS) - 6;
+    const c = hazardPhase(s, o), passed = o.on && (o.vx > 0 ? o.x - o.w / 2 > p.x + 30 : o.x + o.w / 2 < p.x - 30), up = Math.floor(o.y / TS) - 6;
     const inLane = p.y > o.y - 110 && p.y < o.y + 20;
     if (!inLane || (o.on ? passed : o.n - c > 200)) continue;
     let b = -1, q = 1e9; for (let x = 0; x < s.W; x++) if (tileAt(s, x, up) === T.PLANK && tileAt(s, x, up - 1) === T.AIR && Math.abs(x * TS + 8 - p.x) < q) { q = Math.abs(x * TS + 8 - p.x); b = x; }
@@ -232,7 +232,7 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   for (const o of s.props) if (o.k === 'load' && o.on && Math.abs(o.x - p.x) < 28 && o.y < p.y) inp = (inp & ~(B.L | B.R)) | (p.x < o.x ? B.L : B.R); else if (o.k === 'tank' && o.on && Math.abs(o.x - p.x) < 100 && Math.abs(o.y - p.y) < 70) inp = (inp & ~(B.L | B.R)) | (p.x < o.x ? B.L : B.R);
   for (const g of s.groups) if (!g.tip && g.cells.length > 12 && (g.x0 - 0.5) * TS < p.x && (g.x1 + 1.5) * TS > p.x && g.y1 * TS + g.off < p.y && p.y - g.y1 * TS - g.off < 150) inp = (inp & ~(B.L | B.R)) | (p.x - g.x0 * TS < (g.x1 + 1) * TS - p.x ? B.L : B.R);
   // Wait for gates and trains.
-  if (inp & (B.L | B.R) && p.ground) { const d = inp & B.R ? 1 : -1; for (const o of s.props) if (o.k === 'laser' && Math.abs(o.y - p.y) < o.h && (o.x - p.x) * d > 0 && Math.abs(o.x - p.x) < 26) { const c = (s.tick + o.t) % o.n; if (o.on || c > o.n - 30) inp &= ~3; } }
+  if (inp & (B.L | B.R) && p.ground) { const d = inp & B.R ? 1 : -1; for (const o of s.props) if (o.k === 'laser' && Math.abs(o.y - p.y) < o.h && (o.x - p.x) * d > 0 && Math.abs(o.x - p.x) < 26) { const c = hazardPhase(s, o); if (o.on || c > o.n - 30) inp &= ~3; } }
   if (p.jet > 0 && p.ground) inp &= ~0;
   return inp;
 }

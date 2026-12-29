@@ -52,7 +52,7 @@ See the [implementation plan and test protocol](docs/superpowers/plans/2026-12-2
 
 ## Host a lobby
 
-Hosts, clients and relays must all use protocol 4. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
+Hosts, clients and relays must all use protocol 5. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
 
 1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For friends outside your network, forward TCP port 7777.
 2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.

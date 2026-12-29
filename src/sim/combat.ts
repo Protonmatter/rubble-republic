@@ -119,7 +119,9 @@ export function explode(s: State, x: number, y: number, r: number, d: number, ow
 export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1): void {
   if (o.hp <= 0) return;
   if (SHOOTABLE.has(o.k)) {
-    if (o.on && (o.k === 'load' || o.k === 'tank' || o.k === 'roller')) return;
+    // A porter's lit bottle is already in the blast that killed its carrier.
+    // Let its flight end on contact or fuse expiry, even through overlapping blasts.
+    if (o.on && (o.k === 'gas' || o.k === 'load' || o.k === 'tank' || o.k === 'roller')) return;
     o.hp -= d;
     if (o.k === 'load' || o.k === 'tank' || o.k === 'roller') {
       if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 12); return; }
@@ -202,8 +204,14 @@ export function stepShots(s: State): void {
             if (++q.hits > (d.pierce ?? 0)) { dead = true; break; }
           }
           if (!dead) for (const o of s.props) {
-            if (o.k === 'load' && !o.on && o.hp > 0 && Math.abs(o.x - q.x) < 6 && q.y <= o.y - o.h && q.y > o.y - o.h - o.t) { hitProp(s, o, 99, q.own); if (!d.pierce) { dead = true; break; } continue; }
-            if (SHOOTABLE.has(o.k) && o.hp > 0 && !(o.on && o.k !== 'gas' && o.k !== 'barrel') && Math.abs(o.x - q.x) < o.w / 2 + 2 && q.y > o.y - o.h && q.y < o.y) {
+            if (o.k === 'load' && !o.on && o.hp > 0 && Math.abs(o.x - q.x) < 6 && q.y <= o.y - o.h && q.y > o.y - o.h - o.t) {
+              hitProp(s, o, 99, q.own);
+              if (d.fuse || d.pierce) continue;
+              dead = true;
+              boom = !!d.blast;
+              break;
+            }
+            if (SHOOTABLE.has(o.k) && o.hp > 0 && (!o.on || o.k === 'barrel') && Math.abs(o.x - q.x) < o.w / 2 + 2 && q.y > o.y - o.h && q.y < o.y) {
               if (d.blast && !d.fuse) boom = true; else if (!d.fuse) hitProp(s, o, Math.max(1, d.dmg * q.mul), q.own, sign(q.vx));
               if (!d.pierce && !d.fuse) { dead = true; break; }
             }

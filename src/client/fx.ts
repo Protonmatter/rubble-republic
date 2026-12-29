@@ -47,7 +47,11 @@ export class Fx {
   kick(v: number, d: number): void { this.shake = Math.min(14, this.shake + v * Math.max(0, 1 - d / 420)); this.rumble = Math.max(this.rumble, Math.min(1, v / 8) * Math.max(0, 1 - d / 300)); }
 
   event(e: Ev, s: State, cx: number, cy: number, biome: string): void {
-    const mine = e.e === 'boom' && Number(e.own) >= 0 && Number(e.own) < 4, q0 = Math.hypot(e.x - cx, e.y - cy), d = mine ? Math.min(q0, 290) : q0, far = q0 > 700 && e.e !== 'boom'; // A hero's own blast is felt wherever it lands. if (far && !['won', 'lost', 'goal', 'phase', 'bossin', 'load', 'unlock'].includes(e.e)) return;
+    const q0 = Math.hypot(e.x - cx, e.y - cy);
+    // Keep the off-screen blast indicator and global announcements, cull distant debris.
+    if (q0 > 700 && !['boom', 'won', 'lost', 'goal', 'phase', 'bossin', 'load', 'unlock'].includes(e.e)) return;
+    const mine = e.e === 'boom' && Number(e.own) >= 0 && Number(e.own) < 4;
+    const d = mine ? Math.min(q0, 290) : q0;
     const dust = THEME_DUST[biome] ?? THEME_DUST.jungle;
     switch (e.e) {
       case 'brk': { const m = Number(e.m), c = MATC[m] ?? dust; for (let i = 0; i < 3; i++) this.add(e.x + (Math.random() - 0.5) * 12, e.y + (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 3, -Math.random() * 3, 50 + Math.random() * 40, c[i % c.length], 2 + Math.random() * 2.5); this.chunks(e.x, e.y, 2, 2.4, c); if (Math.random() < 0.4) this.puff(e.x, e.y); break; }

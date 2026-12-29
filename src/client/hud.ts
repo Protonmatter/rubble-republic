@@ -1,7 +1,7 @@
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
 import { bg, spr, sprTint, text, wrap, size } from './assets.ts';
 import { SLOT_COLOR } from './theme.ts';
-import type { State } from '../sim/state.ts';
+import { hazardPhase, type State } from '../sim/state.ts';
 import type { Fx } from './fx.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HERO, MELEE } from '../content/heroes.ts';
@@ -52,7 +52,7 @@ export class Hud {
         this.arrow(s,{...h,slots:[slot]},f);c.restore();
       });
       if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,(s.contract?'DONE  ':'BONUS  ')+bonus(s.job,s.mission),320,28,s.contract?'#7dff8a':'#ffe9c0',1,.5);
-      const train=s.props.find(o=>o.k==='train'&&(s.tick+o.t)%o.n>=o.n-70);
+      const train=s.props.find(o=>o.k==='train'&&hazardPhase(s, o)>=o.n-70);
       if(train) text(c,train.vx>0?'TRAIN  >>>':'<<<  TRAIN',320,56,'#ff7568',2,.5);
       let row=0;
       for(const [slot,kit] of this.kits) if(kit.until>s.tick && h.slots.includes(slot) && s.players[slot].alive) {

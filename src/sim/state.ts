@@ -15,6 +15,8 @@ export interface Player extends Body {
   hold: number; holdT: number; grabT: number; ram: number;
   /** Ticks left in a mid-air flip. */
   flip: number;
+  /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
+  pending: number;
 }
 export interface Enemy extends Body {
   id: number; k: string; hp: number; max: number; face: number; al: number; lost: number; cool: number; burst: number; t: number; st: number;
@@ -23,6 +25,8 @@ export interface Enemy extends Body {
   fear: number; run: number; toss: number; by: number; held: number;
   /** One of the people a hunt mission is about. */
   mark: boolean;
+  /** Practice dummies return to the range after a throw. */
+  rackX?: number; rackY?: number;
 }
 export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }
@@ -73,6 +77,9 @@ export const emit = (s: State, e: string, x: number, y: number, extra: Record<st
 
 /** Holds the whole simulation still for a moment. Limited, so chains of blasts never turn into a slide show. */
 export const freeze = (s: State, n: number): void => { if (s.tick - s.stopAt >= 24) { s.stop = n; s.stopAt = s.tick; } };
+
+/** Timed hazards, warning signs and AI share the same clock, which pauses during hit freeze. */
+export const hazardPhase = (s: State, o: Prop): number => (s.time + o.t) % o.n;
 
 const copyList = <X extends object>(a: X[]): X[] => { const n = a.length, o = new Array<X>(n); for (let i = 0; i < n; i++) o[i] = { ...a[i] }; return o; };
 /** Shallow copy per entity. Safe because entities are flat (RR-0001 2.4). */

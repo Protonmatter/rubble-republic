@@ -1,7 +1,7 @@
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
 import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
-import { B, emit, freeze, type Player, type Prop, type State } from './state.ts';
+import { B, emit, freeze, hazardPhase, type Player, type Prop, type State } from './state.ts';
 import { damageTile, ignite, moveBody, scare, solidPx, tileAt, wake } from './world.ts';
 import { SHOOTABLE, explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
 import { enterMech, pickHero, setHero, spawnPlayer } from './players.ts';
@@ -102,10 +102,10 @@ export function stepProps(s: State): void {
         if (o.hp <= 0 || o.y > s.H * TS + 40) { o.hp = 0; emit(s, 'brk', o.x, o.y - 12, { m: T.ROCK }); emit(s, 'boom', o.x, o.y - 12, { r: 12 }); }
         break;
       }
-      case 'laser': o.on = (s.tick + o.t) % o.n < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
+      case 'laser': o.on = hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
       case 'ray': o.t--; o.on = o.t < 30; if (o.on) { killBox(s, o.x - o.w / 2, -400, o.x + o.w / 2, s.H * TS, 'shock', 4); if (o.t % 6 === 0) for (let y = Math.floor(o.y / TS) - 12; y < o.y / TS + 10; y++) damageTile(s, Math.floor(o.x / TS), y, 3, 'blast', -1); if (o.t === 29) emit(s, 'rayon', o.x, o.y); } if (o.t <= 0) o.hp = 0; break;
       case 'train': {
-        const c = (s.tick + o.t) % o.n, span = s.W * TS + o.w * 2;
+        const c = hazardPhase(s, o), span = s.W * TS + o.w * 2;
         const run = span / Math.abs(o.vx);
         o.on = c < run; o.x = o.vx > 0 ? -o.w + c * o.vx : s.W * TS + o.w + c * o.vx;
         if (o.on) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y - 1, 'crush'); else o.x = -9999;
@@ -114,7 +114,7 @@ export function stepProps(s: State): void {
       }
       case 'icicle': if (!o.on) { if (s.players.some((p) => p.on && p.alive && Math.abs(p.x - o.x) < 16 && p.y > o.y && p.y - o.y < 220)) { o.on = true; o.t = 14; emit(s, 'crack', o.x, o.y); } } else if (--o.t <= 0) { o.vy = Math.min(o.vy + 0.3, 7); o.y += o.vy; killBox(s, o.x - 4, o.y - 14, o.x + 4, o.y, 'crush', 6); if (solidPx(s, o.x, o.y)) { o.hp = 0; damageTile(s, Math.floor(o.x / TS), Math.floor(o.y / TS), 1, 'crush', -1); emit(s, 'brk', o.x, o.y - 6, { m: T.ICE }); } } if (o.y > s.H * TS) o.hp = 0; break;
       case 'vent': {
-        o.on = (s.tick + o.t) % o.n < o.n * 0.45;
+        o.on = hazardPhase(s, o) < o.n * 0.45;
         if (o.on) { for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - o.x) < 14 && p.y <= o.y + 2 && p.y > o.y - o.h) { p.vy = Math.max(-6.4, p.vy - 1.1); p.air = 0; } if (s.tick % 4 === 0) emit(s, 'gust', o.x, o.y - 4, { h: o.h }); }
         break;
       }
