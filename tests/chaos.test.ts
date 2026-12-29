@@ -37,6 +37,10 @@ test('a tower that loses both feet falls away from the hero, unless a booth stan
   const q = wide(); tower(q, 30); q.props.push({ id: 99, k: 'booth', x: 32 * 16 + 8, y: 400, vx: 0, vy: 0, ground: true, plat: 0, t: 0, hp: 1, n: 0, w: 14, h: 18, s: '', on: false });
   destroyTile(q, 30, 24); settle(q); assert.equal(q.groups.length, 0); destroyTile(q, 34, 24); settle(q); assert.equal(q.groups[0].tip, 0);
 });
+test('a ceiling needs to fall before it kills', () => {
+  const roof = (gap: number) => { const s = wide(), p = s.players[0]; p.inv = 0; p.x = 640; p.y = 400; const y = 24 - gap; for (let x = 34; x < 47; x++) for (const r of [y, y - 1]) set(s, x, r, T.WOOD); destroyTile(s, 34, y); destroyTile(s, 34, y - 1); settle(s); assert.equal(s.groups.length, 1); return s; };
+  const touch = roof(1); run(touch, 5); assert.equal(touch.players[0].deaths, 0, 'time to react'); const high = roof(5); run(high, 60); assert.equal(high.players[0].deaths, 1);
+});
 test('towers knock each other over like dominoes', () => {
   const s = wide(); for (const x of [20, 29, 38]) tower(s, x, 12); destroyTile(s, 24, 24); let tips = 0;
   for (let i = 0; i < 400; i++) { step(s, [0, 0, 0, 0]); for (const e of s.ev) if (e.e === 'creak' && e.tip) tips++; }

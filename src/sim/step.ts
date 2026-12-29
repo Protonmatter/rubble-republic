@@ -199,7 +199,8 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
     return false;
   };
   if (vy < 1.6 || g.cells.length < 12) return; // One or two loose tiles bounce off.
-  for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
+  // A ceiling that has only just let go does not kill the hero touching it. There is a moment to get out.
+  if (g.off >= 13) for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', -1, 0); }
   for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
     s.contract = s.goal !== 'demolition' || s.saved===2;
