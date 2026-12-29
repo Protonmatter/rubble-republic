@@ -4,7 +4,7 @@ import type { Save } from './ui.ts';
 export const KEY = 'rubble-republic.save';
 const BACKUP = KEY + '.backup';
 export const LIMIT = 1024 * 1024;
-type Disk = Pick<Storage, 'getItem' | 'setItem'>;
+type Disk = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export function exportSave({ v, cleared, grid, book }: Save) {
   return JSON.stringify({ v, cleared, grid, book });
@@ -89,8 +89,18 @@ export class ProfileStore {
       // Selections must still be unlocked. Keep the Input instance's live bindings.
       const next = readProfile({ ...current, cleared, grid, book: { ...book, badge: current.book.badge } });
       const encoded = JSON.stringify(next);
+      const previous = disk.getItem(BACKUP);
       if (old !== null) disk.setItem(BACKUP, old);
-      disk.setItem(KEY, encoded);
+      try {
+        disk.setItem(KEY, encoded);
+      } catch {
+        // The only usable copy may have been the backup we just previewed.
+        if (old !== null) {
+          if (previous === null) disk.removeItem(BACKUP);
+          else disk.setItem(BACKUP, previous);
+        }
+        return false;
+      }
       this.seen = encoded;
       this.protected = false;
       this.warning = '';

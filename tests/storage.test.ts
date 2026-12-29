@@ -8,6 +8,7 @@ function fixture(raw?: string) {
   if (raw !== undefined) files.set(KEY, raw);
   const io = {
     blocked: '',
+    removeItem: (k: string) => files.delete(k),
     getItem: (k: string) => files.get(k) ?? null,
     setItem: (k: string, v: string) => {
       if (io.blocked === k) throw new Error('quota');
@@ -99,5 +100,17 @@ test('a failed backup or replacement never changes active progress or the stored
     assert.equal(store.restore(s, readProfile({ v: 1, cleared: [3] })), false);
     assert.deepEqual(s.cleared, [1]);
     assert.deepEqual(new ProfileStore(() => io).load().cleared, [1]);
+  }
+});
+
+test('a failed restore keeps the only good backup even if current data is corrupt', () => {
+  for (const original of ['{', JSON.stringify({ v: 1, cleared: [1] })]) {
+    const { io, files, s, store } = fixture(original);
+    const good = JSON.stringify({ v: 1, cleared: [2, 3] });
+    files.set(KEY + '.backup', good);
+    io.blocked = KEY;
+    assert.equal(store.restore(s, store.previous()), false);
+    assert.equal(files.get(KEY), original);
+    assert.deepEqual(new ProfileStore(() => io).previous().cleared, [2, 3]);
   }
 });
