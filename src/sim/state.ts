@@ -58,7 +58,7 @@ export interface State extends HasRng, Stats {
   rescuedIds: number[];
   // Completed results are replaced as a whole so rollback snapshots can share them.
   result: Finish | null;
-  job: import('../content/operations.ts').Job | null; homeRules: Rules; homeSeed:number; runTicks: number;
+  jobStart: number; job: import('../content/operations.ts').Job | null; homeRules: Rules; homeSeed:number; runTicks: number;
   tick: number; seed: number; mission: number; phase: 'hub' | 'cut' | 'play' | 'won' | 'lost'; pt: number;
   cutId: string; cutLine: number; cutT: number; cutThen: number;
   W: number; H: number; t: Uint8Array; hp: Uint8Array; bg: Uint8Array;
@@ -76,6 +76,8 @@ export interface State extends HasRng, Stats {
 export const emit = (s: State, e: string, x: number, y: number, extra: Record<string, unknown> = {}): void => { s.ev.push({ e, x, y, ...extra }); };
 
 /** Holds the whole simulation still for a moment. Limited, so chains of blasts never turn into a slide show. */
+// Session tick still identifies network frames. Only weekly schedules have a local origin.
+export const gameplayTick = (s:State):number => s.tick-s.jobStart;
 export const freeze = (s: State, n: number): void => { if (s.tick - s.stopAt >= 24) { s.stop = n; s.stopAt = s.tick; } };
 
 /** Timed hazards, warning signs and AI share the same clock, which pauses during hit freeze. */

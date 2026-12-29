@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Damage rules, explosions and projectiles. See RR-0001 section 4.
 import { TS, len, sign, rnd, clamp, icos, isin } from './math.ts';
 import { MATS, T } from './tiles.ts';
@@ -148,7 +149,7 @@ export function stepShots(s: State): void {
   const domes = s.props.filter((o) => o.k === 'dome');
   for (const q of s.shots) {
     const d = SHOTS[q.k];
-    if (q.own < 0 && s.slow > 0 && s.tick % 3) { keep.push(q); continue; }
+    if (q.own < 0 && s.slow > 0 && gameplayTick(s) % 3) { keep.push(q); continue; }
     q.life--;
     let dead = false, boom = false;
     if (!q.stuck) {
@@ -218,7 +219,7 @@ export function stepShots(s: State): void {
           }
         }
         if (q.y > s.H * TS + 40 || q.x < 0 || q.x > s.W * TS || q.y < -400) { dead = true; if (d.blast) boom = true; }
-        if (!dead && d.fire && s.tick % 5 === 0 && MATS[k].flam) ignite(s, tx, ty);
+        if (!dead && d.fire && gameplayTick(s) % 5 === 0 && MATS[k].flam) ignite(s, tx, ty);
       }
     }
     // Nothing explosive fizzles out. A lobbed one keeps falling until it lands, anything else bursts where it is.

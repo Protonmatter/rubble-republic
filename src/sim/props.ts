@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
 import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
@@ -75,7 +76,7 @@ export function stepProps(s: State): void {
         const v = o.vy; fall(s, o, 0.4);
         if (o.on) { const e = s.ents.find((q) => q.hp > 0 && Math.abs(q.x - o.x) < 14 && Math.abs(q.y - o.y) < 20); if (e || (Math.abs(o.vx) < 0.6 && o.ground)) o.hp = 0; }
         if (o.ground && v > 6) o.hp = 0;
-        for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 14 && Math.abs(f.y * TS + 8 - o.y + 8) < 18 && s.tick % 40 === 0) o.hp = 0;
+        for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 14 && Math.abs(f.y * TS + 8 - o.y + 8) < 18 && gameplayTick(s) % 40 === 0) o.hp = 0;
         if (o.hp <= 0) s.blasts.push({ x: o.x, y: o.y - 8, r: 48, d: 13, own: 8, t: 7 });
         break;
       }
@@ -84,7 +85,7 @@ export function stepProps(s: State): void {
         o.t--; o.vx = clamp(o.vx + (o.vx >= 0 ? 0.16 : -0.16) + (rnd(s) - 0.5) * 0.7, -6, 6); o.vy = clamp(o.vy - 0.12 + (rnd(s) - 0.5) * 0.9, -5, 3);
         if (o.t === 69) { o.vx = rnd(s) < 0.5 ? -2 : 2; o.vy = -2.5; }
         const ox = o.vx; o.x += o.vx; o.y += o.vy;
-        if (s.tick % 2 === 0) emit(s, 'jet', o.x - ox, o.y - 6);
+        if (gameplayTick(s) % 2 === 0) emit(s, 'jet', o.x - ox, o.y - 6);
         if (o.t <= 0 || solidPx(s, o.x, o.y - 6)) { o.hp = 0; s.blasts.push({ x: o.x, y: o.y - 6, r: 44, d: 12, own: 8, t: 1 }); }
         break;
       }
@@ -115,7 +116,7 @@ export function stepProps(s: State): void {
       case 'icicle': if (!o.on) { if (s.players.some((p) => p.on && p.alive && Math.abs(p.x - o.x) < 16 && p.y > o.y && p.y - o.y < 220)) { o.on = true; o.t = 14; emit(s, 'crack', o.x, o.y); } } else if (--o.t <= 0) { o.vy = Math.min(o.vy + 0.3, 7); o.y += o.vy; killBox(s, o.x - 4, o.y - 14, o.x + 4, o.y, 'crush', 6); if (solidPx(s, o.x, o.y)) { o.hp = 0; damageTile(s, Math.floor(o.x / TS), Math.floor(o.y / TS), 1, 'crush', -1); emit(s, 'brk', o.x, o.y - 6, { m: T.ICE }); } } if (o.y > s.H * TS) o.hp = 0; break;
       case 'vent': {
         o.on = hazardPhase(s, o) < o.n * 0.45;
-        if (o.on) { for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - o.x) < 14 && p.y <= o.y + 2 && p.y > o.y - o.h) { p.vy = Math.max(-6.4, p.vy - 1.1); p.air = 0; } if (s.tick % 4 === 0) emit(s, 'gust', o.x, o.y - 4, { h: o.h }); }
+        if (o.on) { for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - o.x) < 14 && p.y <= o.y + 2 && p.y > o.y - o.h) { p.vy = Math.max(-6.4, p.vy - 1.1); p.air = 0; } if (gameplayTick(s) % 4 === 0) emit(s, 'gust', o.x, o.y - 4, { h: o.h }); }
         break;
       }
       case 'cart': cart(s, o); break;
@@ -160,8 +161,8 @@ function load(s: State, o: Prop): void {
 /** Fuel tank: burns for a moment, then takes the room with it. */
 function tank(s: State, o: Prop): void {
   const v = o.vy; body(s, o, Math.min(o.w, 26), 26);
-  if (!o.on) { if (v > 6 && o.ground) hitProp(s, o, 99, 8); else if (s.tick % 40 === 0) for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 24 && Math.abs(f.y * TS + 8 - o.y + 12) < 26) { hitProp(s, o, 99, 8); break; } if (o.y > s.H * TS + 60) o.hp = 0; return; }
-  if (s.tick % 3 === 0) emit(s, 'jet', o.x + (rnd(s) - 0.5) * 20, o.y - 24);
+  if (!o.on) { if (v > 6 && o.ground) hitProp(s, o, 99, 8); else if (gameplayTick(s) % 40 === 0) for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 24 && Math.abs(f.y * TS + 8 - o.y + 12) < 26) { hitProp(s, o, 99, 8); break; } if (o.y > s.H * TS + 60) o.hp = 0; return; }
+  if (gameplayTick(s) % 3 === 0) emit(s, 'jet', o.x + (s.job?.mode === 'weekly' ? (gameplayTick(s) * 7 + o.id) % 20 - 10 : (rnd(s) - 0.5) * 20), o.y - 24);
   if (--o.t > 0) return;
   o.hp = 0; scare(s, o.x, o.y, 230, 150);
   s.blasts.push({ x: o.x, y: o.y - 12, r: 72, d: 17, own: 8, t: 1 });
@@ -197,12 +198,12 @@ function cart(s: State, o: Prop): void {
   o.vx = approach(o.vx, p && !foe ? 0.85 : 0, 0.05);
   o.on = !!p && !foe;
   const v = o.vx, x0 = o.x;
-  if (o.ground) { o.t = Math.max(0, o.t); if (tileAt(s, Math.floor(o.x / TS), Math.floor((o.y + 2) / TS)) !== T.AIR && s.tick % 30 === 0) { s.cpx = o.x - 20; s.cpy = o.y; } }
+  if (o.ground) { o.t = Math.max(0, o.t); if (tileAt(s, Math.floor(o.x / TS), Math.floor((o.y + 2) / TS)) !== T.AIR && gameplayTick(s) % 30 === 0) { s.cpx = o.x - 20; s.cpy = o.y; } }
   body(s, o, 26, 15);
   if (o.on && v > 0 && Math.abs(o.x - x0) < 0.01 && o.ground) {
     // Climb one tile, or grind through soft tiles.
     const y = Math.floor((o.y - 2) / TS), x = Math.floor((o.x + 16) / TS);
-    if (!solidPx(s, o.x + 16, o.y - TS - 2) && !solidPx(s, o.x, o.y - TS - 12)) { o.y -= TS + 0.01; o.x += 1.2; o.vx = 0.6; } else if (s.tick % 14 === 0) for (let q = Math.floor((o.x - 14) / TS); q <= x; q++) for (let r = 0; r < 3; r++) damageTile(s, q, y - r, 2, 'crush', -1); // Also grinds debris that landed on it.
+    if (!solidPx(s, o.x + 16, o.y - TS - 2) && !solidPx(s, o.x, o.y - TS - 12)) { o.y -= TS + 0.01; o.x += 1.2; o.vx = 0.6; } else if (gameplayTick(s) % 14 === 0) for (let q = Math.floor((o.x - 14) / TS); q <= x; q++) for (let r = 0; r < 3; r++) damageTile(s, q, y - r, 2, 'crush', -1); // Also grinds debris that landed on it.
   }
   if (o.y > s.H * TS + 20) { o.x = s.cpx; o.y = s.cpy - 4; o.vy = 0; }
   if (o.x >= o.n && !s.goalDone) { s.done = s.need; emit(s, 'planted', o.x, o.y - 10); }

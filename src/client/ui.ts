@@ -93,10 +93,15 @@ export class Ui {
   }
   private record(id:number|string,diff=this.h.save.rules.diff):string {
     const lines=this.h.save.book.runs;
-    return [false,true].map(ai=>{
+    const current=[false,true].map(ai=>{
       const line=lines[recordKey(id,diff,ai)];
       return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved':'';
     }).filter(Boolean).join('<br>')||'Play';
+    if(typeof id==='string' && id.endsWith('-v2')){
+      const previous=this.record(id.slice(0,-3),diff);
+      if(previous!=='Play') return current+'<br>Prior rules / '+previous;
+    }
+    return current;
   }
   /** The region as a drawn site plan: one route, one marker per mission. */
   private map(reg:number,next:number):string {

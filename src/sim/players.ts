@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
@@ -145,14 +146,14 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   else if (!p.climb) {
     p.vy = Math.min(p.vy + RULES.grav * s.mods.grav, p.quake ? 9 : RULES.fall);
     if (p.wall && !p.quake) {
-      if (inp & (B.U | B.JUMP) && p.vy > -RULES.climb) { p.vy = -RULES.climb; p.air = 0; if (s.tick % 9 === 0) emit(s, 'climb', p.x + p.wall * 6, p.y - 6); }
+      if (inp & (B.U | B.JUMP) && p.vy > -RULES.climb) { p.vy = -RULES.climb; p.air = 0; if (gameplayTick(s) % 9 === 0) emit(s, 'climb', p.x + p.wall * 6, p.y - 6); }
       else if (p.vy > RULES.slide) p.vy = RULES.slide;
     }
     if (inp & B.JUMP && p.vy > 0) {
       if (p.jet > 0) { p.vy = approach(p.vy, -2.6, 0.75); }
       else if (has(p, 'glide') && !p.quake) p.vy = Math.min(p.vy, 1.05);
     }
-    if (p.jet > 0 && inp & B.JUMP && !p.ground && p.vy > -2.6) { p.vy = approach(p.vy, -2.6, 0.55); p.jet--; if (s.tick % 3 === 0) emit(s, 'jet', p.x - p.face * 4, p.y - 4); }
+    if (p.jet > 0 && inp & B.JUMP && !p.ground && p.vy > -2.6) { p.vy = approach(p.vy, -2.6, 0.55); p.jet--; if (gameplayTick(s) % 3 === 0) emit(s, 'jet', p.x - p.face * 4, p.y - 4); }
   }
   if (p.mech > 0) {
     smash(s,p);
@@ -385,7 +386,7 @@ function stepGrapple(s: State, p: Player, press: number): void {
 }
 
 function smash(s: State, p: Player): void {
-  if (s.tick % 5) return;
+  if (gameplayTick(s) % 5) return;
   const d = p.vx > 0.3 ? 1 : p.vx < -0.3 ? -1 : 0, x0 = Math.floor((p.x - MW / 2) / TS), x1 = Math.floor((p.x + MW / 2 - 1) / TS);
   const y0 = Math.floor((p.y - MH - (p.vy < 0 ? 4 : 0)) / TS), y1 = Math.floor((p.y - 2) / TS);
   for (let y = y0; y <= y1; y++) {

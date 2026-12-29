@@ -151,3 +151,31 @@ test('specialists have distinct passives for demolition and rig handling', () =>
   enterMech(mine, e);
   assert.equal(e.mech, 36);
 });
+
+import {newBot,botInput} from '../src/bot/bot.ts';
+test('weekly 2989 uses identical gameplay timing after different waits in the hub',()=>{
+ const weekly=operation('weekly',monday+16*604800000);
+ const start=(delay:number)=>{
+   const s=newGame(1);applyCmd(s,{c:'join',slot:0,hero:'mags',hat:0});
+   for(let i=0;i<delay;i++)step(s,[0]);
+   startJob(s,weekly);return s;
+ };
+ for(const delay of [0,30]){
+  const a=start(delay),b=start(delay+1),mem=newBot(12);
+  for(let i=0;i<930;i++){
+    const inputs=[botInput(a,0,mem),0,0,0];
+    step(a,inputs);step(b,inputs);
+    assert.equal(a.tick+1,b.tick);
+    if(i===721 || i%100===0){
+      assert.equal(a.players[0].alive,b.players[0].alive);
+      assert.deepEqual(a.shots,b.shots);assert.deepEqual(a.t,b.t);assert.deepEqual(a.ents,b.ents);
+      assert.equal(a.rng,b.rng);
+      assert.equal(a.players[0].x,b.players[0].x);
+    }
+  }
+  applyCmd(a,{c:'retry'});applyCmd(b,{c:'retry'});
+  for(let i=0;i<90;i++){step(a,[0]);step(b,[0]);}
+  assert.deepEqual(a.ents,b.ents);
+  assert.equal(hashState(a),hashState(unpackState(packState(a))));
+ }
+});

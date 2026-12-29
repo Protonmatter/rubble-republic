@@ -35,7 +35,7 @@ export function operation(mode: Mode, utc: number, grid?: string): Job {
   const [name, brief, mission, hero] = plan[mode];
   return {
     mode,
-    key: mode === 'weekly' ? 'week-' + week : mode,
+    key: mode === 'weekly' ? 'week-' + week + '-v2' : mode,
     name,
     brief,
     mission,

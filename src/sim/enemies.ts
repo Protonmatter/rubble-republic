@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Enemy perception and behaviour. Data lives in content/enemies.ts.
 import { TS, approach, clamp, len, rnd, sign } from './math.ts';
 import { MATS } from './tiles.ts';
@@ -38,7 +39,7 @@ export function nearest(s: State, x: number, y: number): Player | undefined {
 
 export function stepEnemies(s: State): void {
   const react = s.rules.diff === 0 ? 1.5 : s.rules.diff === 2 ? 0.7 : 1;
-  const slow = s.slow > 0 && s.tick % 3 !== 0;
+  const slow = s.slow > 0 && gameplayTick(s) % 3 !== 0;
   for (const e of s.ents) {
     if (e.hp <= 0) continue;
     const d = ENEMIES[e.k];
@@ -135,7 +136,7 @@ function touchPlayers(s: State, e: Enemy, d: EnemyDef): void {
     if (!p.on || !p.alive || p.out) continue;
     if (Math.abs(p.x - e.x) > (pw(p) + d.w) / 2 - 1 || p.y < e.y - d.h || p.y - ph(p) > e.y) continue;
     if (p.vy > 1 && p.y < e.y - d.h * 0.35 && (has(p, 'stomp') || p.mech > 0) && !(d.boss && p.inv > 0)) { hurtEnemy(s, e, 8, 'crush', p.slot, p.face); p.vy = -4.6; p.inv = Math.max(p.inv, 14); emit(s, 'stomp', p.x, p.y); continue; }
-    if (p.mech > 0 && !d.boss) { if (s.tick % 10 === 0) hurtEnemy(s, e, 3, 'crush', p.slot, p.face); continue; }
+    if (p.mech > 0 && !d.boss) { if (gameplayTick(s) % 10 === 0) hurtEnemy(s, e, 3, 'crush', p.slot, p.face); continue; }
     if (d.contact && e.stun <= 0 && e.al >= 1) hitPlayer(s, p, 'melee', sign(p.x - e.x));
   }
 }
@@ -301,7 +302,7 @@ function think(s: State, e: Enemy, d: EnemyDef, p: Player, rm: number): void {
       if (!hot) return patrol();
       e.face = dir; e.a = 0;
       if (see && e.cool <= 0) return start(24);
-      if (Math.abs(dx) > 60 && e.ground) { e.vx = approach(e.vx, dir * d.spd, 0.06); if (s.tick % 24 === 0) emit(s, 'step', e.x, e.y); }
+      if (Math.abs(dx) > 60 && e.ground) { e.vx = approach(e.vx, dir * d.spd, 0.06); if (gameplayTick(s) % 24 === 0) emit(s, 'step', e.x, e.y); }
       return;
     }
     case 'jumper': {

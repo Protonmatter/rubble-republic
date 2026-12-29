@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
@@ -37,7 +38,7 @@ function statsOf({saved,revives,deaths,wipes,rubble,largest,contract,assisted}: 
 
 export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: number[] = []): State {
   const s: State = {
-    ...emptyStats, job:null, homeRules:rules, homeSeed:seed, runTicks:0, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
+    ...emptyStats, jobStart:0, job:null, homeRules:rules, homeSeed:seed, runTicks:0, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
     W: 0, H: 0, t: new Uint8Array(0), hp: new Uint8Array(0), bg: new Uint8Array(0), players: [0, 1, 2, 3].map(newPlayer), ents: [], shots: [], picks: [], props: [], groups: [], fires: [], blasts: [], plats: [],
     dq: [], regrow: [], goal: '', need: 0, done: 0, goalDone: false, timer: 0, bossOn: false, outT: 0, sx: 0, sy: 0, ex: 0, ey: 0, cp: -1, cpx: 0, cpy: 0,
     chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0, stop: 0, stopAt: -99,
@@ -50,7 +51,7 @@ export function buildLevel(id: number): Builder { return LEVELS[id](); }
 export function startJob(s:State,job:Job):void {
   if (!s.job) for(const p of s.players) p.homePerk=p.perk;
   for(const p of s.players) p.perk=job.mode==='weekly'?'none':p.homePerk;
-  s.job=job; s.seed=job.seed; s.runTicks=0;
+  s.jobStart=job.mode==='weekly'?s.tick:0; s.job=job; s.seed=job.seed; s.runTicks=0;
   s.rules=job.mode==='weekly'?{...DEFAULT_RULES,lock:true}:s.homeRules;
   loadMission(s,job.mission);
 }
@@ -58,7 +59,7 @@ export function startJob(s:State,job:Job):void {
 export function loadMission(s: State, id: number, cp = -1): void {
   if (!id) {
     if(s.job) for(const p of s.players) p.perk=p.homePerk;
-    s.seed=s.homeSeed; s.job=null; s.rules=s.homeRules; s.runTicks=0; }
+    s.jobStart=0; s.seed=s.homeSeed; s.job=null; s.rules=s.homeRules; s.runTicks=0; }
   const b = levelFor(id,s.job);
   Object.assign(s, emptyStats);
   s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
@@ -301,7 +302,7 @@ function stepChaser(s: State): void {
   const hit = (x: number, y: number) => (up ? y > s.chP + 6 : d > 0 ? x < s.chP - 4 : x > s.chP + 4);
   for (const p of live) if (hit(p.x, p.y)) { p.inv = 0; killPlayer(s, p, s.chK === 'acid' ? 'acid' : s.chK === 'lava' ? 'fire' : 'crush'); }
   for (const e of s.ents) if (!ENEMIES[e.k].boss && hit(e.x, e.y)) e.hp = 0;
-  if (!up && s.tick % 6 === 0) flatten(s, Math.floor(s.chP / TS), d);
+  if (!up && gameplayTick(s) % 6 === 0) flatten(s, Math.floor(s.chP / TS), d);
   s.ents = s.ents.filter((e) => e.hp > 0);
 }
 

@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
 import { TS, EPS, rnd, len, clamp, icos, isin, sign } from './math.ts';
 import { BUILT, MATS, SOLID, FLUID, T } from './tiles.ts';
@@ -91,7 +92,7 @@ export function destroyTile(s: State, tx: number, ty: number): void {
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
   if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, t: 5 + Math.floor(rnd(s) * 5) });
-  if (m.regrow) s.regrow.push(i, s.tick + 420);
+  if (m.regrow) s.regrow.push(i, gameplayTick(s) + 420);
   wake(s, tx, ty);
 }
 
@@ -394,16 +395,16 @@ export function blastTiles(s: State, x: number, y: number, r: number, d: number,
 }
 
 export function stepRegrow(s: State): void {
-  if (!s.regrow.length || s.tick % 15) return;
+  if (!s.regrow.length || gameplayTick(s) % 15) return;
   const keep: number[] = [];
   for (let n = 0; n < s.regrow.length; n += 2) {
     const i = s.regrow[n], at = s.regrow[n + 1];
-    if (s.tick < at) { keep.push(i, at); continue; }
+    if (gameplayTick(s) < at) { keep.push(i, at); continue; }
     if (s.t[i]) continue;
     const x = i % s.W, y = (i - x) / s.W, cx = x * TS + 8, cy = (y + 1) * TS;
     const near = (b: { x: number; y: number }) => Math.abs(b.x - cx) < 22 && b.y > y * TS - 6 && b.y < cy + 30;
-    if (s.players.some((p) => p.on && p.alive && near(p)) || s.ents.some(near)) { keep.push(i, s.tick + 60); continue; }
-    if (!wakeable(s, x, y)) { keep.push(i, s.tick + 60); continue; }
+    if (s.players.some((p) => p.on && p.alive && near(p)) || s.ents.some(near)) { keep.push(i, gameplayTick(s) + 60); continue; }
+    if (!wakeable(s, x, y)) { keep.push(i, gameplayTick(s) + 60); continue; }
     s.t[i] = T.FLESH; s.hp[i] = MATS[T.FLESH].hp;
     emit(s, 'grow', cx, cy - 8);
   }
