@@ -7,8 +7,9 @@ test('all six native launch checks precede publication', () => {
   const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
   const [checks, publish] = workflow.split('\n  publish:');
   assert.doesNotMatch(checks, /gh release /);
-  assert.match(checks, /actions\/upload-artifact@v4/);
-  assert.match(checks, /actions\/download-artifact@v4/);
+  assert.match(checks, /actions\/upload-artifact@v7\b/);
+  assert.match(checks, /actions\/download-artifact@v8\b/);
+  assert.match(publish, /actions\/download-artifact@v8\b/);
   assert.match(publish, /needs: start/);
   assert.match(publish, /gh release create/);
   for (const os of ['mac', 'linux', 'win'])

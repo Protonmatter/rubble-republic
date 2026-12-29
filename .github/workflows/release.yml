@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
       - name: Get rcodesign, which signs macOS apps on Linux
@@ -22,7 +22,7 @@ jobs:
       - run: npm run dist
         env: { RCODESIGN: /tmp/r/rcodesign }
       - run: cp dist/rubble-republic.html release/ && cd release && sha256sum RubbleRepublic-* rubble-republic.html > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-candidates
           path: release/
@@ -46,10 +46,10 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci --no-audit --no-fund
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: release-candidates, path: staged }
       - name: Unpack and start
         run: |
@@ -63,7 +63,7 @@ jobs:
           esac
           cd ..
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node tools/desktop.ts "$exe"; else node tools/desktop.ts "$exe"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "screen-${{ matrix.target }}", path: .shots/desktop.png, include-hidden-files: true, retention-days: 7 }
 
@@ -72,7 +72,7 @@ jobs:
     permissions: { contents: write }
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: release-candidates, path: release }
       - run: cd release && sha256sum -c SHA256SUMS.txt
       - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag release/RubbleRepublic-* release/rubble-republic.html release/SHA256SUMS.txt --title "Rubble Republic $GITHUB_REF_NAME" --notes "Desktop packages for macOS, Windows and Linux on arm64 and x64, plus a single-file browser version. First start steps are in the README."
