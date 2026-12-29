@@ -1,3 +1,4 @@
+import {releaseLoad} from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Damage rules, explosions and projectiles. See RR-0001 section 4.
 import { TS, len, sign, rnd, clamp, icos, isin } from './math.ts';
@@ -94,13 +95,16 @@ export function killPlayer(s: State, p: Player, type: Dmg, dir = 0): void {
   emit(s, 'pdie', p.x, p.y - 8, { slot: p.slot, h: p.hero, d: dir, ty: type });
 }
 
-export function explode(s: State, x: number, y: number, r: number, d: number, own: number): void {
+export function explode(s: State, x: number, y: number, r: number, d: number, own: number, crewTnt=false): void {
   emit(s, 'boom', x, y, { r, own });
   blastTiles(s, x, y, r, d, own);
   for (const e of s.ents) {
     const def = ENEMIES[e.k], cx = clamp(x, e.x - def.w / 2, e.x + def.w / 2), cy = clamp(y, e.y - def.h, e.y), q = len(cx - x, cy - y);
-    if (q < r + 4) hurtEnemy(s, e, Math.max(1, d * (1.1 - 0.5 * (q / r))), 'blast', own >= 0 && own < 4 ? own : -1, sign(e.x - x));
-    else if (q < r + 160) { e.lost = 0; if (e.al === 0 && e.k !== 'dummy') e.face = sign(x - e.x) || e.face; }
+    if (q < r + 4) {
+      const hp=e.hp;
+      hurtEnemy(s, e, Math.max(1, d * (1.1 - 0.5 * (q / r))), 'blast', own >= 0 && own < 4 ? own : -1, sign(e.x - x));
+      if(crewTnt && e.wave && e.hp < hp)s.contract=true;
+    } else if (q < r + 160) { e.lost = 0; if (e.al === 0 && e.k !== 'dummy') e.face = sign(x - e.x) || e.face; }
   }
   for (const p of s.players) {
     if (!p.on || !p.alive) continue;
@@ -127,6 +131,7 @@ export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1): voi
     if (o.k === 'load' || o.k === 'tank' || o.k === 'roller') {
       if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 12); return; }
       o.on = true; o.hp = 1; o.n = own;
+      if (o.k === 'load')releaseLoad(s,o,own);
       if (o.k === 'load') emit(s, 'snap', o.x, o.y - o.h - 6);
       else if (o.k === 'tank') { o.t = 44; emit(s, 'hiss', o.x, o.y); }
       else { o.vx = (dir || 1) * 1.2; o.t = 260; emit(s, 'snap', o.x, o.y - 10); }
@@ -141,7 +146,7 @@ export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1): voi
 export function stepBlasts(s: State): void {
   const now = s.blasts.filter((b) => --b.t <= 0);
   s.blasts = s.blasts.filter((b) => b.t > 0);
-  for (const b of now) explode(s, b.x, b.y, b.r, b.d, b.own);
+  for (const b of now) explode(s, b.x, b.y, b.r, b.d, b.own,b.crewTnt);
 }
 
 export function stepShots(s: State): void {

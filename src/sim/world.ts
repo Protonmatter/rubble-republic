@@ -1,3 +1,4 @@
+import {markCut,markDrop} from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
 import { TS, EPS, rnd, len, clamp, icos, isin, sign } from './math.ts';
@@ -106,7 +107,7 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   if (type === 'fire' && m.flam) ignite(s, tx, ty);
   const d = type === 'acid' ? dmg : dmg - m.armor;
   if (d <= 0) return false;
-  if (s.hp[i] <= d) { destroyTile(s, tx, ty); return true; }
+  if (s.hp[i] <= d) { markCut(s,tx,ty,own); destroyTile(s, tx, ty); return true; }
   s.hp[i] -= Math.floor(d);
   emit(s, 'chip', tx * TS + 8, ty * TS + 8, { m: k });
   return false;
@@ -338,6 +339,7 @@ function detach(s: State, idx: number[], tip = 0, px = 0, py = 0, av = 0): void 
   if (idx.length === 1) wake(s, x0, y0);
   if (tip) for (let n = 0; n < cells.length; n += 4) wake(s, cells[n], cells[n + 1]);
   if (idx.length > 14 || tip) strip(s, cells);
+  markDrop(s,x0,x1,y0,idx.length);
   s.largest = Math.max(s.largest, idx.length);
   s.groups.push({ id: s.nid++, cells, off: 0, vy: tip ? 0 : 0.4, x0, x1, y0, y1, tip, ang: 0, av, px, py });
   if (tip) return ride(s, tip, x0, x1, y0, y1, idx.length);

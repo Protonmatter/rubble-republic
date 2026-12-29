@@ -81,9 +81,106 @@ test('replaying with an experienced host credits only this win and participant',
 });
 
 import { contractStatus } from '../src/content/contracts.ts';
-test('a no-retry contract stays conditional until extraction and survives reserve deaths',()=>{
- const s=run(7);step(s,[0]);s.deaths=1;
- assert.equal(contractStatus(s),'ON TRACK');
- s.wipes=1;assert.equal(contractStatus(s),'MISSED');
- s.wipes=0;s.phase='won';assert.equal(contractStatus(s),'DONE');
+test('a no-retry contract stays conditional until extraction and survives reserve deaths', () => {
+  const s = run(7);
+  step(s, [0]);
+  s.deaths = 1;
+  assert.equal(contractStatus(s), 'ON TRACK');
+  s.wipes = 1;
+  assert.equal(contractStatus(s), 'MISSED');
+  s.wipes = 0;
+  s.phase = 'won';
+  assert.equal(contractStatus(s), 'DONE');
+});
+
+import { damageTile, settle } from '../src/sim/world.ts';
+import { hitProp, explode, stepBlasts } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { contractFor, evaluateContract } from '../src/content/contracts.ts';
+import { packState, unpackState, hashState } from '../src/sim/state.ts';
+test('only a player cut ahead of the Paver earns the scaffold bonus', () => {
+  for (const [who, position, earned] of [
+    [0, 20, true],
+    [-1, 20, false],
+    [0, 174, false],
+  ] as const) {
+    const s = run(5);
+    s.chP = position * 16;
+    for (const x of [173, 177]) damageTile(s, x, 16, 100, 'bullet', who);
+    settle(s);
+    evaluateContract(s);
+    assert.equal(s.contract, earned);
+  }
+});
+test('only released TNT hitting a wave earns the road contract', () => {
+  const control = run(10);
+  spawnEnemy(control, 'temp', 24 * 16, 32 * 16, 1).wave = true;
+  explode(control, 24 * 16, 32 * 16, 60, 12, 0);
+  assert.equal(control.contract, false);
+  for (const [offset, owner, wave, expected] of [
+    [0, 0, true, true],
+    [42, 0, true, true],
+    [0, -1, true, false],
+    [0, 0, false, false],
+  ] as const) {
+    const s = run(10);
+    const load = s.props.find((o) => o.s === 'tnt')!;
+    hitProp(s, load, 100, owner);
+    const enemy = spawnEnemy(s, 'temp', load.x + offset, 32 * 16, 1);
+    enemy.wave = wave;
+    for (let i = 0; i < 100; i++) {
+      stepProps(s);
+      stepBlasts(s);
+    }
+    assert.ok(enemy.hp <= 0);
+    assert.equal(s.contract, expected, 'offset ' + offset);
+  }
+});
+test('the same cable cannot count twice and the team must reach the last bank', () => {
+  const s = run(19),
+    p = s.players[0];
+  applyCmd(s, { c: 'join', slot: 1 });
+  const ride = (id: number, slot = 0) => {
+    const car = s.plats[id];
+    const hero = s.players[slot];
+    hero.plat = car.id;
+    hero.ground = true;
+    hero.x = car.x;
+    hero.y = car.y;
+    evaluateContract(s);
+    car.x += 40;
+    hero.x = car.x;
+    evaluateContract(s);
+    hero.plat = 0;
+  };
+  ride(0);
+  ride(0);
+  assert.equal(s.feats, 1);
+  const snap = unpackState(packState(s));
+  assert.equal(hashState(snap), hashState(s));
+  ride(1, 1);
+  assert.equal(s.contract, false);
+  p.x = 175 * 16;
+  p.y = 22 * 16;
+  p.ground = true;
+  evaluateContract(s);
+  assert.ok(s.contract);
+  assert.equal(contractFor(19).target, 2);
+});
+test('revised bonus credit does not inherit a legacy gold medal', () => {
+  const s = run(5);
+  s.goalDone = true;
+  s.players[0].out = true;
+  s.outT = 1;
+  step(s, [0]);
+  const f = s.result!;
+  const profile = {
+    cleared: [5],
+    book: bookFrom({ runs: { '5/1/0': { best: 100, medal: 3, contract: true, rescued: 2 } } }),
+  };
+  award(profile, f, [{ slot: 0, joined: s.players[0].joined }]);
+  assert.equal(profile.book.runs['5/1/0'].medal, 3);
+  assert.equal(profile.book.stamps[contractFor(5).id], undefined);
+  award(profile, { ...f, contract: true }, [{ slot: 0, joined: s.players[0].joined }]);
+  assert.ok(profile.book.stamps[contractFor(5).id]);
 });

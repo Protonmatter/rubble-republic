@@ -1,3 +1,4 @@
+import { evaluateContract } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
@@ -38,7 +39,7 @@ function statsOf({saved,revives,deaths,wipes,rubble,largest,contract,assisted}: 
 
 export function newGame(seed: number, rules: Rules = DEFAULT_RULES, cleared: number[] = []): State {
   const s: State = {
-    ...emptyStats, jobStart:0, job:null, homeRules:rules, homeSeed:seed, runTicks:0, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
+    ...emptyStats, feats:0,cutTick:-1,jobStart:0, job:null, homeRules:rules, homeSeed:seed, runTicks:0, rescuedIds: [], result: null, rng: seed | 0, tick: 0, seed, mission: 0, phase: 'hub', pt: 0, cutId: '', cutLine: 0, cutT: 0, cutThen: 0,
     W: 0, H: 0, t: new Uint8Array(0), hp: new Uint8Array(0), bg: new Uint8Array(0), players: [0, 1, 2, 3].map(newPlayer), ents: [], shots: [], picks: [], props: [], groups: [], fires: [], blasts: [], plats: [],
     dq: [], regrow: [], goal: '', need: 0, done: 0, goalDone: false, timer: 0, bossOn: false, outT: 0, sx: 0, sy: 0, ex: 0, ey: 0, cp: -1, cpx: 0, cpy: 0,
     chK: '', chD: 'up', chP: 0, chV: 0, mods: NOMODS, waves: [], wi: 0, rules, cleared: cleared.slice(), slow: 0, vote: 0, voteT: 0, frozen: 0, nid: 1, ev: [], time: 0, tally: 0, stop: 0, stopAt: -99,
@@ -61,7 +62,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
     if(s.job) for(const p of s.players) p.perk=p.homePerk;
     s.jobStart=0; s.seed=s.homeSeed; s.job=null; s.rules=s.homeRules; s.runTicks=0; }
   const b = levelFor(id,s.job);
-  Object.assign(s, emptyStats);
+  Object.assign(s, emptyStats);s.feats=0;s.cutTick=-1;
   s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
   s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
   s.hp = new Uint8Array(b.t.length); for (let i = 0; i < b.t.length; i++) s.hp[i] = MATS[b.t[i]].hp;
@@ -133,13 +134,14 @@ export function applyCmd(s: State, c: Cmd): void {
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
   const cp = s.rules.diff === 2 ? -1 : s.cp;
-  const { props, ents, done, goalDone, time, rescuedIds } = s;
+  const { props, ents, done, goalDone, time, rescuedIds, feats } = s;
   const totals = statsOf(s);
   const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
   loadMission(s, s.mission, cp);
   Object.assign(s,totals); s.wipes++; s.rescuedIds = rescuedIds; s.time = time;
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
   if (cp < 0) return;
+  s.feats=feats;
   const remaining = new Map(props.map(o => [o.id, o]));
   s.props = s.props.filter(o => {
     const old = remaining.get(o.id);
@@ -258,7 +260,7 @@ function stepGoal(s: State): void {
   s.timer++;
   while (s.wi < s.waves.length && s.waves[s.wi].t * 60 <= s.timer) {
     const w = s.waves[s.wi++];
-    if (s.ents.length < 26) for (let i = 0; i < w.n; i++) { const e = spawnEnemy(s, w.k, (w.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2)) * TS + 8, w.y * TS, 1); e.al = 999; e.lost = -100000; }
+    if (s.ents.length < 26) for (let i = 0; i < w.n; i++) { const e = spawnEnemy(s, w.k, (w.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2)) * TS + 8, w.y * TS, 1); e.wave = true; e.al = 999; e.lost = -100000; }
     emit(s, 'wave', w.x * TS, w.y * TS, { k: w.k });
   }
   stepChaser(s);
@@ -274,11 +276,7 @@ function stepGoal(s: State): void {
       if (s.goal === 'survive') for (const e of s.ents) e.lost = 0;
     }
   }
-  if (s.job?.mode==='dig') s.contract = s.saved===2;
-  else if (s.job?.mode==='rush'||s.job?.mode==='survival') s.contract=!s.wipes;
-  else if (s.job?.mode==='yard') s.contract=false;
-  else if (s.mission === 4) s.contract = !s.props.some(o=>o.k==='cap');
-  else if (s.mission > 3 && s.goal!=='demolition') s.contract = [s.rubble >= 30, s.wipes === 0, s.largest >= 12][s.mission % 3];
+  evaluateContract(s);
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
       s.result = {...statsOf(s), operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,

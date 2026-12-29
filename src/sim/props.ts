@@ -37,9 +37,13 @@ function rescue(s: State, p: Player, o: Prop): void {
   }
 }
 
-const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type: 'crush' | 'shock', dmg = 99, own = -1): void => {
+const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type: 'crush' | 'shock', dmg = 99, own = -1, crewTnt=false): void => {
   for (const p of s.players) if (p.on && p.alive && p.x + pw(p) / 2 > x0 && p.x - pw(p) / 2 < x1 && p.y > y0 && p.y - ph(p) < y1) hitPlayer(s, p, type, 0);
-  for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss && e.hp > 0 && e.x + d.w / 2 > x0 && e.x - d.w / 2 < x1 && e.y > y0 && e.y - d.h < y1) hurtEnemy(s, e, dmg, type, own >= 0 && own < 4 ? own : -1, 0); }
+  for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss && e.hp > 0 && e.x + d.w / 2 > x0 && e.x - d.w / 2 < x1 && e.y > y0 && e.y - d.h < y1) {
+    const hp=e.hp;
+    hurtEnemy(s, e, dmg, type, own >= 0 && own < 4 ? own : -1, 0);
+    if(crewTnt && e.wave && e.hp < hp)s.contract=true;
+  } }
 };
 
 export function stepProps(s: State): void {
@@ -144,7 +148,7 @@ function topple(s: State, o: Prop): void {
 function load(s: State, o: Prop): void {
   if (!o.on) { if (!o.ground && o.t > 0 && !solidPx(s, o.x, o.y - o.h - o.t - 4)) { o.on = true; emit(s, 'snap', o.x, o.y - o.h - 6); } return; }
   o.vy = Math.min(o.vy + 0.34 * s.mods.grav, 8.5); o.y += o.vy;
-  if (o.vy > 1.5) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y + 3, 'crush', 14, o.n);
+  if (o.vy > 1.5) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y + 3, 'crush', 14, o.n,o.crewTnt);
   if (o.vy > 1.5) for (const e of s.ents) { const d = ENEMIES[e.k]; if (d.boss && e.hurt <= 0 && Math.abs(e.x - o.x) < (d.w + o.w) / 2 && o.y > e.y - d.h && o.y - o.h < e.y) { hurtEnemy(s, e, 22, 'crush', o.n >= 0 && o.n < 4 ? o.n : -1, 0); o.vy = Math.min(o.vy, 2); o.hp = 0; emit(s, 'crash', o.x, o.y - 10, { n: 18, v: 4 }); freeze(s, 4); return; } }
   for (const q of s.props) if (q !== o && q.hp > 0 && Math.abs(q.x - o.x) < (q.w + o.w) / 2 && q.y > o.y - o.h && q.y - q.h < o.y) hitProp(s, q, 20, o.n);
   const ty = Math.floor((o.y + 1) / TS), a = Math.floor((o.x - o.w / 2 + 2) / TS), b = Math.floor((o.x + o.w / 2 - 2) / TS);
@@ -153,7 +157,7 @@ function load(s: State, o: Prop): void {
   if (hit) { emit(s, 'land', o.x, o.y, { n: 24, v: o.vy }); o.vy *= hard ? 0 : 0.7; }
   if (hard || (hit && o.vy < 2.6)) {
     o.hp = 0; emit(s, 'crash', o.x, o.y - 10, { n: 18, v: 4 }); scare(s, o.x, o.y, 150, 110); freeze(s, 3);
-    if (o.s === 'tnt') s.blasts.push({ x: o.x, y: o.y - 10, r: 62, d: 15, own: 8, t: 2 });
+    if (o.s === 'tnt') s.blasts.push({ x: o.x, y: o.y - 10, r: 62, d: 15, own: 8, t: 2, crewTnt:!!o.crewTnt });
     else s.blasts.push({ x: o.x, y: o.y - 6, r: 30, d: 7, own: 9, t: 1 });
   }
   if (o.y > s.H * TS + 60) o.hp = 0;

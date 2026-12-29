@@ -1,4 +1,5 @@
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
+import {contractFor} from '../content/contracts.ts';
 import { bg } from './assets.ts';
 import { ACTIONS, DEFAULT_BINDS, type Action, type Binds } from './input.ts';
 import { play, previewSound } from './audio.ts';
@@ -116,7 +117,7 @@ export class Ui {
         return `<button type="button" data-a="launch" data-v="${m.id}" ${open?'':'disabled'} style="left:${at(k)[0]}%;top:${at(k)[1]}%" class="node ${m.id===next?'hot':''} ${m.music==='boss'||m.id===32?'boss':''} medal${best}" aria-describedby="plan"><b>${m.id}</b><i>${m.name}</i></button>`;
       }).join('')}</div><div id="plan" aria-live="polite">${this.plan(focus.id)}</div>`;
   }
-  private plan(id:number):string { const m=MISSIONS[id-1]; return `<h2>${m.id}. ${m.name}<span>${this.record(id)}</span></h2><p>${m.brief}</p><p class="dim">Set piece: ${setPiece(id)}<br>Contract: ${contractName(id)}</p>`; }
+  private plan(id:number):string { const m=MISSIONS[id-1], spec=contractFor(id); return `<h2>${m.id}. ${m.name}<span>${this.record(id)}</span></h2><p>${m.brief}</p><p class="dim">Set piece: ${setPiece(id)}<br>Contract: ${contractName(id)}${spec.revised?(this.h.save.book.stamps[spec.id]?' · Stamped':' · New challenge'):''}</p>`; }
   private paint(): void {
     const el=this.root.querySelector<HTMLElement>('.map'), cv=el?.querySelector('canvas'); if(!el||!cv) return;
     const c=cv.getContext('2d')!; c.imageSmoothingEnabled=false;
@@ -155,9 +156,9 @@ export class Ui {
         const total=workers(s.book);
         x=`<section class="wide"><h1>Crew & gear</h1><p>Complete a contract for a blue helmet lamp. Finish three campaign missions as a hero to earn their gold chevrons. A replay counts.</p>
           ${b('badge','Show earned gear / '+(s.book.badge?'On':'Off'))}
-          <div class="two">${heroesFor(s.cleared).map(id=>`<p>${HERO[id].name} &middot; ${s.book.mastery[id]??0} clears</p>`).join('')}</div>
+          <div class="two">${heroesFor(s.cleared).map(id=>`<p>${HERO[id].name} &middot; ${s.book.mastery[id]??0} clears · ${(s.book.mastery[id]??0)>=3?'Chevrons earned':(3-(s.book.mastery[id]??0))+' to chevrons'}</p>`).join('')}</div>
           <h2>Home Turf / ${total} rescued</h2><p>Best rescue counts restore the tool shed at 1, the clinic at 4 and the canteen at 8.</p>
-          <p class="dim">Records use your difficulty. AI runs are listed separately. Silver needs a contract or a clean run.</p>${back}</section>`;break;
+          <p class="dim">Best medal, fastest time and most rescues are independent records for each difficulty. AI runs are listed separately. Silver needs a contract or a clean run.</p>${back}</section>`;break;
       }
       case 'yard': {
         const mats=['Air','Wood','Brick','TNT'];

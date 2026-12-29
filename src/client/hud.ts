@@ -8,7 +8,7 @@ import { HERO, MELEE } from '../content/heroes.ts';
 import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
 import { medal } from './progress.ts';
-import { contractStatus } from '../content/contracts.ts';
+import { contractStatus,progressLabel } from '../content/contracts.ts';
 import { bonus, RUSH } from '../content/operations.ts';
 import { META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
 import { SCENES, SPEAKERS } from '../content/story.ts';
@@ -54,7 +54,7 @@ export class Hud {
         c.save(); c.translate(320*(i%2),h.views.length>2?180*(i>>1):90);c.scale(.5,.5);
         this.arrow(s,{...h,slots:[slot]},f);c.restore();
       });
-      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,contractStatus(s)+'  '+bonus(s.job,s.mission),320,28,contractStatus(s)==='DONE'?'#7dff8a':'#ffe9c0',1,.5);
+      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,contractStatus(s)+'  '+bonus(s.job,s.mission)+progressLabel(s),320,28,contractStatus(s)==='DONE'?'#7dff8a':'#ffe9c0',1,.5);
       const train=s.props.find(o=>o.k==='train'&&hazardPhase(s, o)>=o.n-70);
       if(train) text(c,train.vx>0?'TRAIN  >>>':'<<<  TRAIN',320,56,'#ff7568',2,.5);
       let row=0;
@@ -121,9 +121,14 @@ export class Hud {
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
     text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
-    text(c,(r.assisted?'AI CREW   ':'')+(r.contract?'CONTRACT MET   ':'MISSED   ')+bonus(s.job,s.mission),320,268,r.contract?'#7dff8a':'#ffb13d',1,.5);
+    if(s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
+      const clean=!r.wipes&&!r.deaths;
+      text(c,(r.assisted?'AI CREW / ':'')+(r.contract?'BONUS MET':'BONUS MISSED')+(clean?' / CLEAN':' / DEATH OR RETRY'),320,266,'#ffe9c0',1,.5);
+      const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
+      text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
+    }
     if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':s.job.mode==='yard'?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
-    if (s.pt > 100) text(c, s.job&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 286, '#fff3e0', 1, 0.5);
+    if (s.pt > 100) text(c, s.job&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   private scene(s: State, f: number, keys: Prompts): void {
     const S = SCENES[s.cutId], c = this.c; if (!S) return; const n = Math.min(S.lines.length - 1, s.cutLine), L = S.lines[n], t = s.cutT;

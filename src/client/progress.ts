@@ -1,4 +1,5 @@
 import type { Finish } from '../sim/state.ts';
+import { contractFor } from '../content/contracts.ts';
 import { HERO } from '../content/heroes.ts';
 
 interface RecordLine {
@@ -8,15 +9,17 @@ interface RecordLine {
   contract: boolean;
 }
 export interface Book {
+  stamps: Record<string, boolean>;
   runs: Record<string, RecordLine>;
   mastery: Record<string, number>;
   badge: boolean;
 }
 export function bookFrom(raw: unknown): Book {
   const data = raw as Partial<Book> | null,
-    book: Book = { runs: {}, mastery: {}, badge: data?.badge !== false };
+    book: Book = { stamps: {}, runs: {}, mastery: {}, badge: data?.badge !== false };
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
-  for (const [id, n] of Object.entries(data?.mastery ?? {})) if (Object.hasOwn(HERO, id) && count(n)) book.mastery[id] = n;
+  for (const [id, n] of Object.entries(data?.mastery ?? {}))
+    if (Object.hasOwn(HERO, id) && count(n)) book.mastery[id] = n;
   for (const [key, r] of Object.entries(data?.runs ?? {})) {
     if (
       !/^[a-z0-9-]+\/[0-2]\/[01]$/.test(key) ||
@@ -29,9 +32,14 @@ export function bookFrom(raw: unknown): Book {
       continue;
     book.runs[key] = { best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
   }
+  for (let m = 1; m <= 32; m++) {
+    const { id, revised } = contractFor(m);
+    if (revised && data?.stamps?.[id] === true) book.stamps[id] = true;
+  }
   return book;
 }
-export const recordKey = (id: string | number, diff: number, assisted: boolean) => [id, diff, Number(assisted)].join('/');
+export const recordKey = (id: string | number, diff: number, assisted: boolean) =>
+  [id, diff, Number(assisted)].join('/');
 export const medal = (f: Finish) => 1 + Number(f.contract) + Number(!f.deaths && !f.wipes);
 export const clock = (ticks: number) => Math.floor(ticks / 3600) + 'm ' + ((ticks % 3600) / 60).toFixed(2) + 's';
 export function workers(book: Book): number {
@@ -43,7 +51,11 @@ export function workers(book: Book): number {
   return [...top.values()].reduce((a, b) => a + b, 0);
 }
 /** Records one run. Everyone who played it on this device earns clears for their own hero. */
-export function award(profile: { book: Book; cleared: number[] }, f: Finish, seats: { slot: number; joined: number }[]): boolean {
+export function award(
+  profile: { book: Book; cleared: number[] },
+  f: Finish,
+  seats: { slot: number; joined: number }[],
+): boolean {
   const crew = f.crew.filter((p) => !p.bot && seats.some((q) => q.slot === p.slot && q.joined === p.joined));
   if (!crew.length || f.operation === 'yard' || (f.operation === 'rush' && f.mission !== 32)) return false;
   const { book, cleared } = profile,
@@ -56,6 +68,8 @@ export function award(profile: { book: Book; cleared: number[] }, f: Finish, sea
     contract: f.contract || !!old?.contract,
   };
   if (f.operation) return true;
+  const spec = contractFor(f.mission);
+  if (f.contract && spec.revised) book.stamps[spec.id] = true;
   if (!cleared.includes(f.mission)) profile.cleared = [...cleared, f.mission].sort((a, b) => a - b);
   for (const hero of new Set(crew.map((p) => p.hero))) book.mastery[hero] = (book.mastery[hero] ?? 0) + 1;
   return true;
