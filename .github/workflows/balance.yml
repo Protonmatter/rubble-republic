@@ -1,0 +1,30 @@
+name: Campaign balance
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  normal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Exercise 320 Normal cases
+        run: |
+          mkdir reports
+          for players in 1 2; do
+            for seed in 11 37 73 101 193; do
+              node tools/bot-run.ts --players="$players" --seed="$seed" --lives=3 --jsonl > "reports/$players-$seed.jsonl"
+            done
+          done
+          node tools/balance-report.ts reports/*.jsonl | tee reports/summary.json
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: balance-${{ github.sha }}
+          path: reports/
