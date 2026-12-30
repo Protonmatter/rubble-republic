@@ -1,3 +1,4 @@
+import { checkTemporary, checkBoardAndYard } from './quality-check.ts';
 import { chromium, type Page } from 'playwright-core';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -46,6 +47,9 @@ const until = async (p: Page, fn: string) => {
   }
 };
 try {
+  for (const failures of [1, 2]) await checkTemporary(open, failures);
+  await checkBoardAndYard(open);
+  console.log('Temporary campaigns, stamp navigation and Test Yard undo passed');
   for(const standalone of [false,true]){
     const page=await open();
     if(standalone){

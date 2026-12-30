@@ -56,3 +56,7 @@ test('M19 solo recovers from missed cable transfers on the opening attempt', () 
   openingAttempt(19, 1, 37);
   openingAttempt(19, 1, 73);
 });
+
+test('M31 pair retains its wipe-free first clear when debris and crew cuts coincide', () => {
+  assert.equal(openingAttempt(31, 2, 11).wipes, 0);
+});

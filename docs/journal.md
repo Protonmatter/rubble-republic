@@ -143,3 +143,11 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - **New republic.** When the new campaign cannot be saved, the screen says why and asks again before it starts.
 - **Save & recovery.** Leaving Options cancels a half-confirmed erase. Its timer used to redraw the next screen and drop the chosen file.
 - **Three and four player split.** Half-scale panels start on whole pixels. Odd camera positions used to show the background between map chunks. The browser check draws solid ground over two backgrounds and expects no difference.
+
+## 2026-12-30 PR 4 follow-up and player controls
+
+- **Collapse order.** Giving crew cuts priority changed which groups fell first on Mission 31. Restoring the original order let a pair on seed 11 finish in 78 seconds with no wipes. Each crane now remembers which cut severed its mast or arm until the hook falls or the stability check ends. Hitting the counterweight cannot take credit.
+- **Delayed effects.** Fire cannot replace the shooter of an already destroyed barrel. Pending barrel blasts retain the source through a disconnect. The crew can still earn the contract and a replacement player gets no personal score for the previous player's crane cut.
+- **Progress.** Play without saving disables all automatic writes for that session. The player can export or explicitly enable saving with a backup. Restore now preserves edits to the Test Yard even if its first save failed. The preview shows local and incoming counts and lets the player cancel.
+- **Shortcuts.** Next mission and Find stamp show the brief before launching. The Test Yard now has a tile count, save status and a 50-edit history that includes clearing the grid.
+- **Balance.** Both runs of the [Normal campaign matrix](playtests/next-build.md) finished all 320 cases in 334 attempts. Solo seed 37 on Missions 5 and 13 merits a human playtest.

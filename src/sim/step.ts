@@ -1,4 +1,4 @@
-import { evaluateContract } from '../content/contracts.ts';
+import { evaluateContract, retireCause } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
@@ -80,6 +80,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
   for (const q of b.props) {
     const [w, h, hp] = PROP_SIZE[q.k] ?? [16, 16, 1];
     const o: Prop = { id: s.nid++, k: q.k, x: q.x * TS + 8, y: q.y * TS, vx: q.vx ?? 0, vy: 0, ground: false, plat: 0, t: q.t ?? 0, hp: q.hp ?? hp, n: q.n ?? 0, w: q.w ?? w, h: q.h ?? h, s: q.s ?? '', on: false };
+    if (q.mastBase !== undefined) o.mastBase = q.mastBase;
     if (q.k === 'gate') o.x = q.x * TS;
     if (q.k === 'cp' && s.rules.diff === 2) continue;
     if (q.k === 'cp') { o.n = n++; if (cp >= 0 && o.n <= cp) o.on = true; if (o.n === cp) { s.cpx = o.x; s.cpy = o.y; } }
@@ -126,7 +127,14 @@ export function applyCmd(s: State, c: Cmd): void {
     const m = s.players.find((q) => q.on && q.alive && q !== p && !q.out);
     if (s.phase !== 'cut') spawnPlayer(s, p, m ? m.x : s.cpx, m ? m.y : s.cpy);
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
-  } else if (c.c === 'leave') { const p = s.players[c.slot]; if (p.on) emit(s, 'left', p.x, p.y - 20, { slot: c.slot }); s.players[c.slot] = newPlayer(c.slot); }
+  } else if (c.c === 'leave') {
+    const p = s.players[c.slot];
+    if (p.on) {
+      emit(s, 'left', p.x, p.y - 20, { slot: c.slot });
+      retireCause(s, c.slot);
+    }
+    s.players[c.slot] = newPlayer(c.slot);
+  }
   else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 32 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 32 : 0)) launch(s, c.m); }
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }

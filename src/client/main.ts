@@ -15,7 +15,7 @@ import { contractStatus } from '../content/contracts.ts';
 import { META } from '../content/campaign.ts';
 import { SCENES } from '../content/story.ts';
 const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElement;
-import { ProfileStore, noProgress } from './storage.ts';
+import { ProfileStore } from './storage.ts';
 import { bonus, operation, type Mode } from '../content/operations.ts';
 import { HERO } from '../content/heroes.ts';
 import { award, workers, presentedState } from './progress.ts';
@@ -40,9 +40,9 @@ function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paus
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 /** Returns false when a new campaign could not be saved and the player has not agreed to play it anyway. */
 function startLocal(fresh: boolean, pair = false, unsaved = false): boolean {
-  if (fresh && !store.erase(save)) {
-    if (!unsaved) return false;
-    Object.assign(save, noProgress());
+  if (fresh) {
+    if (unsaved) store.startTemporary(save);
+    else if (!store.erase(save)) return false;
   }
   const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
   if (!save.cleared.length) launch(s, 1); enter(l);

@@ -1,4 +1,4 @@
-import {releaseLoad} from '../content/contracts.ts';
+import { FORMER_CREW, releaseLoad } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Damage rules, explosions and projectiles. See RR-0001 section 4.
 import { TS, len, sign, rnd, clamp, icos, isin } from './math.ts';
@@ -146,7 +146,7 @@ export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1, by =
 export function stepBlasts(s: State): void {
   const now = s.blasts.filter((b) => --b.t <= 0);
   s.blasts = s.blasts.filter((b) => b.t > 0);
-  for (const b of now) explode(s, b.x, b.y, b.r, b.d, b.own,b.crewTnt,b.by);
+  for (const b of now) explode(s, b.x, b.y, b.r, b.d, b.own, b.crewTnt, b.retired ? FORMER_CREW : b.by);
 }
 
 export function stepShots(s: State): void {

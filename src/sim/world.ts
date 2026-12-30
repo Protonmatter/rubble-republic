@@ -1,4 +1,4 @@
-import { markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
+import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
 import { TS, EPS, rnd, len, clamp, icos, isin, sign } from './math.ts';
@@ -97,6 +97,7 @@ export function wake(s: State, x: number, y: number, owner = -1) {
 export function destroyTile(s: State, tx: number, ty: number, owner = -1): void {
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
+  markCut(s, tx, ty, owner);
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
   if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, by: owner, t: 5 + Math.floor(rnd(s) * 5) });
@@ -114,7 +115,7 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   if (type === 'fire' && m.flam) ignite(s, tx, ty, own);
   const d = type === 'acid' ? dmg : dmg - m.armor;
   if (d <= 0) return false;
-  if (s.hp[i] <= d) { markCut(s, tx, ty, own); destroyTile(s, tx, ty, s.players[own]?.on ? own : -1); return true; }
+  if (s.hp[i] <= d) { destroyTile(s, tx, ty, crewCause(s, own) ? own : -1); return true; }
   s.hp[i] -= Math.floor(d);
   emit(s, 'chip', tx * TS + 8, ty * TS + 8, { m: k });
   return false;
@@ -122,7 +123,7 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
 
 /** Fire belongs to whoever lit it first. An ownerless fire can still be claimed. */
 export function ignite(s: State, tx: number, ty: number, by = -1): void {
-  if (!s.players[by]?.on) by = -1;
+  if (!crewCause(s, by)) by = -1;
   if (s.fires.length >= 140 || tx < 0 || ty < 0 || tx >= s.W || ty >= s.H) return;
   for (const f of s.fires) if (f.x === tx && f.y === ty) { f.l = Math.max(f.l, 90); if (f.by < 0) f.by = by; return; }
   s.fires.push({ x: tx, y: ty, l: 150, by });
@@ -152,9 +153,9 @@ const fresh = (s: State): number => { if (walk.a.length < s.t.length) { walk.a =
 /** Checks tiles next to fresh holes. Unsupported components become falling groups. */
 export function settle(s: State): void {
   if (!s.dq.length) return;
-  // A crew cut goes first. Debris may have queued a check on the same structure a moment earlier.
-  const crew = (q: State['dq'][number]) => typeof q !== 'number' && q.owner >= 0;
-  const dq = [...s.dq.filter(crew), ...s.dq.filter((q) => !crew(q))]; s.dq = [];
+  // Stability checks must run in insertion order. Contract attribution is independent.
+  const dq = s.dq;
+  s.dq = [];
   if (mark.a.length < s.t.length) { mark.a = new Uint32Array(s.t.length); mark.g = 0; }
   const start = mark.g + 1;
   for (const check of dq) {
@@ -186,6 +187,7 @@ export function settle(s: State): void {
     }
     if (!held && !timber(s, q, owner)) detach(s, q, owner);
   }
+  clearPendingCuts(s);
 }
 
 /* ---------- Toppling ---------- */
@@ -352,7 +354,7 @@ function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0,
   if (idx.length === 1) wake(s, x0, y0);
   if (tip) for (let n = 0; n < cells.length; n += 4) wake(s, cells[n], cells[n + 1]);
   if (idx.length > 14 || tip) strip(s, cells);
-  if (owner >= 0) markLoadSupports(s, owner, idx);
+  markLoadSupports(s, owner, idx);
   markDrop(s,x0,x1,y0,y1,idx.length);
   s.largest = Math.max(s.largest, idx.length);
   s.groups.push({ id: s.nid++, cells, off: 0, vy: tip ? 0 : 0.4, x0, x1, y0, y1, tip, ang: 0, av, px, py });

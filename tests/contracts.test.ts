@@ -422,3 +422,75 @@ test('TNT that falls by itself passes no credit to what it breaks', () => {
     assert.equal(blast.by, owner);
   }
 });
+
+for (const [id, mast, weight] of [[29, [175, 25], [173, 17]], [10, [34, 31], [36, 21]]] as const) {
+  test('M' + id + ' credits the severed mast, never a counterweight hit in the same tick', () => {
+    for (const owner of [-1, 0]) for (const mastFirst of [true, false]) {
+      const s = run(id), load = s.props.find(o => o.k === 'load')!;
+      s.done = s.need;
+      const cut = () => assert.ok(damageTile(s, mast[0], mast[1], 100, 'blast', owner));
+      if (mastFirst) cut();
+      assert.ok(damageTile(s, weight[0], weight[1], 100, 'bullet', owner === 0 ? -1 : 0));
+      if (!mastFirst) cut();
+      const copy = unpackState(packState(s));
+      for (const state of [s, copy]) {
+        settle(state);
+        stepProps(state);
+        const dropped = state.props.find(o => o.id === load.id)!;
+        assert.ok(dropped.on);
+        assert.equal(id === 10 ? !!dropped.crewTnt : state.contract, owner === 0);
+      }
+      assert.equal(hashState(s), hashState(copy));
+    }
+  });
+}
+
+function chimneyBlast(shooter: number, fire?: number, guest?: 'leave' | 'replace') {
+  let s = run(13);
+  s.ents = [];
+  applyCmd(s, { c: 'join', slot: 1 });
+  for (let i = 0; i < 39; i++) step(s, [0, 0]);
+  const barrel = s.props.find(o => o.k === 'barrel' && Math.abs(o.x - 199 * 16 - 8) < 24)!;
+  hitProp(s, barrel, 99, shooter);
+  assert.ok(barrel.hp <= 0);
+  if (fire !== undefined) ignite(s, Math.floor(barrel.x / 16), Math.floor((barrel.y - 8) / 16), fire);
+  step(s, [0, 0]); // Fire checks the barrel on tick 40.
+  if (guest) applyCmd(s, { c: 'leave', slot: 1 });
+  if (guest === 'replace') applyCmd(s, { c: 'join', slot: 1 });
+  s = unpackState(packState(s));
+  const blast = s.blasts.find(o => o.r === 48)!;
+  assert.equal(!!blast.retired, !!guest);
+  for (let i = 0; i < 80; i++) step(s, [0, 0]);
+  assert.ok(s.largest >= 5);
+  return { by: blast.by, credit: s.contract };
+}
+for (const [shooter, fire] of [[0, -1], [-1, 0]]) {
+  test('M13 fire from ' + fire + ' cannot claim a barrel destroyed by ' + shooter, () => {
+    assert.deepEqual(chimneyBlast(shooter, fire), { by: shooter, credit: shooter === 0 });
+  });
+}
+test('M13 pending crew credit survives a guest disconnect with or without a replacement', () => {
+  for (const guest of ['leave', 'replace'] as const)
+    assert.deepEqual(chimneyBlast(1, undefined, guest), { by: 1, credit: true });
+});
+
+test('M10 replacement gets no personal kill from a departing guest’s crane cut', () => {
+  for (const leaveBeforeSettle of [true, false]) {
+    const s = run(10), load = s.props.find(o => o.s === 'tnt')!;
+    const enemy = spawnEnemy(s, 'temp', load.x, 32 * 16, 1);
+    enemy.wave = true;
+    applyCmd(s, { c: 'join', slot: 1 });
+    assert.ok(damageTile(s, 25, 20, 100, 'bullet', 1));
+    if (!leaveBeforeSettle) settle(s);
+    applyCmd(s, { c: 'leave', slot: 1 });
+    applyCmd(s, { c: 'join', slot: 1 });
+    if (leaveBeforeSettle) settle(s);
+    for (let i = 0; i < 100; i++) {
+      stepProps(s);
+      stepBlasts(s);
+    }
+    assert.ok(load.on && enemy.hp <= 0 && s.contract);
+    assert.equal(s.players[1].kills, 0);
+    assert.equal(s.players[1].score, 0);
+  }
+});

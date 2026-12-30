@@ -208,3 +208,52 @@ test('restoring with nothing to lose leaves an older backup alone', () => {
   assert.deepEqual(s.cleared, [1, 2]);
   assert.deepEqual(store.previous().cleared, [1, 2]);
 });
+
+test('restore keeps the Test Yard as undo even when the first local write failed', () => {
+  const { store, io, s } = fixture();
+  const grid = '3' + '0'.repeat(97);
+  s.grid = grid;
+  io.blocked = KEY;
+  assert.equal(store.save(s), false);
+  io.blocked = '';
+  assert.ok(store.restore(s, parseSave('{"v":1,"cleared":[9]}')));
+  assert.equal(store.previous().grid, grid);
+});
+
+test('temporary campaigns never write automatically and opt-in backs up the original', () => {
+  const original = '{"v":1,"cleared":[1,2,3]}';
+  const { store, io, files, s } = fixture(original);
+  io.blocked = KEY;
+  assert.equal(store.erase(s), false);
+  io.blocked = '';
+  store.startTemporary(s);
+  assert.deepEqual(s.cleared, []);
+  s.cleared = [1];
+  assert.equal(store.save(s), false);
+  assert.equal(store.erase(s), false);
+  assert.equal(store.restore(s, parseSave('{"v":1,"cleared":[8]}')), false);
+  assert.equal(files.get(KEY), original);
+  assert.equal(store.sessionOnly, true);
+  assert.ok(store.enableSaving(s));
+  assert.equal(store.sessionOnly, false);
+  assert.deepEqual(store.previous().cleared, [1, 2, 3]);
+  assert.deepEqual(new ProfileStore(() => io).load().cleared, [1]);
+  s.cleared.push(2);
+  assert.ok(store.save(s));
+});
+
+test('failed opt-in or a newer save leaves the session isolated and both disk copies intact', () => {
+  for (const cause of ['conflict', KEY, KEY + '.backup']) {
+    const { store, io, files, s } = fixture('{"v":1,"cleared":[1]}');
+    files.set(KEY + '.backup', '{"v":1,"cleared":[7]}');
+    store.startTemporary(s);
+    if (cause === 'conflict') files.set(KEY, '{"v":1,"cleared":[9]}');
+    else io.blocked = cause;
+    const before = new Map(files);
+    assert.equal(store.enableSaving(s), false);
+    io.blocked = '';
+    assert.equal(store.save(s), false);
+    assert.equal(store.sessionOnly, true);
+    assert.deepEqual(files, before);
+  }
+});

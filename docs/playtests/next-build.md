@@ -19,6 +19,18 @@ Each row covers all 32 missions and seeds 11, 37, 73, 101 and 193. The trial use
 - **M11.** Removing the fuel tank beside the recovery lane brought pair opening wipes down from 19 on the reviewed PR to 7. All five pairs finished on their first attempt. Boss health and attack patterns are unchanged.
 - **M13 and M19.** A landing under the last cart bridge and two lower footholds at cable transfers let players recover with ordinary movement. Both missions cleared all ten opening attempts. M19 recorded 12 solo and 6 pair wipes, compared with 30 and 6 on main.
 
+### Follow-up after `d13e3ee`
+
+The new run restored the original order of collapse checks. The game now tracks which cut severed a crane separately. The [comparison table](comparison.csv) still matches the rerun. All 334 recorded attempt rows match the earlier `8ca28a6` baseline. Compared with `d13e3ee`, opening clears held at 311 and wipe-free opening clears rose from 173 to 174. Three opening attempts changed.
+
+| Mission | Crew and seed | At `d13e3ee` | After the fix |
+| --- | --- | --- | --- |
+| 31 | Pair, 11 | 138 seconds, 25 deaths, 2 wipes | 78 seconds, 10 deaths, 0 wipes |
+| 5 | Solo, 37 | 11 deaths, 2 wipes | 14 deaths, 3 wipes |
+| 13 | Solo, 37 | 206 seconds, 7 deaths, 1 rescue | 269.9 seconds, 10 deaths, 2 rescues |
+
+All three crews still cleared on their first attempt. Check M5 and M13 with a human solo player before adjusting those routes.
+
 **Level design follow-up.** Watch solo deaths on M6, M8 and M16 and how players find the M19 recovery routes. All five solo M19 crews wiped at least once. In a separate solo trial on seed 127, the bot cleared M19 on the second attempt. On M11, only one of five pairs finished without a wipe. These samples measure scripted recovery. Human difficulty and the visibility of the routes still need playtesting.
 
 ## Reproduce the checks

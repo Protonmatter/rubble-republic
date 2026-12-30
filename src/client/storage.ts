@@ -1,3 +1,4 @@
+import { gridFrom } from '../content/operations.ts';
 import { bookFrom } from './progress.ts';
 import { readProfile } from './profile.ts';
 import type { Save } from './ui.ts';
@@ -40,6 +41,7 @@ export class ProfileStore {
   private getDisk: () => Disk;
   private seen: string | null = null;
   private protected = false;
+  private temporary = false;
   warning = '';
   constructor(getDisk: () => Disk) {
     this.getDisk = getDisk;
@@ -65,7 +67,7 @@ export class ProfileStore {
     }
   }
   save(s: Save): boolean {
-    if (this.protected) return false;
+    if (this.protected || this.temporary) return false;
     try {
       const disk = this.getDisk();
       if (disk.getItem(KEY) !== this.seen) {
@@ -86,8 +88,22 @@ export class ProfileStore {
   get damaged() {
     return this.protected;
   }
+  get sessionOnly() {
+    return this.temporary;
+  }
+  /** Deliberately isolated, even if storage comes back or the player returns to the title. */
+  startTemporary(current: Save) {
+    this.temporary = true;
+    this.warning = 'Session only. Export progress or enable saving in Save & recovery.';
+    Object.assign(current, noProgress());
+  }
+  /** Explicit opt-in keeps the campaign on disk as the undo point. */
+  enableSaving(current: Save) {
+    return this.temporary && this.replace(current, this.seen);
+  }
   /** Only for a choice the player confirmed. Nothing changes unless the empty progress reaches the disk. */
   erase(current: Save): boolean {
+    if (this.temporary) return false;
     if (this.protected) {
       try {
         const disk = this.getDisk();
@@ -112,19 +128,29 @@ export class ProfileStore {
     return parseSave(this.getDisk().getItem(BACKUP) ?? '');
   }
   restore(current: Save, incoming: Save): boolean {
+    if (this.temporary) return false;
+    const { cleared, grid, book } = incoming;
+    // Selections must still be unlocked. Keep the Input instance's live bindings.
+    const next = readProfile({ ...current, cleared, grid, book: { ...book, badge: current.book.badge } });
+    // Undo must include unsaved edits, even before a first campaign clear.
+    const progress = this.seen !== null || current.cleared.length > 0 || current.grid !== gridFrom(null) ||
+      [current.book.runs, current.book.mastery, current.book.stamps].some(field => Object.keys(field).length > 0);
+    if (!this.replace(next, progress ? JSON.stringify(current) : null)) return false;
+    Object.assign(current, next, { binds: current.binds });
+    return true;
+  }
+
+  private replace(next: Save, undo: string | null): boolean {
     try {
       const disk = this.getDisk();
-      const old = disk.getItem(KEY);
-      if (old !== this.seen) return false;
-      const { cleared, grid, book } = incoming;
-      // Selections must still be unlocked. Keep the Input instance's live bindings.
-      const next = readProfile({ ...current, cleared, grid, book: { ...book, badge: current.book.badge } });
+      if (disk.getItem(KEY) !== this.seen) {
+        this.warning = 'Session only. Another save exists. Export before reloading.';
+        return false;
+      }
       const encoded = JSON.stringify(next);
       // A damaged primary cannot serve as an undo point. Keep the last readable backup.
       const destination = this.protected ? DAMAGED : BACKUP;
-      // Undo returns to the progress on screen, which is newer than the disk after a failed save.
-      const earned = old !== null || current.cleared.length > 0 || Object.keys(current.book.runs).length > 0;
-      const undo = this.protected ? old : earned ? JSON.stringify(current) : null;
+      if (this.protected) undo = this.seen;
       const previous = disk.getItem(destination);
       if (undo !== null) disk.setItem(destination, undo);
       try {
@@ -140,7 +166,7 @@ export class ProfileStore {
       this.seen = encoded;
       this.protected = false;
       this.warning = '';
-      Object.assign(current, next, { binds: current.binds });
+      this.temporary = false;
       return true;
     } catch {
       return false;

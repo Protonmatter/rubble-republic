@@ -46,19 +46,61 @@ export function contractStatus(s: State) {
   }
   return s.contract ? 'DONE' : 'BONUS';
 }
-// The attachment can break directly or leave the map with a falling arm.
+// Slots 0–3 identify current crew. Effects survive the person who triggered them,
+// but a replacement in the same seat must not receive personal kill credit.
+export const FORMER_CREW = 4;
+export function crewCause(s: State, by: number) {
+  return by === FORMER_CREW || !!s.players[by]?.on;
+}
+export function retireCause(s: State, slot: number) {
+  for (const fire of s.fires) if (fire.by === slot) fire.by = FORMER_CREW;
+  // Keep the original shooter on a pending blast, even if the seat is filled again.
+  for (const blast of s.blasts) if (blast.by === slot) blast.retired = true;
+  for (const prop of s.props) {
+    if (prop.cutBy === slot) prop.cutBy = FORMER_CREW;
+    if (prop.by !== slot) continue;
+    prop.by = FORMER_CREW;
+    if (prop.k === 'load' && prop.n === slot) prop.n = -1;
+  }
+  for (const [i, q] of s.dq.entries())
+    if (typeof q !== 'number' && q.owner === slot) s.dq[i] = { cell: q.cell, owner: FORMER_CREW };
+}
+function loadContract(s: State) {
+  return s.mission === 10 || s.mission === 24 || s.mission === 29;
+}
+const hanging = (o: Prop) => o.k === 'load' && !o.on && !o.ground && o.t > 0;
+const hookRow = (o: Prop) => Math.floor((o.y - o.h - o.t - 4) / TS);
+
+// A queued stability check can originate from debris or from another cut on the
+// same structure. Credit the severed support only when the hook actually falls.
 export function markLoadSupports(s: State, owner: number, cells: readonly number[]) {
-  if (s.mission !== 10 && s.mission !== 24 && s.mission !== 29) return;
+  if (!loadContract(s)) return;
   for (const o of s.props) {
-    if (o.k !== 'load' || o.on || o.ground || o.t <= 0) continue;
-    const x = Math.floor(o.x / TS), y = Math.floor((o.y - o.h - o.t - 4) / TS);
-    if (cells.includes(y * s.W + x)) releaseLoad(s, o, owner);
+    if (!hanging(o)) continue;
+    const hook = hookRow(o) * s.W + Math.floor(o.x / TS);
+    if (cells.includes(hook)) releaseLoad(s, o, o.cutBy ?? owner);
   }
 }
-// A break and a real detachment must agree on the same piece of scenery.
+export function clearPendingCuts(s: State) {
+  if (loadContract(s)) for (const o of s.props) if (o.cutBy !== undefined) delete o.cutBy;
+}
 export function markCut(s: State, x: number, y: number, owner: number) {
-  if (!s.players[owner]?.on || !campaignRules(s)) return;
-  markLoadSupports(s, owner, [y * s.W + x]);
+  if (!campaignRules(s)) return;
+  if (loadContract(s)) {
+    for (const o of s.props) {
+      if (!hanging(o)) continue;
+      const hookX = Math.floor(o.x / TS), hookY = hookRow(o);
+      if (o.mastBase !== undefined) {
+        // Follow the L from the hook to the foot, excluding the counterweight.
+        const mast = o.mastBase % s.W;
+        const armCut = y === hookY && x >= Math.min(hookX, mast) && x <= Math.max(hookX, mast);
+        const mastCut = x === mast && y >= hookY && y <= Math.floor(o.mastBase / s.W);
+        if (armCut || mastCut) o.cutBy ??= owner;
+      }
+      if (x === hookX && y === hookY) releaseLoad(s, o, o.cutBy ?? owner);
+    }
+  }
+  if (!crewCause(s, owner)) return;
   if (s.mission === 13 && x >= 201 && x <= 203 && y >= 14 && y <= 25) s.cutTick = s.tick;
   if (s.mission === 5 && (x === 173 || x === 177) && y >= 9 && y <= 16) s.cutTick = s.tick;
 }
@@ -69,8 +111,9 @@ export function markDrop(s: State, x0: number, x1: number, y0: number, y1: numbe
   if (s.mission === 5 && s.chP < 173 * 16 && x0 <= 177 && x1 >= 173 && y0 <= 13) s.contract = true;
 }
 export function releaseLoad(s: State, o: Prop, owner: number) {
-  if (!s.players[owner]?.on || !campaignRules(s)) return;
-  o.n = o.by = owner;
+  if (!crewCause(s, owner) || !campaignRules(s)) return;
+  o.by = owner;
+  o.n = owner === FORMER_CREW ? -1 : owner;
   if (s.mission === 10 && o.s === 'tnt') o.crewTnt = true;
   if (s.mission === 24 && o.s === 'sac') {
     s.feats |= o.x < 80 * 16 ? 1 : 2;

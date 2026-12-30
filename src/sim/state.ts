@@ -32,7 +32,10 @@ export interface Enemy extends Body {
 export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }
 /** by is the player who set something off, for contracts. It is apart from own, which decides who a blast can hurt. */
-export interface Prop { crewTnt?: boolean; by?: number; id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
+export interface Prop {
+  // Tile index of the foot of a crane. A pending cut lasts until the stability pass.
+  mastBase?: number; cutBy?: number;
+  crewTnt?: boolean; by?: number; id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
 /** cells is a flat, immutable list: x, y, tile, hp, ... */
 export interface Group {
   id: number; cells: number[]; off: number; vy: number; x0: number; x1: number; y0: number; y1: number;
@@ -40,7 +43,7 @@ export interface Group {
   tip: number; ang: number; av: number; px: number; py: number;
 }
 export interface Fire { x: number; y: number; l: number; by: number }
-export interface Blast { crewTnt?: boolean; by?: number; x: number; y: number; r: number; d: number; own: number; t: number }
+export interface Blast { retired?: boolean; crewTnt?: boolean; by?: number; x: number; y: number; r: number; d: number; own: number; t: number }
 export interface Plat { id: number; x: number; y: number; w: number; ax: number; ay: number; bx: number; by: number; spd: number; dir: number; vx: number; vy: number; wait: number; k: string }
 export interface Ev { e: string; x: number; y: number; [k: string]: unknown }
 export interface Wave { t: number; k: string; n: number; x: number; y: number }

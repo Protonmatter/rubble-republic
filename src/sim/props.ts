@@ -80,7 +80,11 @@ export function stepProps(s: State): void {
         const v = o.vy; fall(s, o, 0.4);
         if (o.on) { const e = s.ents.find((q) => q.hp > 0 && Math.abs(q.x - o.x) < 14 && Math.abs(q.y - o.y) < 20); if (e || (Math.abs(o.vx) < 0.6 && o.ground)) o.hp = 0; }
         if (o.ground && v > 6) o.hp = 0;
-        for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 14 && Math.abs(f.y * TS + 8 - o.y + 8) < 18 && gameplayTick(s) % 40 === 0) { o.hp = 0; o.by = f.by; }
+        // Once a shot or impact has destroyed the barrel, fire cannot claim it.
+        if (o.hp > 0 && gameplayTick(s) % 40 === 0) {
+          const fire = s.fires.find(f => Math.abs(f.x * TS + 8 - o.x) < 14 && Math.abs(f.y * TS + 8 - o.y + 8) < 18);
+          if (fire) { o.hp = 0; o.by = fire.by; }
+        }
         if (o.hp <= 0) s.blasts.push({ x: o.x, y: o.y - 8, r: 48, d: 13, own: 8, by: o.by ?? -1, t: 7 });
         break;
       }

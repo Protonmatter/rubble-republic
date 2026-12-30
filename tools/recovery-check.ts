@@ -28,7 +28,13 @@ export async function checkRecovery(p: Page, download = true) {
   await choose('{"v":2,"cleared":[8]}');
   await p.getByText(/valid version 1/).waitFor();
   assert.equal(await p.locator('[data-a=confirm-restore]').count(), 0);
-  await choose('{"v":1,"cleared":[2,3]}');
+  const incoming = JSON.stringify({v: 1, cleared: [2, 3], grid: '12' + '0'.repeat(96)});
+  await choose(incoming);
+  await p.getByText(/incoming yard has 2 tiles/).waitFor();
+  await p.click('[data-a=cancel-restore]');
+  assert.equal(await p.locator('[data-a=confirm-restore]').count(), 0);
+  assert.deepEqual(await current(), [1]);
+  await choose(incoming);
   await p.getByText(/2 clears and 0 records/).waitFor();
   assert.deepEqual(await current(), [1]);
   await p.click('[data-a=confirm-restore]');
