@@ -2,6 +2,8 @@
 import type { Cmd } from '../sim/step.ts';
 export const PROTOCOL = 8;
 export const IDLE_MS = 9000, IDLE_SWEEP_MS = 2000;
+/** How long a dropped guest keeps trying. The relay frees one stale seat per sweep, so a full crew needs about 15 seconds. */
+export const RECOVERY_MS = 30000;
 export const PORT = 7777;
 export const MAX_SNAP = 4 * 1024 * 1024, MAX_CTRL = 64 * 1024;
 export const INPUT = 1;
