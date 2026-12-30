@@ -1,3 +1,4 @@
+import { TOOLS } from '../sim/tools.ts';
 // World renderer. Reads state, never writes it.
 import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.ts';
 import { snapOrigin, splitSlots } from './camera.ts';
@@ -131,6 +132,13 @@ export class Renderer {
       for(let i=0;i<5;i++){c.fillStyle='#ffe14a';c.fillRect(x-i,y+i,i*2+1,1);}
     }
     this.fx.under(c, s, ox, oy, this.vw, this.vh);
+    for(const p of s.players) if(p.on){
+      const col=SLOT_COLOR[p.slot],x=p.x-ox,y=p.y-oy;
+      if(p.anchor>=0){c.strokeStyle=col;c.beginPath();c.moveTo(x,y-8);c.lineTo((p.anchor%s.W)*16+8-ox,Math.floor(p.anchor/s.W)*16+8-oy);c.stroke();}
+      if(p.chargeX>=0){c.fillStyle='#ff5643';c.fillRect(p.chargeX-ox-4,p.chargeY-oy-4,8,5);}
+      if(p.pingT)text(c,'P'+(p.slot+1)+' '+p.call,Math.max(38,Math.min(this.vw-38,p.pingX-ox)),Math.max(35,Math.min(this.vh-22,p.pingY-oy-54)),col,1,.5);
+      if(slots.includes(p.slot)&&(p.prev&256)&&s.job?.mode!=='weekly')text(c,TOOLS[p.tool]+(p.toolT?' ...':' +SPEC'),x,y-39,'#ffe14a',1,.5);
+    }
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
     for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') {
       for (const [tx,ty] of [[p.ax,p.ay],[p.bx,p.by]]) {

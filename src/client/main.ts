@@ -3,6 +3,7 @@ import { budget, intensity } from './presentation.ts';
 import { loadAssets, spr, text } from './assets.ts';
 import { Renderer } from './render.ts';
 import { Hud } from './hud.ts';
+import { tier } from '../sim/tools.ts';
 import { Input, type Device } from './input.ts';
 import { music, play, playEvents, soundScene, setVolumes, unlockAudio, vol } from './audio.ts';
 import { nearestView, viewOrigins } from './camera.ts';
@@ -127,7 +128,10 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
 }
 function tick(): void {
   const c = cur(); if (!c) return; const s0 = c.rb.s; R.mark(s0); frame++;
-  const inputs = sess ? devices.map((d) => I.read(d)) : []; I.consume(); if(inputs.some(v=>v&512))H.skipIntro();
+  const inputs = sess ? devices.map((d,i)=>{
+    const bits=I.read(d),p=s0.players[sess!.slots[i]];
+    return p&&(bits&256)?bits|(tier(save.book.mastery[p.hero])<<10):bits;
+  }) : []; I.consume(); if(inputs.some(v=>v&512))H.skipIntro();
   if (sess && paused && !sess.online) return;
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
   if (sess) {

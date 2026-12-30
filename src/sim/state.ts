@@ -17,6 +17,8 @@ export interface Player extends Body {
   flip: number;
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
+  tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
+  pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
   wave?: boolean;

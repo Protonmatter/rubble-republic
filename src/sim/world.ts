@@ -351,6 +351,11 @@ function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0,
     s.t[i] = 0; s.hp[i] = 0;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
+  if(idx.length>1 && y1>y0)for(const p of s.players){
+    if(!p.on||!p.alive||p.anchor<0||!idx.includes(p.anchor))continue;
+    tip=p.x<(p.anchor%s.W+.5)*TS?-1:1;
+    [px,py]=corner(s,idx,tip,y1);p.anchor=-1;owner=p.slot;break;
+  }
   if (idx.length === 1) wake(s, x0, y0);
   if (tip) for (let n = 0; n < cells.length; n += 4) wake(s, cells[n], cells[n + 1]);
   if (idx.length > 14 || tip) strip(s, cells);

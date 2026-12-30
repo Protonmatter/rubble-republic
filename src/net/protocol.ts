@@ -16,7 +16,7 @@ export function readInput(b: Uint8Array): InputFrame | null {
   if (b.length < 10 || b[0] !== INPUT) return null;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint8(7);
   if (n < 1 || n > 128 || b.length !== 8 + n * 2 || v.getUint8(1) > 3) return null;
-  const bits: number[] = []; for (let i = 0; i < n; i++) bits.push(v.getUint16(8 + i * 2, true) & 1023);
+  const bits: number[] = []; for (let i = 0; i < n; i++) bits.push(v.getUint16(8 + i * 2, true) & 8191);
   return { slot: v.getUint8(1), first: v.getUint32(2, true), adv: v.getInt8(6), bits };
 }
 export interface RoomInfo { code: string; name: string; n: number; lock: boolean; m: number }

@@ -1,3 +1,4 @@
+import { work,reserve } from './tools.ts';
 import { gameplayTick } from './state.ts';
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
@@ -20,7 +21,7 @@ export function newPlayer(slot: number): Player {
     slot, rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
-    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0,
+    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0, tool:0,toolT:0,anchor:-1,chargeX:-1,chargeY:0,pingT:0,pingX:0,pingY:0,call:"",
   };
 }
 
@@ -66,7 +67,7 @@ export function bufferActions(p: Player, inp: number): void {
 
 export function stepPlayer(s: State, p: Player, inp: number): void {
   const pending = p.pending;
-  const press = (inp & ~p.prev) | (pending & ACTIONS);
+  let press = (inp & ~p.prev) | (pending & ACTIONS);
   p.pending = 0;
   p.prev = inp;
   inp |= pending & ACTIONS;
@@ -83,6 +84,8 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
   if (press & B.TAUNT) { p.taunt = 70; emit(s, 'taunt', p.x, p.y - 24, { slot: p.slot, h: p.hero }); }
 
+  const consumed=work(s,p,inp,press,()=>special(s,p,inp,reserve(p.hero)));
+  press&=~consumed;inp&=~consumed;
   // Horizontal movement.
   const under = p.ground ? MATS[tileAt(s, Math.floor(p.x / TS), Math.floor((p.y + 2) / TS))] : MATS[0];
   const icy = p.ground && (under.ice || s.mods.ice) && p.perk !== 'boots';
@@ -312,12 +315,12 @@ function melee(s: State, p: Player): void {
 /** Long melees need a clear line. */
 const solidFree = (s: State, p: Player, e: Enemy): boolean => { for (let x = 10; x < Math.abs(e.x - p.x); x += 10) if (solidPx(s, p.x + p.face * x, p.y - 8)) return false; return true; };
 
-function special(s: State, p: Player, inp: number): void {
+function special(s: State, p: Player, inp: number, spec=HERO[p.hero].spec): void {
   const h = HERO[p.hero];
   if (p.spec <= 0) { emit(s, 'nope', p.x, p.y - 20); return; }
   const x = p.x + p.face * 6, y = p.y - 9, up = !!(inp & B.U), f = p.face, own = p.slot;
   const toss = (k: string, vx: number, vy: number) => shoot(s, k, x, y, f * vx + p.vx * 0.4, up ? vy - 2.2 : vy, own);
-  switch (h.spec) {
+  switch (spec) {
     case 'brace': {
       const ty=Math.floor((p.y-1)/TS);
       for(let i=1;i<=6;i++) {
