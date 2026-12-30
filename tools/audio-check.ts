@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { clips } from '../src/client/clips.ts';
 
-declare const probe: { sounds: number[]; loops: number[]; level: () => number };
+declare const probe: { active:number; sounds: number[]; loops: number[]; level: () => number };
 
 export async function checkAudio(browser: Browser, url: string): Promise<void> {
   const page = await browser.newPage();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
-    const probe = { sounds: [] as number[], loops: [] as number[], level: () => 0 };
+    const probe = { active:0, sounds: [] as number[], loops: [] as number[], level: () => 0 };
     Object.assign(window, { probe });
     const create = AudioContext.prototype.createDynamicsCompressor;
     AudioContext.prototype.createDynamicsCompressor = function () {
@@ -28,6 +28,8 @@ export async function checkAudio(browser: Browser, url: string): Promise<void> {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.buffer && this.buffer.duration > 2) (this.loop ? probe.loops : probe.sounds).push(args[1] ?? 0);
+      probe.active++;
+      this.addEventListener('ended',()=>probe.active--,{once:true});
       start.apply(this, args);
     };
   });
@@ -79,6 +81,16 @@ export async function checkAudio(browser: Browser, url: string): Promise<void> {
     await options();
     await volume('ambience', 0.7);
     await page.waitForFunction(() => probe.loops.length >= 1, null, { timeout: 10000 });
+    // Re-enter several missions, allowing outgoing ambience to fade.
+    for (const mission of [2,10,19,26,32,2]){
+      await page.evaluate(`if(!__rr.sess)__rr.startLocal(false);__rr.go(${mission})`);
+      await page.waitForTimeout(180);
+    }
+    await page.evaluate('__rr.ui.h.quitGame()');
+    await page.waitForTimeout(2200);
+    const active=await page.evaluate(()=>probe.active);
+    assert.ok(active<=4, 'audio sources still live after returning to title: '+active);
+    console.log('Live audio sources after returning to title',active);
     assert.deepEqual(errors, []);
     console.log('Audio playback, saved mute, ambient loops, synth fallback and the single file passed');
   } finally {

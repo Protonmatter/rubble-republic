@@ -34,13 +34,9 @@ const SET_PIECES = [
   'Two loads in the core',
 ];
 export const setPiece = (id: number): string => SET_PIECES[id - 1];
-export function contractName(id: number): string {
-  if (id === 4) return 'Free every worker';
-  if (id === 1) return 'Free a worker';
-  if (id === 2) return 'Drop the tower on the booth';
-  if (id === 3) return 'Save the worker below bridge 1';
-  return ['Break 30 tiles', 'Finish without retrying', 'Drop 12 tiles together'][id % 3];
-}
+/** Column of the last ladder in mission 32. The level, the arrow and the marker all use it. */
+export const FINAL_CLIMB = 32;
+export {contractName} from './contracts.ts';
 // Mission metadata: names, regions, novelties, rewards. Layouts live in missions.ts.
 import { START_HEROES, PERKS, HATS } from './heroes.ts';
 export type Biome = 'jungle' | 'city' | 'desert' | 'ice' | 'bio' | 'hq' | 'hub';
@@ -57,7 +53,7 @@ const M = (id: number, region: number, name: string, brief: string, novelty: str
   ({ id, region, name, brief, novelty, reward, biome: REGIONS[region].biome, music: music || REGIONS[region].biome });
 export const MISSIONS: MissionMeta[] = [
   M(1, 0, 'Break Room', 'Plant the charge on the survey spire.', 'Digging, captives and Car Park Guards', 'hat:1'),
-  M(2, 0, 'Timber!', 'Bring down three billboards. One leg is enough.', 'Collapsing towers, fire and Lobbers', 'weapon:flame'),
+  M(2, 0, 'Timber!', 'Cut one leg per billboard. The bonus booth needs both.', 'Collapsing towers, fire and Lobbers', 'weapon:flame'),
   M(3, 0, 'Swing Shift', 'Bring three riggers across the gorge.', 'Burnable rope bridges and Overachievers', 'hero:hook'),
   M(4, 0, 'Barrel Roll', 'Destroy four fuel depots.', 'Demolition goal, barrel chains and Riot Clerks', 'weapon:chain'),
   M(5, 0, 'Rush Hour', 'Outrun the paving machine.', 'A chasing Paver and Audit Hounds', 'perk:xlife'),

@@ -7,6 +7,7 @@ import { spawnEnemy } from '../src/sim/enemies.ts';
 import { arena } from './arena.ts';
 import { Fx } from '../src/client/fx.ts';
 import { T } from '../src/sim/tiles.ts';
+import { FINAL_CLIMB } from '../src/content/campaign.ts';
 
 function mission(id: number) {
   const s = newGame(123);
@@ -164,4 +165,144 @@ test('a distant player blast still has feedback and local debris is visible', ()
   assert.ok(fx.bits.length > 0);
   fx.event({ e: 'boom', x: 2100, y: 400, r: 52, own: 0 }, s, 100, 400, 'city');
   assert.equal(fx.booms.filter(b => b.own === 0).length, 1);
+});
+
+test('Rainmaker signals the volley before any projectiles, with a launcher at recovery',()=>{
+ const s=mission(11),p=s.players[0];
+ const flag=s.props.find(o=>o.k==='cp')!;
+ assert.ok(s.props.some(o=>o.s==='bazooka'&&o.x>flag.x&&o.x-flag.x<=48));
+ const boss=s.ents.find(e=>e.k==='rainmaker')!;
+ p.x=boss.x-110;s.bossOn=true;boss.a=0;boss.st=1;boss.burst=0;boss.t=1;
+ step(s,[0]);assert.ok(s.ev.some(e=>e.e==='btell'&&e.act==='volley'));
+ advance(s,29);assert.equal(s.shots.length,0);
+ assert.ok(advance(s,22).some(e=>e.e==='eshot'&&e.k==='ebullet'));
+});
+test('Mother Compost gives a dry route to fire after retry',()=>{
+ const s=mission(26),flag=s.props.find(o=>o.k==='cp')!;
+ s.cp=flag.n;applyCmd(s,{c:'retry'});
+ const flame=s.props.find(o=>o.s==='flame'&&o.x>flag.x&&o.x-flag.x<=48)!;
+ assert.ok(flame.x-flag.x<=48);
+ for(let x=flag.x;x<=flame.x;x+=16)assert.notEqual(s.t[(flag.y/16-1)*s.W+Math.floor(x/16)],T.ACID);
+});
+
+/** Places the first player on a tile, with nobody around to interfere. */
+function stand(s: State, x: number, y: number) {
+  s.ents = [];
+  Object.assign(s.players[0], { x: x * 16 + 8, y: y * 16, vx: 0, vy: 0, alive: true, climb: false });
+  return s.players[0];
+}
+test('the last turn of the final climb reaches the roof on foot, by ladder, by wall or the long way round', () => {
+  const top = 18 * 16 + 1;
+  const ladder = mission(32), a = stand(ladder, 32, 23);
+  for (let i = 0; i < 200 && a.y > 17 * 16 + 8; i++) step(ladder, [B.U]);
+  advance(ladder, 40, B.R);
+  assert.ok(a.y <= top && a.ground, 'holding up, then right, ends on the roof');
+
+  const broken = mission(32), b = stand(broken, 33, 23);
+  for (let y = 17; y < 23; y++) broken.t[y * broken.W + 32] = T.AIR;
+  for (let i = 0; i < 240 && b.y > top; i++) step(broken, [B.L | B.U | (i % 40 < 15 ? B.JUMP : 0)]);
+  assert.ok(b.y <= top, 'the wall still works without the ladder');
+
+  const ledge = mission(32), c = stand(ledge, 32, 23);
+  advance(ledge, 600, B.R);
+  assert.ok(c.x > 80 * 16, 'nothing blocks the ledge');
+});
+test('the final arrow and marker point at the ladder', () => {
+  const s = mission(32);
+  for (let y = 17; y < 30; y++) assert.equal(s.t[y * s.W + FINAL_CLIMB], T.LADDER);
+});
+test('the first cave has a covered way up that does not swallow guards or passers-by', () => {
+  const start = mission(1);
+  advance(start, 120);
+  assert.equal(start.ents.filter(e => e.k === 'guard' && e.x > 64 * 16 && e.x < 76 * 16 && e.y > 25 * 16).length, 0);
+
+  const s = mission(1), p = stand(s, 66, 24);
+  let low = 0;
+  for (let i = 0; i < 240 && p.x < 73 * 16; i++) { step(s, [B.R]); low = Math.max(low, p.y); }
+  assert.ok(p.x >= 73 * 16 && low <= 24 * 16 + 1, 'the surface is walkable');
+
+  const down = mission(1), d = stand(down, 71, 24);
+  advance(down, 5);
+  advance(down, 2, B.D | B.JUMP);
+  advance(down, 120, B.D);
+  assert.ok(d.y > 30 * 16, 'down and jump opens the shaft');
+  for (let i = 0; i < 240 && !(d.ground && d.y <= 24 * 16 + 1); i++) step(down, [B.U | (i % 30 < 15 ? B.JUMP : 0)]);
+  assert.ok(d.y <= 24 * 16 + 1, 'and it leads back up');
+});
+test('the ladder under the first bridge ends beside the captive, not on the spikes', () => {
+  const s = mission(3), p = stand(s, 40, 23);
+  s.players[0].inv = 0;
+  advance(s, 5);
+  assert.ok(p.ground && p.y < 24 * 16, 'the bridge has no hole');
+  advance(s, 2, B.D | B.JUMP);
+  advance(s, 240, B.D);
+  assert.ok(p.alive && p.ground);
+  assert.equal(Math.round(p.y / 16), 29);
+  const saved = s.saved;
+  for (let i = 0; i < 60 && p.x < 42 * 16; i++) step(s, [B.R]);
+  advance(s, 60);
+  assert.equal(s.saved, saved + 1, 'the captive is within reach');
+  while (p.x > 40 * 16 + 9) step(s, [B.L]);
+  for (let i = 0; i < 300 && !(p.ground && p.y < 24 * 16); i++) step(s, [B.U | (i % 30 < 15 ? B.JUMP : 0)]);
+  assert.ok(p.alive && p.y < 24 * 16, 'and climbs back to the bridge');
+});
+test('cable transfer has a landing and a boardable return after missing the first car',()=>{
+ const s=mission(19),car=s.plats.find(q=>q.k==='cable')!,p=s.players[0];
+ assert.equal(s.t[25*s.W+34],T.CONCRETE);
+ s.ents=[];p.x=35*16+8;p.y=25*16;
+ advance(s,90);assert.ok(p.ground);
+ for(let t=0;t<500&&car.dir!==-1;t++)step(s,[0]);
+ p.x=car.x;p.y=car.y-3;p.vx=p.vy=0;
+ advance(s,12);assert.equal(p.plat,car.id);
+});
+
+test('throw lesson has a safe practice target and the bridge has two independent approaches',()=>{
+ const one=mission(1),three=mission(3);
+ assert.ok(one.ents.some(e=>e.k==='dummy' && Math.abs(e.x/16-47)<3));
+ assert.ok(three.props.some(o=>o.k==='load'&&o.x<52*16));
+ assert.equal(three.props.filter(o=>o.s==='vip').length,3);
+ assert.ok(three.t[26*three.W+40]===T.LADDER);
+});
+
+import {killPlayer} from '../src/sim/combat.ts';
+test('cause follows the confirmed seat through serialization and clears on respawn',()=>{
+ const s=mission(11),copy=cloneState(s);
+ killPlayer(s,s.players[0],'bullet');
+ assert.equal(unpackState(packState(s)).players[0].lastCause,'bullet');
+ assert.equal(copy.players[0].lastCause,'');
+ advance(s,90);assert.equal(s.players[0].lastCause,'');
+});
+
+test('M13 a fall through the last bridge leaves a short jump back to the road', () => {
+  const s = mission(13), p = stand(s, 187, 23);
+  for (let x = 184; x < 189; x++) s.t[23 * s.W + x] = T.AIR;
+  advance(s, 90);
+  assert.ok(p.alive && p.ground && p.y === 26 * 16);
+  advance(s, 18, B.R | B.JUMP);
+  advance(s, 17, B.R);
+  advance(s, 35);
+  assert.ok(p.ground && p.x > 189 * 16 && p.y <= 26 * 16);
+});
+
+test('M19 missing the second car leaves a way back to the transfer on foot', () => {
+  const s = mission(19), p = stand(s, 42, 25);
+  s.plats = [];
+  advance(s, 90);
+  assert.ok(p.alive && p.ground && p.y === 30 * 16);
+  advance(s, 18, B.L | B.JUMP);
+  advance(s, 2, B.L);
+  advance(s, 32, B.L | B.JUMP);
+  advance(s, 15);
+  assert.ok(p.alive && p.ground && p.y <= 25 * 16 && p.x < 39 * 16);
+});
+
+test('M19 a short landing under the third cable still reaches the middle transfer', () => {
+  const s = mission(19), p = stand(s, 78, 22);
+  s.plats = [];
+  advance(s, 90);
+  assert.ok(p.alive && p.ground && p.y === 27 * 16);
+  advance(s, 19, B.R | B.JUMP);
+  advance(s, 5, B.R);
+  advance(s, 35);
+  assert.ok(p.alive && p.ground && p.y === 24 * 16 && p.x >= 80 * 16);
 });

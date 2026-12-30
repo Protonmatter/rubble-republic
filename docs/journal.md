@@ -117,3 +117,44 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - Hit freeze pauses hazard clocks and keeps short button presses through rollback. The practice targets can be grabbed, thrown and used again. Hosts, guests and the relay now use protocol 5.
 - Missions 21, 30 and 32 have checkpoints on the approach to the fight. The lift in 28 moves faster and two overlapping drone attacks are gone.
 - All 150 tests passed locally. On Normal with three reserves, the default seeds and up to four 300-second attempts per mission, solo bots went from 30 to 32 clears and pairs from 31 to 32. First attempts improved from 25 to 29 solo and from 29 to 30 in pairs. These runs measure bot completion. Human playtesting is still needed.
+
+## 2026-12-29 PR 4 review fixes
+
+- **Mission 32.** The new wall stood between the last ladder and the new one, so the only way out was to shoot through the roof. The last ladder now carries on to the roof, with the wall on its closed side for when it breaks, and the ledge is open again. The level, the arrow and the marker share one column (`FINAL_CLIMB`).
+- **Mission 3.** The rescue ladder ended above spikes and cut a hole in the bridge. It now starts under the planks and ends on the captive's ledge. The sign says how to drop through.
+- **Mission 1.** The cave shaft swallowed a guard and anyone walking past. A plank covers it. Down and jump opens it, up and jump leads out.
+- **Saves.** Erase and New republic reported success over a damaged save that was never replaced. A confirmed fresh start now replaces it, keeps the original in `rubble-republic.save.damaged` and leaves the readable backup alone. An erase that cannot be stored says so and changes nothing.
+- These bugs passed the bot runs, so the new tests walk each route with plain movement and no weapons.
+
+## 2026-12-29 PR 4 regression pass
+
+- Importing over damaged data keeps the last readable backup. Both a successful restore and a failed write have regression coverage.
+- Checkpoint and rescue announcements wait for confirmed inputs. A late movement correction can cancel either event without playing a false cue.
+- When a crane arm or mast collapses, the game credits the player who cut it if the falling section contains the load’s attachment. Tests cover M10, M29 and two cranes falling together.
+- In Crane Strike, the bot frees both workers before shooting the tower. In the campaign, bots can jump to damaged ladders, climb through a plank and reconsider a nearby rescue on their next life.
+- M11 has a safer recovery lane. M13 and M19 have places to land after a missed crossing. Movement tests cover the return jumps without weapons.
+- The [Normal campaign rerun](playtests/next-build.md) finished all 320 cases. Crews cleared 311 on the opening attempt and 174 without a wipe.
+
+## 2026-12-30 PR 4 credit, save and split-screen fixes
+
+- **Contract credit.** Fires, blasts and props now carry `by`, the player who set them off. It is separate from `own`, which decides who a blast can hurt, so barrels stay dangerous to the crew. Burning the M5 scaffold and shooting the barrel beside the M13 chimney both count. Things that go off by themselves credit nobody.
+- **Debris.** Stability checks from a crew cut run before ordinary ones, so rubble touching a crane on the same tick cannot take the credit.
+- **Restore.** The undo copy is the progress on screen. After a failed save the disk is older, and clears earned since then used to be lost.
+- **New republic.** When the new campaign cannot be saved, the screen says why and asks again before it starts.
+- **Save & recovery.** Leaving Options cancels a half-confirmed erase. Its timer used to redraw the next screen and drop the chosen file.
+- **Three and four player split.** Half-scale panels start on whole pixels. Odd camera positions used to show the background between map chunks. The browser check draws solid ground over two backgrounds and expects no difference.
+
+## 2026-12-30 PR 4 follow-up and player controls
+
+- **Collapse order.** Giving crew cuts priority changed which groups fell first on Mission 31. Restoring the original order let a pair on seed 11 finish in 78 seconds with no wipes. Each crane now remembers which cut severed its mast or arm until the hook falls or the stability check ends. Hitting the counterweight cannot take credit.
+- **Delayed effects.** Fire cannot replace the shooter of an already destroyed barrel. Pending barrel blasts retain the source through a disconnect. The crew can still earn the contract and a replacement player gets no personal score for the previous player's crane cut.
+- **Progress.** Play without saving disables all automatic writes for that session. The player can export or explicitly enable saving with a backup. Restore now preserves edits to the Test Yard even if its first save failed. The preview shows local and incoming counts and lets the player cancel.
+- **Shortcuts.** Next mission and Find stamp show the brief before launching. The Test Yard now has a tile count, save status and a 50-edit history that includes clearing the grid.
+- **Balance.** Both runs of the [Normal campaign matrix](playtests/next-build.md) finished all 320 cases in 334 attempts. Solo seed 37 on Missions 5 and 13 merits a human playtest.
+
+## 2026-12-30 PR 4 restart and guest credit follow-up
+
+- **New Republic.** When storage fails, compare the campaign on screen with the last saved copy before starting over. If progress would be lost, offer a direct export and require a separate discard confirmation. The export contains the latest progress and Back preserves the selected difficulty. A saved campaign with stamps earned out of mission order avoids a false warning.
+- **Departing guests.** In Mission 1 the first three pipe kills used to give a replacement guest 15 points. Rolling pipes now keep moving without crediting the replacement. The same rule covers projectiles, delayed blasts and thrown enemies. Sticky charges and dynamite can still earn the crew a Mission 29 bonus after their owner leaves. Normal and Ironhard retain their own friendly fire rules.
+- **Crane footing.** The tile directly below the mast is part of its support. Cutting it can earn the bonus even if debris queued the first stability check. The hook must still detach. Regression cases cover Missions 10 and 29, enemy cuts and restored snapshots.
+- **Balance check.** All 320 Normal cases cleared. The 334 attempt records, including events, matched `f7eb50f` exactly. Crews cleared 311 cases on the first attempt and 174 without a wipe.

@@ -5,7 +5,16 @@ import { B, hazardPhase, type Player, type State } from '../sim/state.ts';
 import { los, solidPx, tileAt } from '../sim/world.ts';
 import { ENEMIES } from '../content/enemies.ts';
 
-export interface BotMem { path: Int32Array | null; i: number; at: number; cell: number; stuck: number; wig: number; wigD: number; goal: number; rnd: number; fail: number; tid: number; salt: number; best: number; bestAt: number; gkey: number }
+interface RescueDetour {
+  id: number;
+  best: number;
+  at: number;
+  until: number;
+  mission: number;
+  wipes: number;
+  deaths: number;
+}
+export interface BotMem { detour?: RescueDetour; path: Int32Array | null; i: number; at: number; cell: number; stuck: number; wig: number; wigD: number; goal: number; rnd: number; fail: number; tid: number; salt: number; best: number; bestAt: number; gkey: number }
 export const newBot = (seed = 1): BotMem => ({ path: null, i: 0, at: -999, cell: -1, stuck: 0, wig: 0, wigD: 1, goal: -1, rnd: seed * 7919 + 1, fail: 0, tid: 0, salt: 0, best: 9999, bestAt: 0, gkey: -1 });
 const roll = (m: BotMem): number => { m.rnd = (Math.imul(m.rnd, 1103515245) + 12345) & 0x7fffffff; return m.rnd / 0x7fffffff; };
 
@@ -64,6 +73,33 @@ export function plan(s: State, fx: number, fy: number, gx: number, gy: number, r
   return Int32Array.from(out.reverse());
 }
 
+// Required rescues always go through the objective planner, even at low health.
+export function optionalRescue(s: State, p: Player, m: BotMem) {
+  if (s.goal === 'rescue' || s.goal === 'demolition' || s.chK || p.lives >= 3) return;
+  const cap = s.props.find(o => o.k === 'cap' && Math.abs(o.x - p.x) < 130 && Math.abs(o.y - p.y) < 60);
+  if (!cap) return;
+  const d = Math.abs(cap.x - p.x) + Math.abs(cap.y - p.y);
+  let target = m.detour;
+  // A reserve life can respawn far from the previous approach, even without a team wipe.
+  if (!target || target.id !== cap.id || target.mission !== s.mission ||
+      target.wipes !== s.wipes || target.deaths !== p.deaths) {
+    target = m.detour = {
+      id: cap.id, best: d, at: s.tick, until: 0,
+      mission: s.mission, wipes: s.wipes, deaths: p.deaths,
+    };
+  }
+  if (s.tick < target.until) return;
+  if (target.until || d < target.best - 4) {
+    target.at = s.tick;
+    target.until = 0;
+    target.best = d;
+  } else if (s.tick - target.at >= 180) {
+    target.until = s.tick + 600;
+    return;
+  }
+  return cap;
+}
+
 /** Picks what to walk to: [tile x, tile y, reach]. */
 function target(s: State, p: Player, m: BotMem): [number, number, number] {
   const cell = (x: number, y: number, r = 0): [number, number, number] => [Math.floor(x / TS), Math.max(0, Math.floor((y - 2) / TS)), r];
@@ -79,12 +115,17 @@ function target(s: State, p: Player, m: BotMem): [number, number, number] {
   }
   const ship = s.props.find((o) => o.k === 'ship');
   if (ship && (s.goalDone || s.goal === 'escape')) return cell(ship.x, ship.y);
-  if (p.lives < 3) { const c = s.props.find((o) => o.k === 'cap' && Math.abs(o.x - p.x) < 130 && Math.abs(o.y - p.y) < 60); if (c && !s.chK) return cell(c.x, c.y); }
+  const rescue=optionalRescue(s,p,m);
+  if(rescue)return cell(rescue.x,rescue.y);
   let o: { x: number; y: number } | undefined;
   switch (s.goal) {
     case 'plant': o = near(s.props.filter((q) => q.k === 'spire' && !q.on)); break;
     case 'targets': { o = near(s.props.filter((q) => q.k === 'target')); if (o) return cell(o.x, o.y, 1); break; }
-    case 'rescue': o = near(s.props.filter((q) => q.k === 'cap' && q.s === 'vip')); break;
+    case 'demolition':
+    case 'rescue':
+      o = near(s.props.filter((q) => q.k === 'cap' && q.s === 'vip'));
+      if (!o && s.goal === 'demolition') o = s.props.find(q => q.k === 'booth' && !q.on);
+      break;
     case 'keys': o = s.props.filter((q) => q.k === 'key').sort((a, b) => a.n - b.n)[0]; break;
     case 'nests': { o = near(s.ents.filter((e) => e.k === 'nest')); if (o) return cell(o.x, o.y, 4); break; }
     case 'hunt': { o = near(s.ents.filter((e) => e.mark && e.hp > 0 && !e.held)); if (o) return cell(o.x, o.y, 4); break; }
@@ -160,6 +201,18 @@ export function botInput(s: State, slot: number, m: BotMem): number {
       else if (p.vy > 0.5 && p.prev & B.JUMP && Math.abs(dx) > 8) inp |= B.JUMP;
       if (!car && Math.abs(dx) < 4 && s.ents.some((e) => ENEMIES[e.k].fly && Math.abs(e.x - p.x) < 170 && Math.abs(e.y - p.y) < 30)) inp |= B.FIRE;
       if (Math.abs(dx) > 8 && MATS[tileAt(s, cx + sign(dx), cy)].solid) inp |= B.FIRE;
+      // A blast can leave the bottom rungs out of reach of a single jump.
+      // Catch the remaining ladder in mid-air, using the flip at the apex if needed.
+      if (nx === cx && ny < cy && p.mech <= 0) {
+        const rung = Math.floor((p.y - 5) / TS);
+        const here = tileAt(s, cx, rung);
+        if (here === T.LADDER && tileAt(s, cx, rung + 1) === T.AIR) {
+          inp = B.U;
+        } else if (here === T.AIR && (tileAt(s, cx, rung - 1) === T.LADDER || tileAt(s, cx, rung - 2) === T.LADDER)) {
+          inp = B.U;
+          if (p.vy < 0 ? p.prev & B.JUMP : !p.air && !(p.prev & B.JUMP)) inp |= B.JUMP;
+        }
+      }
       dir = 0;
     }
     // Lift handling.
@@ -178,7 +231,11 @@ export function botInput(s: State, slot: number, m: BotMem): number {
       if (ny < cy || (ny === cy && ny2 < cy && n2 !== cx) || (!p.ground && !p.climb && Math.min(ny2, ny3) < cy && !(ny === cy && nx !== cx && (MATS[tileAt(s, nx, cy)].solid || MATS[tileAt(s, nx, cy + 1)].solid)))) {
         // Going up.
         const above = MATS[tileAt(s, cx, cy - 1)];
-        if (ladder && nx === cx) { inp |= B.U; if (Math.abs(p.x - cx * TS - 8) > 3) inp |= p.x < cx * TS + 8 ? B.R : B.L; }
+        if (ladder && nx === cx) {
+          inp |= B.U;
+          if (Math.abs(p.x - cx * TS - 8) > 3) inp |= p.x < cx * TS + 8 ? B.R : B.L;
+          if (p.climb && tileAt(s, cx, cy - 1) === T.PLANK) inp |= B.JUMP;
+        }
         else if (above.solid && nx === cx) { if (s.tick % 18 === 0) inp |= B.MELEE; inp |= B.U; if (!p.ground) { const w = solidPx(s, p.x - 8, p.y - 6) ? B.L : solidPx(s, p.x + 8, p.y - 6) ? B.R : 0; inp |= w; if (w) inp |= p.vy > 0.5 ? B.JUMP : 0; } }
         else {
           const near = (x: number) => solidPx(s, x, cy * TS + 10) || solidPx(s, x, cy * TS - 6), wl = near(cx * TS - 4), wr = near(cx * TS + TS + 4);
@@ -227,6 +284,19 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   } else if (tgt && m.wig <= 0) { const d = sign(tgt.x - p.x); if (p.face !== d) inp = (inp & ~3) | (d > 0 ? B.R : B.L); else inp |= B.FIRE; if (s.goal === 'targets') inp &= ~(p.face === d ? 3 : 0); }
   for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - p.x) < 44 && Math.abs(q.y - p.y + 7) < 16 && sign(q.vx) === sign(p.x - q.x) && p.ground && roll(m) < 0.35) inp |= p.prev & B.JUMP ? 0 : B.JUMP;
   for (const o of s.props) if (o.k === 'ray' && Math.abs(o.x - p.x) < 26) inp = (inp & ~3) | (p.x < o.x && p.x > 60 ? B.L : B.R);
+  if (s.goal === 'demolition' && !s.goalDone) {
+    const booth = s.props.find(o => o.k === 'booth' && !o.on);
+    if (booth) {
+      const dir = sign(booth.x - p.x), toward = dir > 0 ? B.R : B.L;
+      if (s.props.some(o => o.k === 'cap' && o.s === 'vip')) {
+        // A saw fired through the guard house can cut both tower feet before the rescue.
+        if (p.face === dir && (inp & B.FIRE)) inp = (inp & ~B.FIRE) | toward | (p.melT ? 0 : B.MELEE);
+      } else if (p.ground && Math.abs(p.y - booth.y) < TS && Math.abs(booth.x - p.x) < 8 * TS) {
+        // Cut the feet from outside the drop zone.
+        inp = p.face === dir ? B.FIRE : toward;
+      }
+    }
+  }
   // Structures going over: run past the base, or off to the side it is not falling to.
   for (const g of s.groups) if (g.tip && g.ang < 200) { const far = (g.y1 - g.y0 + 3) * TS, d = (p.x - g.px) * g.tip; if (d > -30 && d < far && Math.abs(p.y - g.py - g.off) < 90) inp = (inp & ~(B.L | B.R)) | ((d < far * 0.45) === (g.tip > 0) ? B.L : B.R); }
   for (const o of s.props) if (o.k === 'load' && o.on && Math.abs(o.x - p.x) < 28 && o.y < p.y) inp = (inp & ~(B.L | B.R)) | (p.x < o.x ? B.L : B.R); else if (o.k === 'tank' && o.on && Math.abs(o.x - p.x) < 100 && Math.abs(o.y - p.y) < 70) inp = (inp & ~(B.L | B.R)) | (p.x < o.x ? B.L : B.R);

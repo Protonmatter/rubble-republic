@@ -4,7 +4,7 @@ import { MATS, T } from './tiles.ts';
 import type { Mods, Wave } from './state.ts';
 
 export interface EntSpec { k: string; x: number; y: number; f: number; mark?: boolean }
-export interface PropSpec { k: string; x: number; y: number; n?: number; w?: number; h?: number; s?: string; hp?: number; t?: number; vx?: number }
+export interface PropSpec { mastBase?: number; k: string; x: number; y: number; n?: number; w?: number; h?: number; s?: string; hp?: number; t?: number; vx?: number }
 export interface PlatSpec { x: number; y: number; w: number; bx: number; by: number; spd: number; k: string }
 export interface Chaser { k: string; d: 'up' | 'right' | 'left'; at: number; v: number }
 
@@ -102,12 +102,12 @@ export class Builder implements HasRng {
   crane(x: number, g: number, h: number, arm: number, gap = 6, s = '', mat: number = T.GRATE): this {
     const d = Math.sign(arm), y = g - h;
     this.rect(x, y, 1, h, mat).rect(d > 0 ? x - 2 : x + arm, y, Math.abs(arm) + 3, 1, mat).rect(d > 0 ? x - 2 : x + 1, y + 1, 2, 1, T.CONCRETE).set(x, y - 1, mat);
-    return this.load(x + arm, g - gap, s);
+    return this.load(x + arm, g - gap, s, (g - 1) * this.W + x);
   }
   /** Crate on a rope. Its rope runs up to the first solid tile above. y is the row under the crate. */
-  load(x: number, y: number, s = ''): this {
+  load(x: number, y: number, s = '', mastBase?: number): this {
     let c = y - 3; while (c > 0 && !MATS[this.get(x, c)].solid) c--;
-    return this.prop('load', x, y, { s, t: Math.max(4, (y - c - 1) * 16 - 24) });
+    return this.prop('load', x, y, { s, mastBase, t: Math.max(4, (y - c - 1) * 16 - 24) });
   }
   /** Brick chimney, three wide. Take out two bricks and it goes over. */
   chimney(x: number, g: number, h: number, mat: number = T.BRICK): this { return this.rect(x, g - h, 3, h, mat).rect(x - 1, g - h, 5, 1, mat); }

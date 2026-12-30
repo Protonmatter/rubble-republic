@@ -2,6 +2,7 @@
 import { Builder } from '../sim/builder.ts';
 import { T } from '../sim/tiles.ts';
 import { HEROES } from './heroes.ts';
+import { FINAL_CLIMB } from './campaign.ts';
 
 const B = (w: number, h: number, seed: number, main: number = T.DIRT, sub: number = T.ROCK): Builder => { const b = new Builder(w, h, seed); b.main = main; b.sub = sub; return b; };
 
@@ -40,9 +41,9 @@ function m1(): Builder {
   b.land([[0, 22], [22, 22], [30, 20], [46, 20], [54, 24], [74, 24], [84, 18], [100, 18], [112, 25], [140, 25], [152, 21], [168, 21]], { rough: 0.04 });
   b.begin(5).sign(9, '{jump} jumps. Again in the air: backflip. Hold into a wall to climb.').sign(17, '{fire} fires. {melee} digs. Try the tunnel.');
   b.rect(24, 15, 4, 7, T.WOOD).clear(24, 20, 3, 2).foe('guard', 26, 15).sign(33, 'Stand near a captive to rescue them.');
-  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).cage(50).sign(47, 'Hold {melee} to lift someone. Let go to throw.');
+  b.house(36, 20, 9, 1, { wall: T.WOOD, foe: ['guard'] }).foe('dummy',46).cage(50).sign(47, 'Hold {melee} to lift the dummy. Release to throw.');
   b.foes('guard', [60, 71]).cave(66, 28, 9, 3).cap(66, 31).crate(62, 'ammo', 31).tunnel(56, 25, 60, 29, 3);
-  b.vein(T.ROCK, 6, 56, 27, 24, 6).cp(78).sign(80, '{spec} special. Limited. Loud.');
+  b.vein(T.ROCK, 6, 56, 27, 24, 6).clear(71, 24, 1, 1).plank(71, 24, 1).ladder(71, 25, 30).cp(78).sign(80, '{spec} special. Limited. Loud.');
   b.tower(90, 18, 6, 'guard').barrels([95, 97]).foe('guard', 98);
   b.house(114, 25, 12, 2, { wall: T.WOOD, foe: ['guard', 'guard'] }).foe('guard', 122, 25).crate(131, 'shield').cage(136);
   b.foes('guard', [142, 147]).sign(153, 'Stand by the spire to plant the charge').spire(158).end(163);
@@ -69,7 +70,7 @@ function m3(): Builder {
   // The gorge has a floor, so a burnt bridge costs time instead of the mission.
   b.land([[0, 38], [196, 38]], { mat: T.ROCK }); for (const x of [36, 43, 80, 92, 124, 134, 166]) b.rect(x, 37, 2, 1, T.SPIKE); b.foe('hound', 86, 38).foe('hound', 130, 38);
   b.land([[0, 20], [26, 20]], { rough: 0.03 }).land([[52, 22], [74, 22]]).land([[100, 18], [118, 18]]).land([[142, 24], [160, 24]]).land([[176, 20], [196, 20]]);
-  b.begin(4).foes('guard', [14, 20]).bridge(26, 52, 20, 3).sign(23, 'Ropes burn. So do you.');
+  b.begin(4).foes('guard', [14, 20]).bridge(26, 52, 20, 3).sign(23, 'Cut the load. Down + {jump} drops through planks to a rescue.');
   for (const [x, y] of [[32, 27], [40, 30], [47, 27]]) b.rect(x, y, 4, 2, T.BEDROCK).rect(x, y - 1, 4, 1, T.DIRT);
   b.prop('cap', 42, 29, { s: 'detour' }).ladder(51, 21, 37);
   b.foe('bomber', 40, 22, -1).foes('bomber', [58, 66]).cage(70).cp(62);
@@ -81,6 +82,8 @@ function m3(): Builder {
   b.mods.wind = 0.2;
   // Three riggers to bring home, and a crate of trouble over the last house.
   for (const c of b.props) if (c.k === 'cap' && c.s !== 'detour') c.s = 'vip';
+  // The ladder starts under the planks, so the bridge has no hole, and ends on the captive's ledge.
+  b.ladder(40, 24, 28).crane(24,20,8,10,4,'',T.WOOD);
   b.crane(158, 24, 13, -7, 10, 'tnt', T.WOOD).tank(110, 18);
   return b;
 }
@@ -193,7 +196,10 @@ function m11(): Builder {
   b.rect(18, 25, 8, 1, T.CONCRETE).rect(18, 26, 1, 4, T.BRICK).rect(25, 26, 1, 4, T.BRICK).rect(64, 25, 8, 1, T.CONCRETE).rect(64, 26, 1, 4, T.BRICK).rect(71, 26, 1, 4, T.BRICK);
   b.rect(40, 27, 3, 3, T.CONCRETE).rect(52, 27, 3, 3, T.CONCRETE).plank(30, 22, 8).plank(56, 22, 6).plank(42, 18, 10).crate(12, 'bazooka').crate(80, 'bazooka').crate(46, 'jetpack', 18).cap(22, 25).cap(67, 25);
   b.mods.weather = 'rain'; b.mods.wind = 0.3;
-  b.tanks([33, 61]);
+  // Start the next attempt under the flight path, with cover and a launcher in reach.
+  b.sign(10,'Take the launcher. Dodge the volley.').cp(29,30).crate(31,'bazooka',30);
+  // Keep the recovery lane clear of fuel blasts when the whole crew respawns.
+  b.crate(38, 'chain', 30).tank(61);
   return b;
 }
 
@@ -220,6 +226,8 @@ function m13(): Builder {
   b.clear(100, 26, 6, 9).bridge(100, 106, 26, 0).foes('guard', [110, 114]).foe('burrow', 118).bunker(121, 26, 9, ['wrecker', 'guard'], T.BRICK).cap(126, 26).cp(112).rect(134, 21, 2, 3, T.CRATE);
   b.foe('wrecker', 148).tower(156, 22, 9, 'sniper').foe('hound', 162).foe('hound', 166).crate(152, 'mech').cage(170).foe('wrecker', 176).cp(160);
   b.clear(184, 24, 5, 12).bridge(184, 189, 23, 0).foes('guard', [196, 200]).foe('shield', 204).foe('wrecker', 210).barrels([199, 206]).end(224);
+  // Catch the cart at road level if the last bridge burns out.
+  b.rect(184, 26, 6, 1, T.BEDROCK);
   b.goal = 'escort'; b.mods.weather = 'sand';
   b.crane(116, 26, 9, -5, 5, '', T.WOOD).chimney(201, 26, 12).pipes(178);
   return b;
@@ -294,14 +302,20 @@ function m19(): Builder {
   const peak = (x: number, w: number, y: number) => { for (let i = 0; i < w; i++) { const d = Math.min(i, w - 1 - i); b.rect(x + i, y, 1, Math.min(56 - y, 8 + d * 5), T.ROCK).set(x + i, y, T.ICE); } };
   peak(0, 24, 24); peak(50, 16, 26); peak(92, 18, 20); peak(136, 16, 28); peak(172, 24, 22); b.base(1);
   for (const x of [10, 57, 100, 143, 182]) b.set(x, b.top(x) + 7, T.BEDROCK);
-  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(35, 25, 3, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
+  b.begin(4).foe('guard', 15).sign(19, 'Cable cars: board, ride, shoot').plat(26, 24, 4, 32, 25, 0.8, 'cable').rect(34, 25, 5, 1, T.CONCRETE).rect(35, 26, 3, 2, T.BEDROCK).plat(40, 25, 4, 47, 26, 0.8, 'cable').foe('drone', 42, 16);
   b.foe('guard', 56, 26).cap(59, 26).cp(53, 26).plat(68, 26, 4, 78, 22, 0.8, 'cable').plat(84, 22, 4, 90, 20, 0.8, 'cable').rect(80, 24, 3, 1, T.CONCRETE).rect(80, 25, 3, 2, T.BEDROCK).foe('drone', 80, 12);
   b.house(96, 20, 9, 1, { wall: T.CONCRETE, foe: ['shield'] }).foe('sniper', 100, 15).cap(98, 20).cp(94, 20).crate(107, '', 20);
-  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 118, 16).foe('drone', 129, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
+  b.plat(112, 20, 4, 133, 28, 1, 'cable').plat(124, 14, 3, 118, 28, 0.8, 'cable').foe('drone', 115, 13).foe('drone', 134, 16).foe('yeti', 146, 28).cp(139, 28).cap(150, 28);
   b.plat(154, 28, 4, 169, 22, 0.9, 'cable').foe('drone', 164, 14).foe('guard', 178, 22).foe('shield', 183, 22).spire(188, 22).end(192, 22);
+  // A lower shelf beneath the second car leads back to the first transfer.
+  b.rect(41, 30, 5, 1, T.CONCRETE).rect(43, 31, 1, 4, T.BEDROCK);
+  // Finish the landing below the third cable with a jump back to the transfer.
+  b.rect(78, 27, 2, 1, T.CONCRETE);
+  b.ladder(91, 20, 25).ladder(152, 28, 33);
   b.mods.wind = 0.35; b.mods.weather = 'snow';
   // Pylons to rest on under the long spans.
-  for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [120, 28, 5], [127, 30, 5], [156, 28, 6], [164, 25, 6]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
+  for (const [x, y, w] of [[71, 27, 7], [85, 23, 6], [119, 28, 7], [127, 30, 6], [155, 28, 8], [164, 25, 7]]) b.rect(x, y, w, 1, T.CONCRETE).rect(x + (w >> 1), y + 1, 1, 5, T.BEDROCK);
+  for (const [x,y] of [[121,28],[129,30],[158,28],[166,25]]) b.rect(x,y,2,1,T.BEDROCK);
   b.tower(8, 24, 8, 'temp').tower(143, 28, 9, 'guard').tank(180, 22);
   return b;
 }
@@ -392,6 +406,7 @@ function m26(): Builder {
   const b = arena(126, 86, 28, 'mother', T.DIRT, T.FLESH);
   b.ents[0].x = 43; b.plank(14, 22, 10).plank(62, 22, 10).plank(22, 17, 8).plank(56, 17, 8).rect(26, 27, 2, 1, T.ACID).rect(58, 27, 2, 1, T.ACID);
   b.crate(9, 'flame').crate(76, 'flame').cap(18, 22).cap(67, 22).crate(26, 'jetpack', 17).crate(60, 'ammo', 17).foe('spitter', 30).foe('spitter', 56); b.mods.weather = 'spore';
+  b.sign(7,'Fire beats mould. Stay on dry ground.').cp(22,28).crate(24,'flame',28);
   b.crane(33, 28, 17, 9, 14, '', T.WOOD).crane(54, 28, 17, -9, 14, '', T.WOOD);
   return b;
 }
@@ -476,6 +491,8 @@ function m32(): Builder {
   let y = 86;
   for (let i = 0; y > 20; i++, y -= 7) { const L = i % 2 === 0; b.rect(L ? 2 : 30, y, 56, 1, i < 3 ? T.BEDROCK : i % 3 === 2 ? T.GRATE : T.CONCRETE).rect(L ? 57 : 31, y, 1, 5, T.BEDROCK); b.set(L ? 2 : 85, y, T.BEDROCK).ladder(L ? 56 : 32, y, i ? y + 6 : f - 1); if (i % 2) b.crate(L ? 20 : 66, '', y); if (i === 4 || i === 7) b.cp(44, y); b.foe(i % 3 === 0 ? 'enforcer' : i % 3 === 1 ? 'exo' : 'drone', L ? 24 : 62, y - (i % 3 === 2 ? 3 : 0)); }
   b.rect(20, 18, 48, 1, T.CONCRETE).set(20, 18, T.BEDROCK).set(67, 18, T.BEDROCK).end(44, 18); b.goal = 'boss'; b.after = { k: 'lava', d: 'up', at: 118, v: 0.36 };
+  // Last turn. The ladder carries on to the roof. If it breaks, the wall on its closed side still climbs.
+  b.rect(FINAL_CLIMB - 1, 18, 1, 5, T.BEDROCK).ladder(FINAL_CLIMB, 17, 22);
   b.load(39, 91).load(52, 91);
   return b;
 }

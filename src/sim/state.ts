@@ -6,7 +6,7 @@ export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 
 export interface Body { x: number; y: number; vx: number; vy: number; ground: boolean; plat: number }
 export interface Player extends Body {
   slot: number; homePerk:string; joined: number; on: boolean; bot: boolean; hero: string; start: string; perk: string; hat: number;
-  face: number; alive: boolean; out: boolean; lives: number; deadT: number; inv: number;
+  rideId:number; rideX:number; lastCause: string; face: number; alive: boolean; out: boolean; lives: number; deadT: number; inv: number;
   prev: number; coyote: number; buf: number; wall: number; climb: boolean; air: number; dashT: number;
   cool: number; spin: number; spec: number; melT: number; melD: number; shield: boolean; shieldT: number; armor: boolean;
   gun: string; ammo: number; jet: number; mech: number; over: number; cloak: number; rush: number; gx: number; gy: number; grap: number;
@@ -19,6 +19,7 @@ export interface Player extends Body {
   pending: number;
 }
 export interface Enemy extends Body {
+  wave?: boolean;
   id: number; k: string; hp: number; max: number; face: number; al: number; lost: number; cool: number; burst: number; t: number; st: number;
   froz: number; stun: number; burn: number; cloak: boolean; down: number; a: number; b: number; hurt: number; src: number;
   /** Panic ticks and direction, ticks left in the air after a throw, who threw it, and the carrier's slot plus one. */
@@ -30,15 +31,19 @@ export interface Enemy extends Body {
 }
 export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }
-export interface Prop { id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
+/** by is the player who set something off, for contracts. It is apart from own, which decides who a blast can hurt. */
+export interface Prop {
+  // Tile index of the foot of a crane. A pending cut lasts until the stability pass.
+  mastBase?: number; cutBy?: number;
+  crewTnt?: boolean; by?: number; id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
 /** cells is a flat, immutable list: x, y, tile, hp, ... */
 export interface Group {
   id: number; cells: number[]; off: number; vy: number; x0: number; x1: number; y0: number; y1: number;
   /** A toppling group turns towards tip (-1 or 1) by ang (1024 per turn) around the pixel px, py. tip 0 falls straight down. */
   tip: number; ang: number; av: number; px: number; py: number;
 }
-export interface Fire { x: number; y: number; l: number }
-export interface Blast { x: number; y: number; r: number; d: number; own: number; t: number }
+export interface Fire { x: number; y: number; l: number; by: number }
+export interface Blast { retired?: boolean; crewTnt?: boolean; by?: number; x: number; y: number; r: number; d: number; own: number; t: number }
 export interface Plat { id: number; x: number; y: number; w: number; ax: number; ay: number; bx: number; by: number; spd: number; dir: number; vx: number; vy: number; wait: number; k: string }
 export interface Ev { e: string; x: number; y: number; [k: string]: unknown }
 export interface Wave { t: number; k: string; n: number; x: number; y: number }
@@ -58,12 +63,14 @@ export interface State extends HasRng, Stats {
   rescuedIds: number[];
   // Completed results are replaced as a whole so rollback snapshots can share them.
   result: Finish | null;
-  job: import('../content/operations.ts').Job | null; homeRules: Rules; homeSeed:number; runTicks: number;
+  feats:number; cutTick:number; jobStart: number; job: import('../content/operations.ts').Job | null; homeRules: Rules; homeSeed:number; runTicks: number;
   tick: number; seed: number; mission: number; phase: 'hub' | 'cut' | 'play' | 'won' | 'lost'; pt: number;
   cutId: string; cutLine: number; cutT: number; cutThen: number;
   W: number; H: number; t: Uint8Array; hp: Uint8Array; bg: Uint8Array;
   players: Player[]; ents: Enemy[]; shots: Shot[]; picks: Pick[]; props: Prop[]; groups: Group[]; fires: Fire[]; blasts: Blast[]; plats: Plat[];
-  dq: number[]; regrow: number[];
+  // Ordinary stability checks carry a cell index. A crew cut also records who caused it.
+  // Entries are immutable so pending checks can be shared across rollback snapshots.
+  dq: (number | Readonly<{ cell: number; owner: number }>)[]; regrow: number[];
   goal: string; need: number; done: number; goalDone: boolean; timer: number; bossOn: boolean; outT: number;
   sx: number; sy: number; ex: number; ey: number; cp: number; cpx: number; cpy: number;
   chK: string; chD: string; chP: number; chV: number;
@@ -76,6 +83,8 @@ export interface State extends HasRng, Stats {
 export const emit = (s: State, e: string, x: number, y: number, extra: Record<string, unknown> = {}): void => { s.ev.push({ e, x, y, ...extra }); };
 
 /** Holds the whole simulation still for a moment. Limited, so chains of blasts never turn into a slide show. */
+// Session tick still identifies network frames. Only weekly schedules have a local origin.
+export const gameplayTick = (s:State):number => s.tick-s.jobStart;
 export const freeze = (s: State, n: number): void => { if (s.tick - s.stopAt >= 24) { s.stop = n; s.stopAt = s.tick; } };
 
 /** Timed hazards, warning signs and AI share the same clock, which pauses during hit freeze. */

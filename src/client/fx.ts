@@ -17,7 +17,20 @@ const RED = ['#c81e2c', '#e5383b', '#8e1420'], GOO = ['#9be04a', '#c8ff5a', '#5a
 interface Float { x: number; y: number; t: number; s: string; c: string; z?: number }
 interface Arc { x: number; y: number; x2: number; y2: number; t: number; c: string }
 const MATC: Record<number, string[]> = { 2: ['#8a8498', '#5a5468'], 3: ['#b0563e', '#7a3a2c'], 4: ['#aab4c8', '#66718e'], 6: ['#b07a44', '#7a5028'], 7: ['#c98f4e', '#7a5028'], 8: ['#c98f4e'], 9: ['#c98f4e', '#7a5028'], 10: ['#dff4ff', '#a4d8f4'], 11: ['#eac678', '#c9a45a'], 12: ['#dff4ff', '#9fdcf0'], 13: ['#d8362e', '#f6f3ea'], 14: ['#aab4c8'], 17: ['#4a5268'], 18: ['#4a5268'], 19: ['#e0609a', '#ffe9f2'], 20: ['#b0506e', '#7a2a48'], 21: ['#2e2836', '#5a4a78'], 23: ['#7a86a4'], 24: ['#a8aaba', '#6a6c7c'] };
+interface Motion { kx:number; ky:number; shake:number; rumble:number }
+const resting=():Motion=>({kx:0,ky:0,shake:0,rumble:0});
 export class Fx {
+  private splitMotion=Array.from({length:4},resting);
+  motion(slot=-1):Motion { return this.splitMotion[slot]??this; }
+  localEvent(e:Ev,s:State,view:import('./camera.ts').ViewOrigin,biome:string):void {
+    if(view.slot<0)return this.event(e,s,view.x,view.y,biome);
+    // Debris exists once in world space. Impulses belong to the closest camera.
+    const {kx,ky,shake,rumble}=this;
+    Object.assign(this,this.motion(view.slot));
+    this.event(e,s,view.x,view.y,biome);
+    this.splitMotion[view.slot]={kx:this.kx,ky:this.ky,shake:this.shake,rumble:this.rumble};
+    Object.assign(this,{kx,ky,shake,rumble});
+  }
   bits: Bit[] = []; booms: Boom[] = []; floats: Float[] = []; arcs: Arc[] = []; slashes: { x: number; y: number; t: number; d: number; v: number }[] = []; rings: { x: number; y: number; t: number; r: number; c: string }[] = [];
   bodies: Body[] = []; kx = 0; ky = 0;
   /** Blood and soot, keyed by the tile they sit on. They vanish with it. */
@@ -25,7 +38,7 @@ export class Fx {
   shake = 0; flash = 0; banner = ''; bannerT = 0; sub = ''; quality = 1; shakeScale = 1; rumble = 0;
   add(x: number, y: number, vx: number, vy: number, l: number, c: string, z = 2, g = 0.18, b = true, s = ''): void { if (this.bits.length > 1100 * this.quality) this.bits.splice(0, 40); this.bits.push({ x, y, vx, vy, l, m: l, c, z, g, b, s, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4 }); }
   burst(x: number, y: number, n: number, v: number, c: string[], z = 2, l = 40, up = 0): void { n = Math.ceil(n * this.quality); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = v * (0.3 + Math.random() * 0.7); this.add(x, y, Math.cos(a) * q, Math.sin(a) * q - up, l * (0.5 + Math.random() * 0.6), c[(Math.random() * c.length) | 0], z * (0.6 + Math.random() * 0.8)); } }
-  clear(): void { this.bits = []; this.booms = []; this.bodies = []; this.stains.clear(); this.soot.clear(); this.arcs = []; this.rings = []; this.floats = []; this.kx = this.ky = 0; }
+  clear(): void { this.splitMotion=Array.from({length:4},resting); Object.assign(this,resting()); this.bits = []; this.booms = []; this.bodies = []; this.stains.clear(); this.soot.clear(); this.arcs = []; this.rings = []; this.floats = []; this.kx = this.ky = 0; }
   /** Directional camera punch, against the direction of the blow. */
   punch(x: number, y: number, d: number): void { const k = Math.max(0, 1 - d / 420); this.kx = Math.max(-9, Math.min(9, this.kx + x * k)); this.ky = Math.max(-9, Math.min(9, this.ky + y * k)); }
   /** Thick smoke that hangs around after something large. */
@@ -128,6 +141,7 @@ export class Fx {
   big2(x: number, y: number, s: string, c: string): void { this.floats.push({ x, y, t: 0, s, c, z: 2 }); }
   big(a: string, b: string): void { this.banner = a; this.sub = b; this.bannerT = 150; }
   update(s: State): void {
+    for(const m of this.splitMotion){m.shake*=0.86;m.kx*=0.78;m.ky*=0.78;m.rumble*=0.85;}
     this.shake *= 0.86; this.kx *= 0.78; this.ky *= 0.78; this.flash *= 0.84; this.rumble *= 0.85; if (this.bannerT > 0) this.bannerT--;
     let n = 0; for (const p of this.bits) { p.l--; if (p.l <= 0) continue; p.vy += p.g; p.vx *= p.s === 'paper' ? 0.95 : 0.99; if (p.s === 'paper') { p.vy = Math.min(p.vy, 0.9); p.vx += Math.sin(p.l * 0.13 + p.r) * 0.09; } p.r += p.vr; const nx = p.x + p.vx, ny = p.y + p.vy; if (p.b && solidPx(s, nx, ny)) { if (p.s === 'blood') { this.stain(s, nx, ny, p.c, Math.round(p.z)); p.l = 0; continue; } if (solidPx(s, p.x, ny)) { p.vy *= -0.35; p.vx *= 0.7; p.vr *= 0.5; } else p.vx *= -0.5; } else { p.x = nx; p.y = ny; } this.bits[n++] = p; } this.bits.length = n;
     for (const b of this.bodies) {

@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Boss behaviour: a movement mode plus a cycle of attacks per phase.
 import { TS, approach, clamp, icos, isin, rnd, sign } from './math.ts';
 import { emit, type Enemy, type Player, type State } from './state.ts';
@@ -31,13 +32,13 @@ export function stepBoss(s: State, e: Enemy, d: EnemyDef, p: Player): void {
     if (e.a === 0) e.vx = approach(e.vx, Math.abs(dx) > 70 ? dir * d.spd * fast : 0, 0.05); else if (act !== 'charge' && e.ground) e.vx = approach(e.vx, 0, 0.1);
     e.vy = Math.min(e.vy + 0.29 * s.mods.grav, 7);
     if (e.x + e.vx < e.src - REACH || e.x + e.vx > e.src + REACH) e.vx = 0;
-    if (s.tick % 6 === 0 && (e.vx || e.vy > 1)) chew(s, e, d);
+    if (gameplayTick(s) % 6 === 0 && (e.vx || e.vy > 1)) chew(s, e, d);
     const fall = e.vy, hit = moveBody(s, e, d.w, d.h);
     if (hit & HIT.DOWN && fall > 4) { emit(s, 'quake', e.x, e.y); for (const f of [-1, 1]) for (let i = 0; i < 1 + ph; i++) shoot(s, 'ewave', e.x + f * d.w * 0.4, e.y - 6, f * (3.6 + i), 0, -1); }
     if (hit & (HIT.L | HIT.R) && e.a === 2 && act === 'charge') { emit(s, 'quake', e.x, e.y); e.t = Math.min(e.t, 1); }
     if (e.y > s.H * TS + 60) { e.y = e.b; e.x = e.src; e.vy = 0; }
   } else if (d.move === 'fly' || d.move === 'hover') {
-    const sway = isin(s.tick * (d.move === 'fly' ? 5 : 3)), tx = act === 'bombs' && e.a === 2 ? e.src + isin((TIME.bombs - e.t) * 9) * 170 : clamp(p.x - dir * 90, e.src - REACH, e.src + REACH);
+    const sway = isin(gameplayTick(s) * (d.move === 'fly' ? 5 : 3)), tx = act === 'bombs' && e.a === 2 ? e.src + isin((TIME.bombs - e.t) * 9) * 170 : clamp(p.x - dir * 90, e.src - REACH, e.src + REACH);
     e.x += clamp((tx - e.x) * 0.03, -d.spd * 2.2, d.spd * 2.2); // Swoops to the hero's height between bombing runs, so horizontal fire can reach it.
     const low = act === 'bombs' || (act === 'laser' && e.a === 2) ? e.b : clamp(p.y - 2, e.b, e.b + 292);
     e.y = approach(e.y, low + sway * 14, 1.3);

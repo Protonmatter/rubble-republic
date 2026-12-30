@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
 import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
@@ -36,9 +37,13 @@ function rescue(s: State, p: Player, o: Prop): void {
   }
 }
 
-const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type: 'crush' | 'shock', dmg = 99, own = -1): void => {
+const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type: 'crush' | 'shock', dmg = 99, own = -1, crewTnt=false): void => {
   for (const p of s.players) if (p.on && p.alive && p.x + pw(p) / 2 > x0 && p.x - pw(p) / 2 < x1 && p.y > y0 && p.y - ph(p) < y1) hitPlayer(s, p, type, 0);
-  for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss && e.hp > 0 && e.x + d.w / 2 > x0 && e.x - d.w / 2 < x1 && e.y > y0 && e.y - d.h < y1) hurtEnemy(s, e, dmg, type, own >= 0 && own < 4 ? own : -1, 0); }
+  for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss && e.hp > 0 && e.x + d.w / 2 > x0 && e.x - d.w / 2 < x1 && e.y > y0 && e.y - d.h < y1) {
+    const hp=e.hp;
+    hurtEnemy(s, e, dmg, type, own >= 0 && own < 4 ? own : -1, 0);
+    if(crewTnt && e.wave && e.hp < hp)s.contract=true;
+  } }
 };
 
 export function stepProps(s: State): void {
@@ -75,8 +80,12 @@ export function stepProps(s: State): void {
         const v = o.vy; fall(s, o, 0.4);
         if (o.on) { const e = s.ents.find((q) => q.hp > 0 && Math.abs(q.x - o.x) < 14 && Math.abs(q.y - o.y) < 20); if (e || (Math.abs(o.vx) < 0.6 && o.ground)) o.hp = 0; }
         if (o.ground && v > 6) o.hp = 0;
-        for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 14 && Math.abs(f.y * TS + 8 - o.y + 8) < 18 && s.tick % 40 === 0) o.hp = 0;
-        if (o.hp <= 0) s.blasts.push({ x: o.x, y: o.y - 8, r: 48, d: 13, own: 8, t: 7 });
+        // Once a shot or impact has destroyed the barrel, fire cannot claim it.
+        if (o.hp > 0 && gameplayTick(s) % 40 === 0) {
+          const fire = s.fires.find(f => Math.abs(f.x * TS + 8 - o.x) < 14 && Math.abs(f.y * TS + 8 - o.y + 8) < 18);
+          if (fire) { o.hp = 0; o.by = fire.by; }
+        }
+        if (o.hp <= 0) s.blasts.push({ x: o.x, y: o.y - 8, r: 48, d: 13, own: 8, by: o.by ?? -1, t: 7 });
         break;
       }
       case 'gas': {
@@ -84,8 +93,8 @@ export function stepProps(s: State): void {
         o.t--; o.vx = clamp(o.vx + (o.vx >= 0 ? 0.16 : -0.16) + (rnd(s) - 0.5) * 0.7, -6, 6); o.vy = clamp(o.vy - 0.12 + (rnd(s) - 0.5) * 0.9, -5, 3);
         if (o.t === 69) { o.vx = rnd(s) < 0.5 ? -2 : 2; o.vy = -2.5; }
         const ox = o.vx; o.x += o.vx; o.y += o.vy;
-        if (s.tick % 2 === 0) emit(s, 'jet', o.x - ox, o.y - 6);
-        if (o.t <= 0 || solidPx(s, o.x, o.y - 6)) { o.hp = 0; s.blasts.push({ x: o.x, y: o.y - 6, r: 44, d: 12, own: 8, t: 1 }); }
+        if (gameplayTick(s) % 2 === 0) emit(s, 'jet', o.x - ox, o.y - 6);
+        if (o.t <= 0 || solidPx(s, o.x, o.y - 6)) { o.hp = 0; s.blasts.push({ x: o.x, y: o.y - 6, r: 44, d: 12, own: 8, by: o.by ?? -1, t: 1 }); }
         break;
       }
       case 'crate': if (o.hp <= 0) { drop(s, o.s || lootFor(s), o.x, o.y - 8); emit(s, 'crate', o.x, o.y - 8); } else fall(s, o); break;
@@ -115,7 +124,7 @@ export function stepProps(s: State): void {
       case 'icicle': if (!o.on) { if (s.players.some((p) => p.on && p.alive && Math.abs(p.x - o.x) < 16 && p.y > o.y && p.y - o.y < 220)) { o.on = true; o.t = 14; emit(s, 'crack', o.x, o.y); } } else if (--o.t <= 0) { o.vy = Math.min(o.vy + 0.3, 7); o.y += o.vy; killBox(s, o.x - 4, o.y - 14, o.x + 4, o.y, 'crush', 6); if (solidPx(s, o.x, o.y)) { o.hp = 0; damageTile(s, Math.floor(o.x / TS), Math.floor(o.y / TS), 1, 'crush', -1); emit(s, 'brk', o.x, o.y - 6, { m: T.ICE }); } } if (o.y > s.H * TS) o.hp = 0; break;
       case 'vent': {
         o.on = hazardPhase(s, o) < o.n * 0.45;
-        if (o.on) { for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - o.x) < 14 && p.y <= o.y + 2 && p.y > o.y - o.h) { p.vy = Math.max(-6.4, p.vy - 1.1); p.air = 0; } if (s.tick % 4 === 0) emit(s, 'gust', o.x, o.y - 4, { h: o.h }); }
+        if (o.on) { for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - o.x) < 14 && p.y <= o.y + 2 && p.y > o.y - o.h) { p.vy = Math.max(-6.4, p.vy - 1.1); p.air = 0; } if (gameplayTick(s) % 4 === 0) emit(s, 'gust', o.x, o.y - 4, { h: o.h }); }
         break;
       }
       case 'cart': cart(s, o); break;
@@ -143,16 +152,16 @@ function topple(s: State, o: Prop): void {
 function load(s: State, o: Prop): void {
   if (!o.on) { if (!o.ground && o.t > 0 && !solidPx(s, o.x, o.y - o.h - o.t - 4)) { o.on = true; emit(s, 'snap', o.x, o.y - o.h - 6); } return; }
   o.vy = Math.min(o.vy + 0.34 * s.mods.grav, 8.5); o.y += o.vy;
-  if (o.vy > 1.5) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y + 3, 'crush', 14, o.n);
+  if (o.vy > 1.5) killBox(s, o.x - o.w / 2, o.y - o.h, o.x + o.w / 2, o.y + 3, 'crush', 14, o.n,o.crewTnt);
   if (o.vy > 1.5) for (const e of s.ents) { const d = ENEMIES[e.k]; if (d.boss && e.hurt <= 0 && Math.abs(e.x - o.x) < (d.w + o.w) / 2 && o.y > e.y - d.h && o.y - o.h < e.y) { hurtEnemy(s, e, 22, 'crush', o.n >= 0 && o.n < 4 ? o.n : -1, 0); o.vy = Math.min(o.vy, 2); o.hp = 0; emit(s, 'crash', o.x, o.y - 10, { n: 18, v: 4 }); freeze(s, 4); return; } }
-  for (const q of s.props) if (q !== o && q.hp > 0 && Math.abs(q.x - o.x) < (q.w + o.w) / 2 && q.y > o.y - o.h && q.y - q.h < o.y) hitProp(s, q, 20, o.n);
+  for (const q of s.props) if (q !== o && q.hp > 0 && Math.abs(q.x - o.x) < (q.w + o.w) / 2 && q.y > o.y - o.h && q.y - q.h < o.y) hitProp(s, q, 20, o.n, 1, o.by ?? -1);
   const ty = Math.floor((o.y + 1) / TS), a = Math.floor((o.x - o.w / 2 + 2) / TS), b = Math.floor((o.x + o.w / 2 - 2) / TS);
   let hard = false, hit = false;
-  for (let x = a; x <= b; x++) if (solidPx(s, x * TS + 8, ty * TS + 2)) { hit = true; if (!damageTile(s, x, ty, 5, 'crush', o.n)) hard = true; }
+  for (let x = a; x <= b; x++) if (solidPx(s, x * TS + 8, ty * TS + 2)) { hit = true; if (!damageTile(s, x, ty, 5, 'crush', o.by ?? -1)) hard = true; }
   if (hit) { emit(s, 'land', o.x, o.y, { n: 24, v: o.vy }); o.vy *= hard ? 0 : 0.7; }
   if (hard || (hit && o.vy < 2.6)) {
     o.hp = 0; emit(s, 'crash', o.x, o.y - 10, { n: 18, v: 4 }); scare(s, o.x, o.y, 150, 110); freeze(s, 3);
-    if (o.s === 'tnt') s.blasts.push({ x: o.x, y: o.y - 10, r: 62, d: 15, own: 8, t: 2 });
+    if (o.s === 'tnt') s.blasts.push({ x: o.x, y: o.y - 10, r: 62, d: 15, own: 8, by: o.by ?? -1, t: 2, crewTnt:!!o.crewTnt });
     else s.blasts.push({ x: o.x, y: o.y - 6, r: 30, d: 7, own: 9, t: 1 });
   }
   if (o.y > s.H * TS + 60) o.hp = 0;
@@ -160,13 +169,13 @@ function load(s: State, o: Prop): void {
 /** Fuel tank: burns for a moment, then takes the room with it. */
 function tank(s: State, o: Prop): void {
   const v = o.vy; body(s, o, Math.min(o.w, 26), 26);
-  if (!o.on) { if (v > 6 && o.ground) hitProp(s, o, 99, 8); else if (s.tick % 40 === 0) for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 24 && Math.abs(f.y * TS + 8 - o.y + 12) < 26) { hitProp(s, o, 99, 8); break; } if (o.y > s.H * TS + 60) o.hp = 0; return; }
-  if (s.tick % 3 === 0) emit(s, 'jet', o.x + (rnd(s) - 0.5) * 20, o.y - 24);
+  if (!o.on) { if (v > 6 && o.ground) hitProp(s, o, 99, 8); else if (gameplayTick(s) % 40 === 0) for (const f of s.fires) if (Math.abs(f.x * TS + 8 - o.x) < 24 && Math.abs(f.y * TS + 8 - o.y + 12) < 26) { hitProp(s, o, 99, 8, 1, f.by); break; } if (o.y > s.H * TS + 60) o.hp = 0; return; }
+  if (gameplayTick(s) % 3 === 0) emit(s, 'jet', o.x + (s.job?.mode === 'weekly' ? (gameplayTick(s) * 7 + o.id) % 20 - 10 : (rnd(s) - 0.5) * 20), o.y - 24);
   if (--o.t > 0) return;
   o.hp = 0; scare(s, o.x, o.y, 230, 150);
-  s.blasts.push({ x: o.x, y: o.y - 12, r: 72, d: 17, own: 8, t: 1 });
+  s.blasts.push({ x: o.x, y: o.y - 12, r: 72, d: 17, own: 8, by: o.by ?? -1, t: 1 });
   for (let i = 0; i < 3; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 90, y: o.y - 10 - rnd(s) * 50, r: 30, d: 6, own: 9, t: 7 + i * 6 });
-  for (let i = -3; i <= 3; i++) ignite(s, Math.floor(o.x / TS) + i, Math.floor((o.y - 4) / TS));
+  for (let i = -3; i <= 3; i++) ignite(s, Math.floor(o.x / TS) + i, Math.floor((o.y - 4) / TS), o.by);
 }
 /** A bundle of pipes. Once loose it flattens enemies, never the crew. */
 function roller(s: State, o: Prop): void {
@@ -197,12 +206,12 @@ function cart(s: State, o: Prop): void {
   o.vx = approach(o.vx, p && !foe ? 0.85 : 0, 0.05);
   o.on = !!p && !foe;
   const v = o.vx, x0 = o.x;
-  if (o.ground) { o.t = Math.max(0, o.t); if (tileAt(s, Math.floor(o.x / TS), Math.floor((o.y + 2) / TS)) !== T.AIR && s.tick % 30 === 0) { s.cpx = o.x - 20; s.cpy = o.y; } }
+  if (o.ground) { o.t = Math.max(0, o.t); if (tileAt(s, Math.floor(o.x / TS), Math.floor((o.y + 2) / TS)) !== T.AIR && gameplayTick(s) % 30 === 0) { s.cpx = o.x - 20; s.cpy = o.y; } }
   body(s, o, 26, 15);
   if (o.on && v > 0 && Math.abs(o.x - x0) < 0.01 && o.ground) {
     // Climb one tile, or grind through soft tiles.
     const y = Math.floor((o.y - 2) / TS), x = Math.floor((o.x + 16) / TS);
-    if (!solidPx(s, o.x + 16, o.y - TS - 2) && !solidPx(s, o.x, o.y - TS - 12)) { o.y -= TS + 0.01; o.x += 1.2; o.vx = 0.6; } else if (s.tick % 14 === 0) for (let q = Math.floor((o.x - 14) / TS); q <= x; q++) for (let r = 0; r < 3; r++) damageTile(s, q, y - r, 2, 'crush', -1); // Also grinds debris that landed on it.
+    if (!solidPx(s, o.x + 16, o.y - TS - 2) && !solidPx(s, o.x, o.y - TS - 12)) { o.y -= TS + 0.01; o.x += 1.2; o.vx = 0.6; } else if (gameplayTick(s) % 14 === 0) for (let q = Math.floor((o.x - 14) / TS); q <= x; q++) for (let r = 0; r < 3; r++) damageTile(s, q, y - r, 2, 'crush', -1); // Also grinds debris that landed on it.
   }
   if (o.y > s.H * TS + 20) { o.x = s.cpx; o.y = s.cpy - 4; o.vy = 0; }
   if (o.x >= o.n && !s.goalDone) { s.done = s.need; emit(s, 'planted', o.x, o.y - 10); }

@@ -1,6 +1,6 @@
 // World renderer. Reads state, never writes it.
 import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.ts';
-import { splitSlots } from './camera.ts';
+import { snapOrigin, splitSlots } from './camera.ts';
 import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
 import { GAIT, RISE, SLOT_COLOR } from './theme.ts';
@@ -10,7 +10,7 @@ import { MATS, SOLID, T } from '../sim/tiles.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HATS, HERO } from '../content/heroes.ts';
 import { SHOTS, WEAPONS } from '../content/weapons.ts';
-import { META, REGIONS, unlockedTo, heroesFor } from '../content/campaign.ts';
+import { FINAL_CLIMB, META, REGIONS, unlockedTo, heroesFor } from '../content/campaign.ts';
 import { RULES } from '../sim/players.ts';
 import { bossPhase } from '../sim/bosses.ts';
 const TS = 16, CH = 16, M = 8, sign = Math.sign;
@@ -23,6 +23,12 @@ const OUTSIDE: Record<string, string[]> = { jungle: ['grass', 'fern', 'grass', '
 const CLOSE = 0.75, LOAD: Record<string, number> = { tnt: 1, stone: 2, sac: 3 };
 interface Chunk { solid: HTMLCanvasElement; sum: number; used: number }
 
+const SUPPORTS: Record<number,[number,number,string][]>={
+  1:[[27,21,'CUT']],
+  2:[[16,29,'BOTH'],[20,29,''],[33,26,'ONE'],[84,29,'ONE'],[120,24,'ONE']],
+  5:[[173,16,'RACE'],[177,16,'']],
+  13:[[201,25,'DROP'],[203,25,'']],
+};
 export class Renderer {
   cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
   lamp=false;
@@ -30,7 +36,6 @@ export class Renderer {
   mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
   private lead = 0; private rise = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>(); private flips = new Map<number, number>();
-  private composite = mk(640,360);
   views:number[]=[];
 
   biome = 'hub'; a = 1; low = false;
@@ -54,21 +59,32 @@ export class Renderer {
     const close = s.mission && !(s.bossOn && !s.goalDone) && !this.views.length ? CLOSE : 1; let x = this.cx, y = this.cy, z = close;
     if (who.length) { const xs = who.map((p) => p.x), ys = who.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); x = (x0 + x1) / 2; y = (y0 + y1) / 2 - 18; if (who.length === 1) { this.lead += (who[0].face * 52 + who[0].vx * 12 - this.lead) * 0.09; x += this.lead; } if (who.length === 1 || y1 - y0 < 40) { const q = who[0]; let deep = 0; for (let j = 1; j < 9; j++) if (solidPx(s, q.x - 24, q.y + j * TS) && solidPx(s, q.x + 40 * q.face, q.y + j * TS)) deep++; this.rise += ((q.ground ? deep * 4.5 : q.vy > 4 ? 0 : this.rise) - this.rise) * 0.05; y -= this.rise; } const need = Math.max((x1 - x0 + 140) / 640, (y1 - y0 + 120) / 360); z = need > 1.3 ? 1.6 : need > 1 ? 1.3 : need > close ? 1 : close; }
     if (who.length === 1 && s.bossOn && !s.goalDone) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b) { x = x * 0.7 + b.x * 0.3; y = Math.min(y, y * 0.8 + (b.y - 30) * 0.2); } }
-    if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
+    // Split cameras are already framed on one player. A shared zoom would render
+    // the distance between teammates separately in every panel, then crop it off.
+    if (this.views.length) this.setZoom(1);
+    else if (z > this.zoom || (z < this.zoom && s.tick % 90 === 0)) this.setZoom(z);
     const W = s.W * TS, H = s.H * TS; x = W < this.vw ? W / 2 : Math.max(this.vw / 2, Math.min(W - this.vw / 2, x)); y = Math.min(H - this.vh / 2, Math.max(this.vh / 2 - 60, y));
     if (this.snap || Math.abs(x-this.cx)>115 || Math.abs(y-this.cy)>90) { this.cx = x; this.cy = y; this.snap = false; } else { this.cx += (x - this.cx) * 0.11; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.2 : 0.1); }
   }
 
   draw(s: State, slots: number[], alpha: number): void {
     if(!this.views.length) return this.view(s,slots,alpha);
-    const [canvas,c]=this.composite;
+    const c=this.c;
     c.fillStyle='#17111f'; c.fillRect(0,0,640,360);
-    const h=this.views.length===2?360:180, width=h===360?320:640;
+    const h=this.views.length===2?360:180;
     this.views.forEach((slot,i)=>{
       if(i) this.frame--;
       const p=s.players[slot], x=(i%2)*320, y=(i>>1)*h;
+      // Keep the exact half-scale pixel grid and a one-pixel gutter.
+      c.save();
+      c.beginPath();
+      c.rect(x+1,y+1,318,h-2);
+      c.clip();
+      c.translate(x+160,y+h/2);
+      c.scale(h/360,h/360);
+      c.translate(-320,-180);
       this.view(s,[slot],alpha,p);
-      c.drawImage(this.cv,Math.floor((this.vw-width)/2),Math.floor((this.vh-360)/2),width,360,x+1,y+1,318,h-2);
+      c.restore();
       c.fillStyle=SLOT_COLOR[slot]; c.fillRect(x+1,y+h-3,318,2);
       text(c,'P'+(slot+1),x+12,y+h-17,SLOT_COLOR[slot]);
     });
@@ -76,19 +92,42 @@ export class Renderer {
       text(c,'CREW SPLIT',480,253,'#ffb13d',2,0.5);
       text(c,'Move closer to share a view',480,280,'#fff3e0',1,0.5);
     }
-    this.c.drawImage(canvas,0,0,this.vw,this.vh);
   }
   private view(s:State,slots:number[],alpha:number,focus?:Player):void {
     const c = this.c, f = ++this.frame; this.a = alpha;
-    const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = this.fx.shake * this.fx.shakeScale;
-    const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + this.fx.kx * this.fx.shakeScale), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + this.fx.ky * this.fx.shakeScale);
+    const motion=this.fx.motion(focus?.slot);
+    const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = motion.shake * this.fx.shakeScale;
+    const panel = this.views.length > 2 ? 0.5 : 1;
+    const ox = snapOrigin(Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), panel), oy = snapOrigin(Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale), panel);
     this.back(s, ox, oy);
     this.tiles(s, ox, oy);
+    const marks=SUPPORTS[s.mission];
+    if(marks) for(const [tx,ty,label] of marks){
+      const x=tx*16+8-ox,y=ty*16-oy;
+      if(x<0||x>this.vw||!s.t[ty*s.W+tx])continue;
+      c.fillStyle='#211929';c.fillRect(x-7,y+2,14,12);
+      c.fillStyle='#ffbf42';
+      for(let i=0;i<3;i++) c.fillRect(x-5+i*4,y+4,2,8);
+      if(label){
+        c.fillStyle='#211929';c.fillRect(x-label.length*3-3,y-15,label.length*6+6,11);
+        text(c,label,x,y-13,'#ffe14a',1,.5);
+      }
+    }
     if(!s.mission) this.workshops(ox,oy,f);
     this.liquids(s, ox, oy, f);
+    if(s.mission===32 && s.goalDone){
+      const x=FINAL_CLIMB*16+8-ox,y=22*16-oy-((s.tick>>3)%4);
+      c.fillStyle='#17111f';c.fillRect(x-14,y-13,28,12);text(c,'UP',x,y-11,'#ffe14a',1,.5);
+      for(let i=0;i<5;i++){c.fillStyle='#ffe14a';c.fillRect(x-i,y+i,i*2+1,1);}
+    }
     this.fx.under(c, s, ox, oy, this.vw, this.vh);
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
-    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') { c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
+    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') {
+      for (const [tx,ty] of [[p.ax,p.ay],[p.bx,p.by]]) {
+        c.fillStyle='#17111f';c.fillRect(tx-ox-10,ty-oy-2,20,4);
+        c.fillStyle='#ffe14a';for(let n=-8;n<10;n+=6)c.fillRect(tx-ox+n,ty-oy-1,4,2);
+      }
+      c.strokeStyle = '#17111f'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.ax - ox, p.ay - oy - 40); c.lineTo(p.bx - ox, p.by - oy - 40); c.stroke(); spr(c, 'o/car/0', x - ox - 36, y - oy - 34); } else { for (let i = 0; i < p.w / 16; i++) spr(c, 'o/lift/0', x - p.w / 2 + i * 16 - ox, y - oy); if (p.k === 'rise') { c.fillStyle = '#17111f'; c.fillRect(Math.round(x - p.w / 2 + 10 - ox), 0, 2, Math.round(y - oy)); c.fillRect(Math.round(x + p.w / 2 - 12 - ox), 0, 2, Math.round(y - oy)); } } }
     for (const q of s.picks) this.pick(q, ox, oy, f);
     for (const e of s.ents) this.enemy(s, e, ox, oy, f);
     for (const p of s.players) if (p.on && p.alive && !p.out) this.player(s, p, ox, oy, f, slots);
@@ -129,7 +168,7 @@ export class Renderer {
   }
   back(s: State | null, ox: number, oy: number, biome = this.biome): void {
     const c = this.c, h = s ? s.H * TS : 360, low = s ? Math.max(-40, Math.min(40, (h - this.vh - oy) * 0.08)) : 0;
-    for (let l = 0; l < 4; l++) { const im = bg(biome, l); if (!im) continue; const p = [0, 0.12, 0.26, 0.44][l], w = 640 * this.zoom, x = -(((ox * p) % w) + w) % w, y = l ? low * p * 3 : 0; for (let i = 0; i < 2; i++) c.drawImage(im, Math.round(x + i * w), Math.round(y), w + 1, this.vh + (l ? 40 : 1)); }
+    for (let l = 0; l < 4; l++) { const im = bg(biome, l); if (!im) continue; const p = [0, 0.12, 0.26, 0.44][l], w = 640 * this.zoom, x = -(((ox * p) % w) + w) % w, y = l ? low * p * 3 : 0; for (let i = 0; i < 2; i++) c.drawImage(im, snapOrigin(Math.round(x + i * w), s && this.views.length > 2 ? 0.5 : 1), Math.round(y), w + 1, this.vh + (l ? 40 : 1)); }
   }
   private workshops(ox:number,oy:number,f:number):void {
     const c=this.c;
@@ -255,6 +294,14 @@ export class Renderer {
       if(e.a===1) {
         const attacks=d.attacks![bossPhase(e,d)], act=attacks[e.st%attacks.length];
         const danger=act==='charge'||act==='laser';
+        if(e.k==='rainmaker' && act==='volley'){
+          const target=s.players.filter(p=>p.on&&p.alive&&!p.out).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
+          if(target)for(const offset of [-40,0,40]){
+            const sx=X+e.face*d.w*.4,sy=Y-d.h*.55;
+            c.fillStyle='#ffe14a';
+            for(let i=1;i<10;i++)c.fillRect(Math.round(sx+(target.x-ox-sx)*i/10),Math.round(sy+(target.y-oy-8+offset-sy)*i/10),3,2);
+          }
+        }
         if(danger) { c.fillStyle='#ff4060';for(let dx=44;dx<380;dx+=14) c.fillRect(X+dx*e.face,Y-d.h/2,8,2); }
         text(c,act.toUpperCase()+' !',X,Y-d.h-22,danger?'#ff7568':'#ffe14a',1,0.5);
       }
@@ -301,9 +348,11 @@ export class Renderer {
           c.fillStyle='#ffd23f';for(let j=0;j<10;j++) c.fillRect(X+dx-7+j,Y-4-j,6,2);
         }
         break;
-      case 'cap': put(`o/cap/${(f >> 4) & 1}`); if ((f >> 5) % 3 === 0) text(c, 'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
+      case 'cap': put(`o/cap/${(f >> 4) & 1}`); if (o.t>0 || (f >> 5) % 3 === 0) text(c, o.t>0?'HOLD':'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
       case 'cp': put(`o/cp/${o.on ? 1 : 0}`); break;
-      case 'load': { const v = LOAD[o.s] ?? 0, sway = o.on ? 0 : Math.round(Math.sin(f * 0.03 + o.id) * 1.4); if (!o.on) { c.fillStyle = '#17111f'; c.fillRect(X - 1, Y - o.h - o.t, 3, o.t + 2); c.fillStyle = '#c8b48a'; c.fillRect(X, Y - o.h - o.t, 1, o.t + 2); } spr(c, `o/load/${v}`, X - 16 + sway, Y - 25); break; }
+      case 'load': { const v = LOAD[o.s] ?? 0, sway = o.on ? 0 : Math.round(Math.sin(f * 0.03 + o.id) * 1.4); if (!o.on) { c.fillStyle = '#17111f'; c.fillRect(X - 1, Y - o.h - o.t, 3, o.t + 2); c.fillStyle = '#c8b48a'; c.fillRect(X, Y - o.h - o.t, 1, o.t + 2); } spr(c, `o/load/${v}`, X - 16 + sway, Y - 25);
+        if (!o.on && !s.contract && (!s.job || s.job.mode==='weekly') && s.mission===10) text(c,'TNT',X,Y-16,'#ffd23f',1,.5);
+        break; }
       case 'tank': { const j = o.on ? (f & 1) * 2 - 1 : 0; spr(c, `o/tank/${o.on && (f >> 2) & 1 ? 1 : 0}`, X - 18 + j, Y - 33); break; }
       case 'roller': if (o.on) sprAt(c, 'o/roller/0', X, Y - 11, x / 11); else put('o/roller/0'); break;
       case 'spire': if (o.on && o.t <= 1) {
@@ -312,6 +361,7 @@ export class Renderer {
       } put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
       case 'target': put(`o/${o.s || 'target'}/${(f >> 4) & 1}`); if (o.h && size(`o/${o.s}/0`)[0]) { text(c, 'v', X, Y - size(`o/${o.s}/0`)[1] - 14 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); break; } text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
       case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) {
+        if(s.mission===1 && o.x<12*16 && (p.shotT>0||!p.ground||!s.t[21*s.W+27]))break;
         const labels=this.labels(p.slot);
         this.bubble(o.s.replace(/\{(\w+)\}/g,(_,a:keyof Prompts)=>labels[a]??a), X, Y - 30);
       } } break;
@@ -320,7 +370,7 @@ export class Renderer {
       case 'icicle': spr(c, 'o/icicle/0', X - 6 + (o.on && o.t > 0 ? (f & 1) * 2 - 1 : 0), Y - 18); break;
       case 'vent': put(`o/vent/${o.on ? 1 : 0}`); break;
       case 'cart': put(`o/cart/${(Math.floor(o.x / 4)) & 1}`); if (!s.goalDone) { if (!o.on) text(c, 'WAITING', X, Y - 40, '#ffb13d', 1, 0.5); this.bar(X, Y - 32, o.x / o.n, '#7dff8a', 30); } break;
-      case 'ship': { const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, 'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
+      case 'ship': { const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, s.outT?'CREW ABOARD':'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
       case 'laser': { c.fillStyle = '#4a5268'; c.fillRect(X - 5, Y - o.h, 10, 5); c.fillRect(X - 5, Y - 5, 10, 5); const n = hazardPhase(s, o); if (o.on) { c.fillStyle = 'rgba(255,64,96,0.4)'; c.fillRect(X - 4, Y - o.h + 5, 8, o.h - 10); c.fillStyle = '#ffd1dc'; c.fillRect(X - 1, Y - o.h + 5, 2, o.h - 10); } else if (n > o.n - 24 && (f >> 1) % 2) { c.fillStyle = 'rgba(255,64,96,0.5)'; c.fillRect(X, Y - o.h + 5, 1, o.h - 10); } break; }
       case 'ray': if (o.on) { const w = o.w * (0.7 + 0.3 * Math.sin(f)); c.fillStyle = 'rgba(255,90,60,0.5)'; c.fillRect(X - w, 0, w * 2, this.vh); c.fillStyle = '#ffd08a'; c.fillRect(X - w / 2, 0, w, this.vh); c.fillStyle = '#fff'; c.fillRect(X - 2, 0, 4, this.vh); } else { c.fillStyle = `rgba(255,64,96,${(f >> 2) % 2 ? 0.55 : 0.2})`; c.fillRect(X - 1, 0, 2, this.vh); c.fillStyle = 'rgba(255,64,96,0.12)'; c.fillRect(X - o.w / 2, 0, o.w, this.vh); } break;
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;

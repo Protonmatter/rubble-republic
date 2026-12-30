@@ -7,9 +7,10 @@ import { ENEMIES } from '../content/enemies.ts';
 import { HERO, MELEE } from '../content/heroes.ts';
 import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
-import { medal } from './progress.ts';
+import { medal, presentedState } from './progress.ts';
+import { contractStatus,progressLabel } from '../content/contracts.ts';
 import { bonus, RUSH } from '../content/operations.ts';
-import { META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
+import { FINAL_CLIMB, META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
 import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
 type C2 = CanvasRenderingContext2D;
@@ -21,7 +22,9 @@ export interface HudInfo { views:number[];vw:number;keys:Prompts;slots: number[]
 export class Hud {
   c: C2; private intro = 0; private last = -1;
   private kits = new Map<number,{until:number;at:number;id:string;key:string;mel:string}>();
-  reset():void { this.kits.clear(); this.last=-1; }
+  private confirmed?:State;
+  confirm(s:State):void { this.confirmed=s; }
+  reset():void { this.confirmed=undefined; this.kits.clear(); this.last=-1; }
   showKit(slot:number,id:string,keys:Prompts,tick:number):void {
     this.kits.set(slot,{until:tick+150,at:tick,id,key:keys.spec,mel:keys.melee});
   }
@@ -51,7 +54,7 @@ export class Hud {
         c.save(); c.translate(320*(i%2),h.views.length>2?180*(i>>1):90);c.scale(.5,.5);
         this.arrow(s,{...h,slots:[slot]},f);c.restore();
       });
-      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,(s.contract?'DONE  ':'BONUS  ')+bonus(s.job,s.mission),320,28,s.contract?'#7dff8a':'#ffe9c0',1,.5);
+      if(!s.outT&&!s.bossOn&&this.intro<=0) text(c,contractStatus(s)+'  '+bonus(s.job,s.mission)+progressLabel(s),320,28,contractStatus(s)==='DONE'?'#7dff8a':'#ffe9c0',1,.5);
       const train=s.props.find(o=>o.k==='train'&&hazardPhase(s, o)>=o.n-70);
       if(train) text(c,train.vx>0?'TRAIN  >>>':'<<<  TRAIN',320,56,'#ff7568',2,.5);
       let row=0;
@@ -70,7 +73,21 @@ export class Hud {
     let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
     if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
     else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 24, (170 - this.intro) / 10 + 0.1); c.save(); c.translate(0, -58); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, 92, 640, 72); this.hazard(88, f); this.hazard(164, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
-    if (s.phase === 'won') this.tally(s, h);
+    if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
+      const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
+        s.mission===26?'Take the flame crate and move above the acid':
+        s.mission===19?'Wait on a striped landing for the next car':
+        s.mission===32&&s.goalDone?'Climb the marked ladder on the final turn':
+        s.mission===2?'One foot per billboard. Both feet for the bonus.':
+        s.goalDone?'Follow the arrow to board the ship':'Free a worker to recover a reserve';
+      c.fillStyle='rgba(23,17,31,.9)';c.fillRect(128,106,384,20);
+      text(c,hint,320,112,'#ffe14a',1,.5);
+    }
+    if (s.phase === 'won') {
+      const result=presentedState(s,this.confirmed);
+      if(result)this.tally(result,h);
+      else text(c,'CONFIRMING EXTRACTION',320,68,'#ffe14a',1,.5);
+    }
     if (s.players.some((p) => h.slots.includes(p.slot) && !p.alive && p.lives <= 0 && p.deadT <= 0) && s.phase === 'play') text(c, 'Out of lives. A teammate can free a captive to bring you back.', 320, 300, '#ffb13d', 1, 0.5);
     h.chat.slice(-4).forEach((q, i) => text(c, q.s, 8, 296 + i * 10, '#ffe9c0'));
     if (h.stalled) text(c, 'WAITING FOR A PLAYER', 320, 48, (f >> 4) % 2 ? '#ff4060' : '#ffd23f', 1, 0.5);
@@ -83,6 +100,11 @@ export class Hud {
       c.fillStyle = 'rgba(23,17,31,0.55)'; c.fillRect(x, y, 126, 38); c.fillStyle = col; c.fillRect(x, y, 3, 38);
       c.save(); c.translate(x + 6, y + (p.shotT>3?3:5)); c.scale(0.5, 0.5); spr(c, `p/${p.hero}`, 0, 0); c.restore(); if (!p.alive && s.phase !== 'hub') { c.fillStyle = 'rgba(23,17,31,0.7)'; c.fillRect(x + 5, y + 2, 32, 34); text(c, 'X', x + 21, y + 12, '#e5383b', 2, 0.5); }
       text(c, (h.names[i] || H.name).slice(0, 14), x + 40, y + 4, me ? '#fff3e0' : '#c8b8d0');
+      const stable=this.confirmed?.players[i];
+      if(me&&!p.alive&&stable?.lastCause&&!stable.alive&&stable.joined===p.joined&&this.confirmed?.mission===s.mission){
+        text(c,'DOWN / '+stable.lastCause.toUpperCase(),x+40,y+17,'#ff978d');
+        text(c,p.lives?'RESPAWNING':'RESCUE NEEDED',x+40,y+28,'#fff3e0');return;
+      }
       const n = Math.min(12, Math.max(maxSpec(p), p.spec)); for (let k = 0; k < n; k++) { c.fillStyle = k < p.spec ? '#ffd23f' : '#4a4058'; c.fillRect(x + 40 + k * 7, y + 15, 5, 7); if (k < p.spec) { c.fillStyle = '#fff3a0'; c.fillRect(x + 40 + k * 7, y + 15, 5, 1); } }
       if (s.mission > 0) { spr(c, 'i/life', x + 38, y + 22); text(c, `x${p.lives}`, x + 54, y + 27, '#fff3e0'); }
       let ix = x + 74; const chip = (icon: string, v: number) => { spr(c, icon, ix, y + 22); c.fillStyle = '#7dff8a'; c.fillRect(ix + 1, y + 36, Math.round(14 * Math.min(1, v)), 1); ix += 17; };
@@ -92,7 +114,8 @@ export class Hud {
   /** Points at the goal when it is off screen. */
   private arrow(s: State, h: HudInfo, f: number): void {
     const p = s.players.find((q) => h.slots.includes(q.slot) && q.alive && !q.out); if (!p) return;
-    const o = s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' || s.goal === 'hunt' ? s.ents.filter((e) => e.k === 'nest' || (s.goal === 'hunt' && e.mark)).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0] : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal==='demolition'&&(q.k==='booth'||q.s==='vip')) || (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
+    const finalTurn=s.mission===32 && s.goalDone && p.y>18*16+4 && p.y<=31*16;
+    const o = finalTurn ? {x:FINAL_CLIMB*16+8,y:18*16} : s.goalDone || s.goal === 'escape' ? { x: s.ex, y: s.ey } : s.goal === 'nests' || s.goal === 'hunt' ? s.ents.filter((e) => e.k === 'nest' || (s.goal === 'hunt' && e.mark)).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0] : s.goal === 'boss' ? s.ents.find((e) => ENEMIES[e.k].boss) : s.props.filter((q) => (s.goal==='demolition'&&(q.k==='booth'||q.s==='vip')) || (s.goal === 'plant' && q.k === 'spire' && !q.on) || (s.goal === 'targets' && q.k === 'target') || (s.goal === 'rescue' && q.s === 'vip') || (s.goal === 'keys' && q.k === 'key') || (s.goal === 'escort' && q.k === 'cart')).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y))[0];
     if (!o) return; const dx = o.x - p.x, dy = o.y - p.y; if (Math.abs(dx) < (h.views.length===2?130:h.vw*.44) && Math.abs(dy) < h.vw*.235) return; const a = Math.atan2(dy, dx), k = 1 + Math.sin(f * 0.12) * 0.03, x = 320 + Math.cos(a) * 292 * k, y = Math.max(70, Math.min(318, 190 + Math.sin(a) * 150 * k)), c = this.c;
     c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#17111f'; c.beginPath(); c.moveTo(13, 0); c.lineTo(-9, -11); c.lineTo(-5, 0); c.lineTo(-9, 11); c.fill(); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7); c.lineTo(-3, 0); c.lineTo(-6, 7); c.fill(); c.restore(); text(c, `${Math.round(Math.hypot(dx, dy) / 16)}m`, x - Math.cos(a) * 22, y - 4 - Math.sin(a) * 16, '#fff3e0', 1, 0.5);
   }
@@ -102,9 +125,14 @@ export class Hud {
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
     text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
-    text(c,(r.assisted?'AI CREW   ':'')+(r.contract?'CONTRACT MET   ':'MISSED   ')+bonus(s.job,s.mission),320,268,r.contract?'#7dff8a':'#ffb13d',1,.5);
+    if(s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
+      const clean=!r.wipes&&!r.deaths;
+      text(c,(r.assisted?'AI CREW / ':'')+(r.contract?'BONUS MET':'BONUS MISSED')+(clean?' / CLEAN':' / DEATH OR RETRY'),320,266,'#ffe9c0',1,.5);
+      const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
+      text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
+    }
     if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':s.job.mode==='yard'?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
-    if (s.pt > 100) text(c, s.job&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 286, '#fff3e0', 1, 0.5);
+    if (s.pt > 100) text(c, s.job&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   private scene(s: State, f: number, keys: Prompts): void {
     const S = SCENES[s.cutId], c = this.c; if (!S) return; const n = Math.min(S.lines.length - 1, s.cutLine), L = S.lines[n], t = s.cutT;

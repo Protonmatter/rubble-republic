@@ -58,7 +58,7 @@ export function selectCues(events: Ev[], ears: Ear[]): Cue[] {
     if (k === 'boom') gain *= Math.min(1.1, 0.65 + Number(ev.r ?? 36) / 110);
     if (k === 'crash' || k === 'land') gain *= Math.min(1, 0.36 + Number(ev.n ?? 20) / 80);
     // Don't let a far chip mask a nearby break or a teammate consume another player's cooldown.
-    const id = k === 'brk' ? k + material(ev.m) : ev.slot != null ? k + ':' + ev.slot : k;
+    const id = k === 'btell' ? 'btell:'+String(ev.act) : k === 'brk' ? k + material(ev.m) : ev.slot != null ? k + ':' + ev.slot : k;
     const old = chosen.get(id);
     if (!old || old.gain < gain) chosen.set(id, { ev, id, gain, pan, priority, gap: gaps[k] ?? 0.028 });
   }

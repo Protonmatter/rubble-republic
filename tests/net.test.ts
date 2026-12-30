@@ -27,15 +27,20 @@ test('input frames survive a round trip and junk is rejected', () => {
   for (const j of [[], [1, 2, 3], [1, 9, 0, 0, 0, 0, 0, 1, 0, 0], [1, 0, 0, 0, 0, 0, 0, 5, 1, 0]]) assert.equal(readInput(Uint8Array.from(j)), null);
 });
 
-for (const [lag, jit] of [[0, 0], [90, 40], [180, 60]]) test(`two peers stay in sync, late join, ${lag} ms lag, ${jit} ms jitter`, { timeout: 60000 }, async () => {
+for (const [lag, jit] of [[0, 0], [90, 40], [180, 60]]) test(`two peers stay in sync, late join, ${lag} ms lag, ${jit} ms jitter`, { timeout: 60000 }, async (ctx) => {
   const srv = await startServer({ port: 0, quiet: true, host: '127.0.0.1' });
+  ctx.after(() => srv.close());
   const host = newGame(77, { diff: 1, lock: false, lives: 50 }, [1, 2]); applyCmd(host, { c: 'join', slot: 0, hero: 'mags' });
-  const A = lagged(srv.port, lag, jit), a = new NetSession(A.link, host); A.bind(a); await A.open; a.create('Ann', 'Test', true, 'pw'); await wait(lag + 150);
-  assert.equal(a.live, true); const stop = play([a]); a.command({ c: 'go', m: 3 }); await wait(1500); stop();
+  const A = lagged(srv.port, lag, jit), a = new NetSession(A.link, host); A.bind(a); await A.open; a.create('Ann', 'Test', true, 'pw');
+  // Wait for the relay response even on busy runners. Keep the gameplay and drift budgets fixed.
+  await ctx.waitFor(() => assert.equal(a.live, true), { timeout: 3000 });
+  const stop = play([a]); a.command({ c: 'go', m: 3 }); await wait(1500); stop();
   const B = lagged(srv.port, lag, jit), b = new NetSession(B.link, newGame(1)); B.bind(b); await B.open;
-  b.join('Bob', a.code, 'nope', 'ton', 0); await wait(lag * 2 + 150); assert.equal(b.live, false); assert.match(b.lastErr, /password/i);
+  b.join('Bob', a.code, 'nope', 'ton', 0);
+  await ctx.waitFor(() => assert.match(b.lastErr, /password/i), { timeout: 3000 });
+  assert.equal(b.live, false);
   b.join('Bob', a.code, 'pw', 'ton', 0);
-  const stop2 = play([a, b]); await wait(6000);
+  const stop2 = play([a, b]); ctx.after(stop2); await wait(6000);
   assert.equal(b.rb.s.mission, 3); assert.ok(b.rb.s.players[0].on && b.rb.s.players[1].on, 'both players are present'); assert.ok(b.rb.s.tick > 200);
   const [x, y, t] = agree(a, b); assert.equal(x, y, `hash at tick ${t}`);
   assert.ok(Math.abs(a.rb.s.tick - b.rb.s.tick) < 40, `drift ${a.rb.s.tick} ${b.rb.s.tick}`);
@@ -43,7 +48,7 @@ for (const [lag, jit] of [[0, 0], [90, 40], [180, 60]]) test(`two peers stay in 
   // The host leaves. The other peer takes over and keeps running.
   a.close(); await wait(400 + lag); const was = b.rb.s.tick; await wait(700); stop2();
   assert.ok(b.rb.s.tick > was + 20, 'game continues'); assert.equal(b.host, 1); assert.equal(b.rb.s.players[0].on, false);
-  b.close(); await srv.close();
+  b.close();
 });
 
 test('a corrupted peer is resynced from the host', { timeout: 30000 }, async () => {
@@ -64,4 +69,15 @@ test('the server survives hostile traffic', { timeout: 20000 }, async () => {
   const h = await (await fetch(`http://127.0.0.1:${srv.port}/healthz`)).json() as { ok: boolean; rooms: number }; assert.equal(h.ok, true); assert.equal(h.rooms, 0);
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json']) assert.equal((await fetch(`http://127.0.0.1:${srv.port}${p}`)).status, 404);
   await srv.close();
+});
+
+test('the previous client receives a clear version mismatch before opening a room',async()=>{
+ const srv=await startServer({port:0,quiet:true,host:'127.0.0.1'});
+ const ws=new WebSocket('ws://127.0.0.1:'+srv.port);
+ try{
+  await new Promise<void>((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)});
+  const reply=new Promise<string>(resolve=>ws.once('message',raw=>resolve(raw.toString())));
+  ws.send(JSON.stringify({t:'create',v:5,name:'Guest',room:'Testing',tick:0}));
+  assert.deepEqual(JSON.parse(await reply),{t:'err',m:'Version mismatch. Update the game.'});
+ }finally{ws.terminate();await srv.close();}
 });

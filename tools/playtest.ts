@@ -1,7 +1,10 @@
+import { checkTemporary, checkUnsavedRestart, checkBoardAndYard } from './quality-check.ts';
 import { chromium, type Page } from 'playwright-core';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import {checkRecovery} from './recovery-check.ts';
 import { checkAudio } from './audio-check.ts';
+import { checkSeams } from './split-check.ts';
 mkdirSync('.shots', { recursive: true });
 let url = process.argv[2],
   srv: ReturnType<typeof spawn> | null = null;
@@ -44,6 +47,74 @@ const until = async (p: Page, fn: string) => {
   }
 };
 try {
+  for (const failures of [1, 2]) await checkTemporary(open, failures);
+  await checkUnsavedRestart(open);
+  await checkBoardAndYard(open);
+  console.log('Temporary campaigns, stamp navigation and Test Yard undo passed');
+  for(const standalone of [false,true]){
+    const page=await open();
+    if(standalone){
+      await page.context().setOffline(true);
+      // Serve just the HTML from disk. All external requests stay offline.
+      await page.route('https://offline.invalid/',route=>route.fulfill({path:'dist/rubble-republic.html',contentType:'text/html'}));
+      await page.goto('https://offline.invalid/');
+      await page.waitForSelector('#boot',{state:'detached'});
+    }
+    await checkRecovery(page);
+    await page.evaluate(()=>localStorage.setItem('rubble-republic.save','{'));
+    await page.reload();
+    await page.locator('#save-warning').waitFor();
+    await click(page,'go','opts');await click(page,'fps');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('rubble-republic.save')),'{');
+    // Starting over is the player's choice, so it must replace a damaged save for good.
+    const stored=()=>page.evaluate(()=>[localStorage.getItem('rubble-republic.save'),localStorage.getItem('rubble-republic.save.damaged')]);
+    const partial='{"v":1,"cleared":[1,"bad",3]}';
+    await page.evaluate(raw=>localStorage.setItem('rubble-republic.save',raw),partial);
+    await page.reload();
+    await page.locator('#save-warning').waitFor();
+    await click(page,'go','opts');await click(page,'erase');await click(page,'erase');
+    assert.equal(await page.locator('.msg').textContent(),'Progress erased.');
+    await page.reload();
+    await page.waitForSelector('#boot',{state:'detached'});
+    let [save,aside]=await stored();
+    assert.deepEqual(JSON.parse(save!).cleared,[]);assert.equal(aside,partial);
+    assert.equal(await page.locator('#save-warning').isHidden(),true);
+    await page.evaluate(()=>localStorage.setItem('rubble-republic.save','{'));
+    await page.reload();
+    await page.locator('#save-warning').waitFor();
+    await click(page,'go','new');
+    await page.getByText('Your stored save is damaged').waitFor();
+    await click(page,'new');
+    await until(page,'!!window.__rr?.sess');
+    [save,aside]=await stored();
+    assert.deepEqual(JSON.parse(save!).cleared,[]);assert.equal(aside,'{');
+    // A campaign that cannot be saved starts only after the player has read why.
+    const newer='{"v":1,"cleared":[1,2,3]}';
+    await page.evaluate(()=>localStorage.setItem('rubble-republic.save','{"v":1,"cleared":[1,2]}'));
+    await page.reload();
+    await page.waitForSelector('#boot',{state:'detached'});
+    await click(page,'go','new');await click(page,'diff','2');
+    await page.evaluate(raw=>localStorage.setItem('rubble-republic.save',raw),newer);
+    await click(page,'new');
+    await page.getByText('This campaign will not be saved').waitFor();
+    assert.equal(await page.evaluate('!!__rr.sess'),false);
+    assert.equal(await page.locator('[data-a=diff][data-v="2"]').getAttribute('aria-pressed'),'true');
+    await page.getByText('Play without saving').click();
+    await until(page,'!!window.__rr?.sess');
+    assert.equal((await stored())[0],newer);
+    await page.close();
+  }
+  console.log('Browser and offline recovery, backup and unreadable data passed');
+  const setup=await open([1,2,3,4,5,6,7,8]);
+  await click(setup,'go','new');
+  await click(setup,'diff','2');
+  await click(setup,'lock');
+  await click(setup,'back');
+  await setup.reload();
+  await click(setup,'continue');
+  assert.deepEqual(await setup.evaluate('__rr.s.rules'),{diff:1,lives:3,lock:false});
+  assert.equal(await setup.evaluate('__rr.s.cleared.length'),8);
+  await setup.close();
   await checkAudio(b, url);
   const p = await open([1]);
   await shot(p, 'title');
@@ -66,7 +137,9 @@ try {
   await until(p, '__rr.s.players[1].on');
   await p.evaluate(`for(let i=2;i<4;i++){__rr.sess.join('mags',0);__rr.s.players[i].x=1450+i*70}`);
   await until(p, '__rr.R.views.length===4');
+  assert.equal(await p.evaluate('__rr.R.vw'),640,'split layouts need only one display-sized canvas');
   await shot(p, 'four');
+  await checkSeams(p);
   await p.evaluate('__rr.go(23)');
   await until(p, "__rr.s.phase==='play' && __rr.s.mission===23");
   await p.evaluate('__rr.s.players[1].y-=610');
@@ -138,6 +211,13 @@ try {
   touch.on('pageerror', (e) => errors.push(e.message));
   await touch.goto(url);
   await touch.waitForSelector('#boot', { state: 'detached' });
+  await touch.tap('[data-v=board]');
+  await touch.tap('[data-a=launch][data-v="1"]');
+  assert.equal(await touch.evaluate('__rr.ui.screen'),'board');
+  assert.match(await touch.locator('#plan').innerText(),/Break Room/);
+  await touch.tap('[data-a=deploy]');
+  await until(touch,"__rr.s.phase==='cut'");
+  await touch.reload();
   await touch.tap('[data-v=board]');
   await touch.tap('[data-v=jobs]');
   await touch.tap('[data-v=dig]');

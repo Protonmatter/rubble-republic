@@ -3,6 +3,8 @@ import { step, type Cmd } from '../sim/step.ts';
 import { cloneState, hashState, type Ev, type State } from '../sim/state.ts';
 export const DELAY = 2, WINDOW = 12, KEEP = 64, HASH_EVERY = 120;
 const RING = 2048;
+const confirmedCues = new Set(['pdie', 'won', 'goal', 'lost', 'ship', 'cp', 'rescue']);
+const outcome = (e: Ev) => confirmedCues.has(e.e);
 const key = (e: Ev): string => `${e.e}|${Math.round(e.x / 4)}|${Math.round(e.y / 4)}|${e.slot ?? ''}|${e.k ?? ''}`;
 
 export class Rollback {
@@ -12,13 +14,14 @@ export class Rollback {
   /** Highest tick with a real input, per slot. Every tick at or below it is known. */
   last = [0, 0, 0, 0]; from = [0, 0, 0, 0]; private left = [0, 0, 0, 0]; on = [false, false, false, false];
   private cmds = new Map<number, Cmd[]>(); private snaps = new Map<number, State>(); private seen = new Map<number, string[]>();
+  private outcomes=new Map<number,Ev[]>();
   private dirty = Infinity; private hashed = 0;
   rollbacks = 0; resimmed = 0; local = false;
   constructor(s: State) { this.s = s; this.reset(s); }
 
   /** Adopts a state as confirmed history. */
   reset(s: State): void {
-    this.s = s; this.snaps.clear(); this.seen.clear(); this.dirty = Infinity; this.snaps.set(s.tick, cloneState(s));
+    this.s = s; this.snaps.clear(); this.seen.clear(); this.outcomes.clear(); this.dirty = Infinity; this.snaps.set(s.tick, cloneState(s));
     for (let i = 0; i < 4; i++) { this.on[i] = s.players[i].on; this.last[i] = s.tick; this.from[i] = 0; this.left[i] = 0; this.tag[i].fill(-1); }
     for (const t of [...this.cmds.keys()]) if (t <= s.tick) this.cmds.delete(t);
     this.hashed = Math.floor(s.tick / HASH_EVERY) * HASH_EVERY;
@@ -56,23 +59,38 @@ export class Rollback {
     let fresh = this.s.ev;
     if (old) { const left = old.slice(); fresh = this.s.ev.filter((_, i) => { const j = left.indexOf(ks[i]); if (j >= 0) { left.splice(j, 1); return false; } return true; }); this.seen.set(t, old.concat(fresh.map(key))); } else this.seen.set(t, ks);
     this.seen.delete(t - KEEP);
-    return fresh;
+    // Replace predicted announcements on every re-simulation, even if the
+    // corrected tick now has no result. Keep weapon feedback immediate.
+    const pending=this.s.ev.filter(outcome);
+    if(pending.length)this.outcomes.set(t,pending);
+    else this.outcomes.delete(t);
+    return fresh.filter(e=>!outcome(e));
+  }
+  private announcements():Ev[]{
+    if(!this.outcomes.size)return [];
+    const events:Ev[]=[],through=Math.min(this.s.tick,this.confirmed);
+    for(const t of [...this.outcomes.keys()].sort((a,b)=>a-b)){
+      if(t>through)break;
+      events.push(...this.outcomes.get(t)!);
+      this.outcomes.delete(t);
+    }
+    return events;
   }
   /** Repairs history if needed, then moves one tick forward unless stalled or told to hold. Returns events to present. */
   tick(hold = false): Ev[] {
     let ev = this.repair();
     if (!hold && !this.stalled) ev = ev.concat(this.advance());
-    return ev;
+    return ev.concat(this.announcements());
   }
   repair(): Ev[] {
-    if (this.dirty > this.s.tick) { this.dirty = Infinity; return []; }
+    if (this.dirty > this.s.tick) { this.dirty = Infinity; return this.announcements(); }
     const to = this.s.tick; let at = this.dirty - 1; this.dirty = Infinity;
     let snap = this.snaps.get(at);
     while (!snap && at < to) snap = this.snaps.get(++at); // Older than history: a desync that the hash check will repair.
     if (!snap) return [];
     this.s = cloneState(snap); this.rollbacks++; this.resimmed += to - at;
     let ev: Ev[] = []; while (this.s.tick < to) ev = ev.concat(this.advance());
-    return ev;
+    return ev.concat(this.announcements());
   }
   /** A state no future input can change. */
   confirmedState(): State { const c = Math.min(this.confirmed, this.s.tick); for (let t = c; t > c - KEEP; t--) { const s = this.snaps.get(t); if (s) return s; } return this.s; }

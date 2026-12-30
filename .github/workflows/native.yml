@@ -1,0 +1,46 @@
+name: Desktop rehearsal
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'electron/**'
+      - 'tools/**'
+      - 'package*.json'
+      - '.github/workflows/native.yml'
+permissions: { contents: read }
+concurrency: { group: "desktop-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: mac-arm64 }
+          - { runner: macos-15-intel, target: mac-x64 }
+          - { runner: windows-11-arm, target: win-arm64 }
+          - { runner: windows-2025, target: win-x64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: ubuntu-24.04, target: linux-x64 }
+    name: Package and launch ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node tools/package.ts ${{ matrix.target }}
+      - name: Run the packaged app without publishing
+        run: |
+          cd release
+          case "${{ matrix.target }}" in
+            mac-*) unzip -q *.zip; codesign --verify --deep --strict "Rubble Republic.app"; exe="$PWD/Rubble Republic.app/Contents/MacOS/Rubble Republic" ;;
+            win-*) powershell -NoProfile -Command "Expand-Archive (Get-Item *.zip) app"; exe="$(cygpath -w "$PWD/app/Rubble Republic.exe")" ;;
+            linux-*) tar xzf *.tar.gz; exe="$(ls -d "$PWD"/*/rubble-republic)" ;;
+          esac
+          cd ..
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node tools/desktop.ts "$exe"; else node tools/desktop.ts "$exe"; fi

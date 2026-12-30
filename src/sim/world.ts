@@ -1,3 +1,5 @@
+import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
+import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
 import { TS, EPS, rnd, len, clamp, icos, isin, sign } from './math.ts';
 import { BUILT, MATS, SOLID, FLUID, T } from './tiles.ts';
@@ -80,19 +82,27 @@ export function los(s: State, x0: number, y0: number, x1: number, y1: number): b
   return true;
 }
 
-const touch = (s: State, tx: number, ty: number): void => {
-  if (tx >= 0 && tx < s.W && ty >= 0 && ty < s.H) { const i = ty * s.W + tx; if (s.t[i] && !FLUID[s.t[i]]) s.dq.push(i); }
-};
-export const wake = (s: State, tx: number, ty: number): void => { touch(s, tx - 1, ty); touch(s, tx + 1, ty); touch(s, tx, ty - 1); touch(s, tx, ty + 1); };
+function touch(s: State, x: number, y: number, owner: number) {
+  if (x < 0 || x >= s.W || y < 0 || y >= s.H) return;
+  const cell = y * s.W + x;
+  if (s.t[cell] && !FLUID[s.t[cell]]) s.dq.push(owner < 0 ? cell : { cell, owner });
+}
+export function wake(s: State, x: number, y: number, owner = -1) {
+  touch(s, x - 1, y, owner);
+  touch(s, x + 1, y, owner);
+  touch(s, x, y - 1, owner);
+  touch(s, x, y + 1, owner);
+}
 
-export function destroyTile(s: State, tx: number, ty: number): void {
+export function destroyTile(s: State, tx: number, ty: number, owner = -1): void {
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
+  markCut(s, tx, ty, owner);
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
-  if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, t: 5 + Math.floor(rnd(s) * 5) });
-  if (m.regrow) s.regrow.push(i, s.tick + 420);
-  wake(s, tx, ty);
+  if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, by: owner, t: 5 + Math.floor(rnd(s) * 5) });
+  if (m.regrow) s.regrow.push(i, gameplayTick(s) + 420);
+  wake(s, tx, ty, owner);
 }
 
 /** Applies damage to one tile. Returns true if the tile broke. */
@@ -102,19 +112,21 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   if (!k) return false;
   const m = MATS[k];
   if (m.hp === 0 || m.hp >= 255) return false;
-  if (type === 'fire' && m.flam) ignite(s, tx, ty);
+  if (type === 'fire' && m.flam) ignite(s, tx, ty, own);
   const d = type === 'acid' ? dmg : dmg - m.armor;
   if (d <= 0) return false;
-  if (s.hp[i] <= d) { destroyTile(s, tx, ty); return true; }
+  if (s.hp[i] <= d) { destroyTile(s, tx, ty, crewCause(s, own) ? own : -1); return true; }
   s.hp[i] -= Math.floor(d);
   emit(s, 'chip', tx * TS + 8, ty * TS + 8, { m: k });
   return false;
 }
 
-export function ignite(s: State, tx: number, ty: number): void {
+/** Fire belongs to whoever lit it first. An ownerless fire can still be claimed. */
+export function ignite(s: State, tx: number, ty: number, by = -1): void {
+  if (!crewCause(s, by)) by = -1;
   if (s.fires.length >= 140 || tx < 0 || ty < 0 || tx >= s.W || ty >= s.H) return;
-  for (const f of s.fires) if (f.x === tx && f.y === ty) { f.l = Math.max(f.l, 90); return; }
-  s.fires.push({ x: tx, y: ty, l: 150 });
+  for (const f of s.fires) if (f.x === tx && f.y === ty) { f.l = Math.max(f.l, 90); if (f.by < 0) f.by = by; return; }
+  s.fires.push({ x: tx, y: ty, l: 150, by });
 }
 
 export function stepFires(s: State): void {
@@ -124,10 +136,10 @@ export function stepFires(s: State): void {
     const k = tileAt(s, f.x, f.y);
     if (MATS[k].flam) {
       f.l = Math.max(f.l, 27);
-      damageTile(s, f.x, f.y, 1, 'crush', -1);
+      damageTile(s, f.x, f.y, 1, 'crush', f.by);
       for (let d = 0; d < 4; d++) {
         const nx = f.x + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = f.y + (d === 2 ? -1 : d === 3 ? 1 : 0);
-        if (MATS[tileAt(s, nx, ny)].flam && rnd(s) < (d === 2 ? 0.8 : 0.6)) ignite(s, nx, ny);
+        if (MATS[tileAt(s, nx, ny)].flam && rnd(s) < (d === 2 ? 0.8 : 0.6)) ignite(s, nx, ny, f.by);
       }
     }
   }
@@ -141,18 +153,22 @@ const fresh = (s: State): number => { if (walk.a.length < s.t.length) { walk.a =
 /** Checks tiles next to fresh holes. Unsupported components become falling groups. */
 export function settle(s: State): void {
   if (!s.dq.length) return;
-  const dq = s.dq; s.dq = [];
+  // Stability checks must run in insertion order. Contract attribution is independent.
+  const dq = s.dq;
+  s.dq = [];
   if (mark.a.length < s.t.length) { mark.a = new Uint32Array(s.t.length); mark.g = 0; }
   const start = mark.g + 1;
-  for (const i of dq) {
+  for (const check of dq) {
+    const i = typeof check === 'number' ? check : check.cell;
+    const owner = typeof check === 'number' ? -1 : check.owner;
     const k = s.t[i];
     if (!k || FLUID[k] || k === T.BEDROCK || k === T.DOOR) continue;
     if (MATS[k].falls) {
       const b = i + s.W;
-      if (b < s.t.length && !SOLID[s.t[b]] && s.t[b] !== T.PLANK) { detach(s, [i]); continue; }
+      if (b < s.t.length && !SOLID[s.t[b]] && s.t[b] !== T.PLANK) { detach(s, [i], owner); continue; }
       if (b >= s.t.length) continue;
     }
-    if (BUILT[k] && !SOLID[s.t[i + s.W] ?? 1] && lean(s, i)) continue;
+    if (BUILT[k] && !SOLID[s.t[i + s.W] ?? 1] && lean(s, i, owner)) continue;
     if (mark.a[i] >= start) continue;
     const g = ++mark.g, q = [i];
     mark.a[i] = g;
@@ -169,8 +185,9 @@ export function settle(s: State): void {
         mark.a[d] = g; q.push(d);
       }
     }
-    if (!held && !timber(s, q)) detach(s, q);
+    if (!held && !timber(s, q, owner)) detach(s, q, owner);
   }
+  clearPendingCuts(s);
 }
 
 /* ---------- Toppling ---------- */
@@ -194,7 +211,7 @@ function corner(s: State, q: number[], tip: number, base: number): [number, numb
   return [(tip > 0 ? px + 1 : px) * TS, (py + 1) * TS];
 }
 /** Checks what stands above a fresh hole. If its weight is no longer over its feet, it goes over. */
-function lean(s: State, i: number): boolean {
+function lean(s: State, i: number, owner: number): boolean {
   const W = s.W, cut = (i - (i % W)) / W + 1, q = [i], g = fresh(s);
   let x0 = 1e9, x1 = -1, y0 = 1e9, sum = 0, L = 1e9, R = -1;
   walk.a[i] = g;
@@ -214,11 +231,11 @@ function lean(s: State, i: number): boolean {
   if (R < 0 || !slender(q.length, x1 - x0 + 1, cut - y0 + 1) || booth(s, x0, x1)) return false;
   const com = sum / q.length, tip = com < L - 0.2 ? -1 : com > R + 0.2 ? 1 : 0;
   if (!tip) return false;
-  detach(s, q, tip, ...corner(s, q, tip, cut));
+  detach(s, q, owner, tip, ...corner(s, q, tip, cut));
   return true;
 }
 /** A slender structure that lost every foot at once falls away from the nearest hero. */
-function timber(s: State, q: number[]): boolean {
+function timber(s: State, q: number[], owner: number): boolean {
   let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, sum = 0, built = 0;
   for (const c of q) { const x = c % s.W, y = (c - x) / s.W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sum += x + 0.5; if (BUILT[s.t[c]]) built++; }
   if (!slender(q.length, x1 - x0 + 1, y1 - y0 + 1) || built < q.length * 0.6 || booth(s, x0, x1)) return false;
@@ -228,7 +245,7 @@ function timber(s: State, q: number[]): boolean {
   const com = (sum / q.length) * TS;
   let near = 1e9, tip = 1;
   for (const p of s.players) if (p.on && p.alive) { const d = Math.abs(p.x - com); if (d < near) { near = d; tip = p.x > com ? -1 : 1; } }
-  detach(s, q, tip, ...corner(s, q, tip, y1), 0.3);
+  detach(s, q, owner, tip, ...corner(s, q, tip, y1), 0.3);
   return true;
 }
 /** Knocks over the slender structure that owns tile i. */
@@ -249,7 +266,7 @@ function shove(s: State, i: number, tip: number): boolean {
     }
   }
   if (!stands || !slender(q.length, x1 - x0 + 1, y1 - y0 + 1) || booth(s, x0, x1)) return false;
-  detach(s, q, tip, ...corner(s, q, tip, y1), 1);
+  detach(s, q, -1, tip, ...corner(s, q, tip, y1), 1);
   return true;
 }
 /** A chasing machine knocks structures over in front of itself. */
@@ -324,7 +341,7 @@ export function scare(s: State, x: number, y: number, r: number, t: number): voi
   }
 }
 
-function detach(s: State, idx: number[], tip = 0, px = 0, py = 0, av = 0): void {
+function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0, av = 0): void {
   const cells: number[] = [];
   let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
   idx.sort((a, b) => a - b);
@@ -337,6 +354,8 @@ function detach(s: State, idx: number[], tip = 0, px = 0, py = 0, av = 0): void 
   if (idx.length === 1) wake(s, x0, y0);
   if (tip) for (let n = 0; n < cells.length; n += 4) wake(s, cells[n], cells[n + 1]);
   if (idx.length > 14 || tip) strip(s, cells);
+  markLoadSupports(s, owner, idx);
+  markDrop(s,x0,x1,y0,y1,idx.length);
   s.largest = Math.max(s.largest, idx.length);
   s.groups.push({ id: s.nid++, cells, off: 0, vy: tip ? 0 : 0.4, x0, x1, y0, y1, tip, ang: 0, av, px, py });
   if (tip) return ride(s, tip, x0, x1, y0, y1, idx.length);
@@ -394,16 +413,16 @@ export function blastTiles(s: State, x: number, y: number, r: number, d: number,
 }
 
 export function stepRegrow(s: State): void {
-  if (!s.regrow.length || s.tick % 15) return;
+  if (!s.regrow.length || gameplayTick(s) % 15) return;
   const keep: number[] = [];
   for (let n = 0; n < s.regrow.length; n += 2) {
     const i = s.regrow[n], at = s.regrow[n + 1];
-    if (s.tick < at) { keep.push(i, at); continue; }
+    if (gameplayTick(s) < at) { keep.push(i, at); continue; }
     if (s.t[i]) continue;
     const x = i % s.W, y = (i - x) / s.W, cx = x * TS + 8, cy = (y + 1) * TS;
     const near = (b: { x: number; y: number }) => Math.abs(b.x - cx) < 22 && b.y > y * TS - 6 && b.y < cy + 30;
-    if (s.players.some((p) => p.on && p.alive && near(p)) || s.ents.some(near)) { keep.push(i, s.tick + 60); continue; }
-    if (!wakeable(s, x, y)) { keep.push(i, s.tick + 60); continue; }
+    if (s.players.some((p) => p.on && p.alive && near(p)) || s.ents.some(near)) { keep.push(i, gameplayTick(s) + 60); continue; }
+    if (!wakeable(s, x, y)) { keep.push(i, gameplayTick(s) + 60); continue; }
     s.t[i] = T.FLESH; s.hp[i] = MATS[T.FLESH].hp;
     emit(s, 'grow', cx, cy - 8);
   }

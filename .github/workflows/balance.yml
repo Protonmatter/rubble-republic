@@ -1,0 +1,45 @@
+name: Campaign balance
+on:
+  pull_request:
+    paths:
+      - 'tools/soak.ts'
+      - '.github/workflows/balance.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '15 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Exercise 30 minutes of simulation over four WebSockets
+        run: node tools/soak.ts --hz=180
+  normal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Exercise 320 Normal cases
+        run: |
+          mkdir reports
+          for players in 1 2; do
+            for seed in 11 37 73 101 193; do
+              node tools/bot-run.ts --players="$players" --seed="$seed" --lives=3 --jsonl > "reports/$players-$seed.jsonl"
+            done
+          done
+          node tools/balance-report.ts reports/*.jsonl | tee reports/summary.json
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: balance-${{ github.sha }}
+          path: reports/

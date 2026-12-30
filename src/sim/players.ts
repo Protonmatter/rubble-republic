@@ -1,3 +1,4 @@
+import { gameplayTick } from './state.ts';
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
 import { MATS, T } from './tiles.ts';
@@ -16,7 +17,7 @@ export const RULES = {
 
 export function newPlayer(slot: number): Player {
   return {
-    slot, homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
+    slot, rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
     kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0,
@@ -36,7 +37,7 @@ export function pickHero(s: State, p: Player): string {
 }
 
 export function spawnPlayer(s: State, p: Player, x: number, y: number): void {
-  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
+  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.lastCause=''; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
   p.armor = has(p, 'armor'); p.gun = ''; p.ammo = 0; p.mech = 0; p.spec = maxSpec(p);
   if (p.perk === 'padded') { p.shield = true; p.shieldT = 480; }
   emit(s, 'spawn', x, y - 8, { slot: p.slot, h: p.hero });
@@ -145,14 +146,14 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   else if (!p.climb) {
     p.vy = Math.min(p.vy + RULES.grav * s.mods.grav, p.quake ? 9 : RULES.fall);
     if (p.wall && !p.quake) {
-      if (inp & (B.U | B.JUMP) && p.vy > -RULES.climb) { p.vy = -RULES.climb; p.air = 0; if (s.tick % 9 === 0) emit(s, 'climb', p.x + p.wall * 6, p.y - 6); }
+      if (inp & (B.U | B.JUMP) && p.vy > -RULES.climb) { p.vy = -RULES.climb; p.air = 0; if (gameplayTick(s) % 9 === 0) emit(s, 'climb', p.x + p.wall * 6, p.y - 6); }
       else if (p.vy > RULES.slide) p.vy = RULES.slide;
     }
     if (inp & B.JUMP && p.vy > 0) {
       if (p.jet > 0) { p.vy = approach(p.vy, -2.6, 0.75); }
       else if (has(p, 'glide') && !p.quake) p.vy = Math.min(p.vy, 1.05);
     }
-    if (p.jet > 0 && inp & B.JUMP && !p.ground && p.vy > -2.6) { p.vy = approach(p.vy, -2.6, 0.55); p.jet--; if (s.tick % 3 === 0) emit(s, 'jet', p.x - p.face * 4, p.y - 4); }
+    if (p.jet > 0 && inp & B.JUMP && !p.ground && p.vy > -2.6) { p.vy = approach(p.vy, -2.6, 0.55); p.jet--; if (gameplayTick(s) % 3 === 0) emit(s, 'jet', p.x - p.face * 4, p.y - 4); }
   }
   if (p.mech > 0) {
     smash(s,p);
@@ -303,7 +304,7 @@ function melee(s: State, p: Player): void {
   if (hits) { emit(s, 'whack', cx, cy, { h: p.hero, d: f }); scare(s, p.x, p.y, 60, 60); }
   for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - cx) < 18 && Math.abs(q.y - cy) < 14) { q.own = p.slot; q.last = 0; q.vx = f * Math.max(4, Math.abs(q.vx) * 1.5); q.vy *= 0.3; q.mul = 2; q.life = Math.max(q.life, 40); emit(s, 'parry', q.x, q.y); }
   for (const o of s.props) if (o.hp > 0 && Math.abs(o.x - cx) < 18 && Math.abs(o.y - 8 - cy) < 20) {
-    if (o.k === 'barrel') { o.vx = f * 4.5; o.vy = -2.4; o.on = true; }
+    if (o.k === 'barrel') { o.vx = f * 4.5; o.vy = -2.4; o.on = true; o.by = p.slot; }
     else if (o.k === 'target' || o.k === 'crate') { o.hp -= 5; if (o.hp <= 0) o.n = p.slot; }
     else if (o.k === 'roller' || o.k === 'tank') hitProp(s, o, 9, p.slot, f);
   }
@@ -385,7 +386,7 @@ function stepGrapple(s: State, p: Player, press: number): void {
 }
 
 function smash(s: State, p: Player): void {
-  if (s.tick % 5) return;
+  if (gameplayTick(s) % 5) return;
   const d = p.vx > 0.3 ? 1 : p.vx < -0.3 ? -1 : 0, x0 = Math.floor((p.x - MW / 2) / TS), x1 = Math.floor((p.x + MW / 2 - 1) / TS);
   const y0 = Math.floor((p.y - MH - (p.vy < 0 ? 4 : 0)) / TS), y1 = Math.floor((p.y - 2) / TS);
   for (let y = y0; y <= y1; y++) {
