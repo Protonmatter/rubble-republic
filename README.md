@@ -2,10 +2,10 @@
 
 An original co-op run and gun platformer for 1 to 4 players. Everything except bedrock can be blown up, burned, dug through or dropped on someone. The setting, characters, code, art and sound are all made for this project.
 
-- 12 campaign heroes and two Docklands specialists, each with a weapon, special, trait and melee of their own.
+- 18 playable heroes, including six Docklands specialists, each with a weapon, special, trait and melee of their own.
 - Towers, chimneys and billboards topple away from the cut and take their neighbours with them. Every mission has a set piece to bring down.
 - Frightened staff run, trip and drop things. Lift them and throw them.
-- 32 missions in 6 regions, 29 regular enemies and 9 bosses, a hub you walk around in, and a story with cutscenes.
+- 40 missions in 7 regions, including eight new enemy types and two new bosses, a hub you walk around in, and a story with cutscenes.
 - 1 to 4 players on one screen or online, with rollback netcode. Players can join in the middle of a mission. On a dedicated server, leadership transfers when the host leaves. Leaving a desktop-hosted room shuts down its built-in server.
 - Runs on macOS, Windows and Linux, on arm64 and x64, and in a browser.
 
@@ -44,6 +44,25 @@ Local views split automatically when players separate. Move closer to reunite. I
 
 Gamepads work for up to 4 players. Press Start on a pad to join. Keys can be changed under Controls.
 
+### Tool belt
+
+Hold **Taunt** (T, Slash for the second keyboard player, LB on a gamepad or ! on touch). Press **Melee** to cycle tools. Press **Special** to use one.
+
+| Tool | Action | Second action |
+| --- | --- | --- |
+| Winch | Latch onto a destructible wall. Cut the base while attached to pull a falling section toward you. | Press again to cut the anchor. Aim up for a higher anchor. |
+| Remote | Set a charge | Move away and press again to detonate. |
+| Concrete | Cast a short wall | Hold Down to bridge a gap. |
+| Magnet | Pull enemies, tanks and pipe bundles, then fire scrap | Hold Down to repel. |
+
+While holding Taunt, **Fire** changes the firing pattern. **Jump** slides, mantles a low ledge or boosts a nearby teammate. Hold Down in the air to slam. Beside a defeated teammate, the same input can donate a reserve. Tap Taunt by itself to mark a threat or object. Up calls the crew forward and Down requests help.
+
+Campaign clears per hero unlock rank II at 1 clear, III at 3, IV at 6 and V at 10. These improve alternate fire, unlock a reserve special (Taunt + Up + Special), shorten tool cooldown and shorten movement cooldown respectively. The weekly mission disables the belt and rank bonuses.
+
+### Picture and sound
+
+Open **Options → Picture & accessibility** to choose Low, Balanced, High or Ultra and adjust light, particles, weather, screen flash and reduced motion. The game reduces effects in split views. **Local story voice** is off by default. It uses an installed English voice when supported and follows the effects volume. Captions stay on. Tab skips introductions and story scenes.
+
 ## Mission board
 
 Open the board from the title or the local Home Turf pause menu. Each region is a site plan with one marker per mission. Highlight a marker to read its goal, set piece, contract and record. The marker's edge shows the best medal. At the tally use Jump to advance or Melee to return home.
@@ -54,7 +73,17 @@ Open the board from the title or the local Home Turf pause menu. Each region is 
 - **Special jobs** offers a rotating weekly mission, **Last Shift** for 120 seconds of survival, **Boss Rush** across eight arenas and two **Docklands** missions. In **Crane Strike**, save both workers before dropping the tower for the bonus. In **Deep Storage**, board the drill with Up, hold Down and Melee to drill, and eject with Special.
 - **Build a test yard** stores one 14 by 7 layout locally. Pick a material, paint the cells and play from left to right. **Undo** and **Redo** cover up to 50 edits in this session. Clearing the grid counts as one edit. Check the tile count and save status below the grid. Practice awards no records. Special jobs never unlock campaign doors.
 - New Republic changes the difficulty and replaces progress only on confirmation. Back keeps the current campaign.
-- On touchscreens, tap a marker to read the brief, then press Play to launch. Campaign contracts on missions 5, 10, 13, 19, 24 and 29 award separate stamps. Old medals stay in your book. Weekly jobs now use versioned records and a mission-relative clock.
+- On touchscreens, tap a marker to read the brief, then press Play to launch. Campaign contracts on missions 5, 10, 13, 19, 24, 29 and 33–40 award separate stamps. Old medals stay in your book. Weekly jobs now use versioned records and a mission-relative clock.
+
+### The Docklands
+
+Clear The Monolith to unlock Port Authority. Existing saves carry over. The seventh region adds eight missions, six hero unlocks, two hats and eight contracts. Cargo lifts provide an upper route through the port. Watch the reversing magnets, break water mains to lower the flood and destroy relays to deactivate the laser gates. The last tunnel has a drill rig. The Harbormaster and The Foreclosure both change attack patterns as they take damage.
+
+### Built to Break
+
+- **Special jobs → Challenges & NG+** stacks ten optional rules on any unlocked mission. Some combinations can make extraction very difficult or impossible. Once you have all 40 clears, New Game Plus carries your rules to the next site, remixes patrols and adds boss escorts. Each rule set and difficulty has independent records. See achievements under **Crew & gear**.
+- **Special jobs → Crew events** lets you compete for blocks in Demolition Derby or pad time in King of the Site. Rubble Relay requires each runner to pick up the baton and cross to the far flag. Take on two bosses in Double Trouble or extract from Endless Siege after 45 seconds. Siege waves keep coming until you leave. An online host can launch events from the hub's pause menu.
+- **Site workshop** stores one 28 × 12 site separately from the original Test Yard. Choose a brush and tap a cell. Mark one spawn and exit with solid ground and room overhead. Add up to 24 enemies and 48 objects. Targets change the objective from escape to demolition. **Play test** runs the site immediately. Return to the workshop from pause. Undo and redo cover 80 edits. Import and export use a versioned JSON blueprint up to 2 KiB. Export a separate copy before moving devices. File validation checks structure, not whether a level is beatable.
 
 ## Moving or recovering a save
 
@@ -68,9 +97,14 @@ Choosing **Play without saving** leaves your existing on-device save untouched. 
 
 Play online with matching versions of the client and relay. This build uses protocol 7. Upgrade or roll back both together.
 
-See the [implementation plan and test protocol](docs/superpowers/plans/2026-12-29-demolition-playtest.md).
+See the [five-update plan and verification record](docs/superpowers/plans/2026-12-30-docklands.md).
 
 ## Host a lobby
+
+**Pause → Roster & voting** shows the room, latency, players and spectators. In the hub, choose a hero, site and difficulty. Select **Submit & ready** to confirm. Once everyone is ready, the host can launch the vote. The most votes win, with host preference on a tie. Unlocked kits and sites come from the room's campaign. You can still walk into a hub portal. The host can remove a participant.
+
+Up to four players and two spectators can connect. Spectators use **Spectate** with the code and any password. They can follow individual players from the roster and receive no progress. On an unexpected disconnect the guest client tries once to rejoin on a fresh seat using the current in-memory connection details. Recent server history is device-local. Room codes and passwords are excluded.
+
 
 Hosts, clients and relays must all use protocol 7. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
 
@@ -94,10 +128,13 @@ Needs Node 22.18 or later.
 npm ci
 npm start               # build and open the desktop app
 npm test                # rules, content and netcode tests
-npm run test:missions   # a bot plays all 32 missions
+npm run test:missions   # a bot plays all 40 missions
 npm run build           # bundle the standalone HTML and server before browser checks
 node tools/playtest.ts  # audio, saves, views, input prompts, job selection and editor
-node tools/online.ts    # three browsers play online through the menus
+node tools/dock-check.ts # Docklands, shared blueprints, tool belt and local events offline
+node tools/online.ts    # room voting, watching, late join, shared hashes and migration
+node tools/frame-check.ts # 36 combinations of maps, quality and views
+node tools/soak.ts --hz=180 # 108000 ticks with four clients
 npm run art             # draw all sprites again from code
 npm run dist            # build all six desktop packages into release/
 ```
