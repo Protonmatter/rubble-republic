@@ -1,3 +1,4 @@
+import { MOD } from '../content/break.ts';
 import { gameplayTick } from './state.ts';
 // Enemy perception and behaviour. Data lives in content/enemies.ts.
 import { TS, approach, clamp, len, rnd, sign } from './math.ts';
@@ -13,7 +14,7 @@ export function spawnEnemy(s: State, k: string, x: number, y: number, face = -1)
   const d = ENEMIES[k];
   if (!d) throw new Error(`Unknown enemy ${k}`);
   const n = s.players.filter((p) => p.on).length || 1;
-  const hp = d.boss ? Math.round(d.hp * (1 + 0.55 * (n - 1)) * (s.rules.diff === 0 ? 0.75 : s.rules.diff === 2 ? 1.2 : 1)) : d.hp;
+  const hp = d.boss ? Math.round(d.hp * (1 + 0.55 * (n - 1)) * (s.rules.diff === 0 ? 0.75 : s.rules.diff === 2 ? 1.2 : 1)) : d.hp*(((s.job?.flags??0)&MOD.giant)?2:1);
   const e: Enemy = {
     id: s.nid++, k, x, y, vx: 0, vy: 0, ground: false, plat: 0, hp, max: hp, face, al: 0, lost: 0, cool: 40, burst: 0, t: Math.floor(rnd(s) * 90), st: 0,
     froz: 0, stun: 0, burn: 0, cloak: d.ai === 'cloaker', down: 0, a: 0, b: d.boss ? y : 0, hurt: 0, src: d.boss ? x : 0, fear: 0, run: 0, toss: 0, by: -1, held: 0, mark: false,

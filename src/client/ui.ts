@@ -1,3 +1,7 @@
+import {achievements} from './progress.ts';
+import {Studio} from './studio.ts';
+import {events,PARTIES,party,remix,workshop,starter,type Party,LABELS} from '../content/break.ts';
+import type { Job } from '../content/operations.ts';
 import {recentServers} from './recent.ts';
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
 import {exportSave, hasCampaign, LIMIT, parseSave, type ProfileStore} from './storage.ts';
@@ -19,7 +23,7 @@ export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules:
 import type {NetSession} from '../net/session.ts';
 export interface Hooks {
   room():NetSession|null;
-  store:ProfileStore; save: Save; play(id:number|Mode):void; persist(): void; start(fresh: boolean,pair?:boolean,unsaved?:boolean): boolean; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string,watch?:boolean): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): boolean;
+  store:ProfileStore; save: Save; play(id:number|Mode|Job):void; persist(): void; start(fresh: boolean,pair?:boolean,unsaved?:boolean): boolean; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string,watch?:boolean): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): boolean;
   canHost: boolean; app: boolean; info(): { builtIn:boolean; playing:boolean;won:boolean; pads:number; challenge:string; flag:boolean; kits:{slot:number;id:string;keys:Prompts}[];server:string; online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -77,6 +81,9 @@ export class Ui {
   private undo: string[] = [];
   private redo: string[] = [];
   private draft!: Save['rules'];
+  private studio=new Studio();
+  private mix=0;
+  private site=1;
   private brush=1; private region=-1;
   root: HTMLElement; h: Hooks; screen = ''; private rooms: RoomInfo[] = []; private msg = ''; private stack: string[] = []; onOpen: (open: boolean) => void = () => {}; capture: (f: ((c: string) => void) | null) => void = () => {}; private wait = '';
   private preview?:Save;
@@ -103,11 +110,16 @@ export class Ui {
     root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null; if (b) { play(b.dataset.a === 'back' ? 'uiback' : 'ui'); this.act(b.dataset.a!, b.dataset.v ?? ''); } });
     root.addEventListener('change',e=>{
       const input=e.target as HTMLInputElement;
+      if(input.id==='blueprint'&&input.files?.[0]){
+        void this.studio.read(input.files[0]).then(()=>{if(this.screen==='studio'){this.draw();this.say('Site imported. Undo restores the previous design.');}}).catch(e=>this.say(e.message));
+        input.value='';
+      }
+      if(input.id==='mix-site'){this.site=Number(input.value);this.draw();}
       if(input.id==='restore-file') void this.readFile(input);
     });
     root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, s = h.save; if (t.dataset.o) { (s.opt as unknown as Record<string, number>)[t.dataset.o] = Number(t.value); h.apply(); h.persist(); } if (t.id === 'name') { s.name = t.value; h.persist(); } if (t.id === 'server') { s.server = t.value.trim(); h.persist(); } });
     root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector('[data-a]') as HTMLElement | null)?.click(); } });
-    addEventListener('keydown', (e) => { if (!this.screen || this.wait) return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
+    addEventListener('keydown', (e) => { if (!this.screen || this.wait || (e.target as HTMLElement).tagName==='SELECT') return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
   }
   focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
   adjust(delta:number):void {
@@ -181,6 +193,25 @@ export class Ui {
         if (!h.info().touch) return h.play(Number(v));
         return this.previewMission(Number(v));
       case 'deploy': return h.play(Number(v));
+      case 'material':this.studio.brush=v;return this.draw();
+      case 'tile':this.msg='';this.studio.paint(Number(v));return this.draw();
+      case 'site-undo':this.studio.undo(v!=='redo');return this.draw();
+      case 'starter':this.studio.set(starter());return this.draw();
+      case 'test-site':
+      case 'share-site':
+        try{
+          if(a==='share-site')return this.studio.download();
+          return h.play(workshop(this.studio.grid));
+        }catch(e){return this.say((e as Error).message);}
+      case 'mix':this.mix^=1<<Number(v);return this.draw();
+      case 'start-mix':
+        if(v==='plus'&&s.cleared.length!==40)return this.say('Clear all 40 missions first.');
+        return h.play(remix(this.site,this.mix,v==='plus'));
+      case 'party':{
+        const room=h.room(),id=v as Party;
+        if(room){if(room.slot===room.host)room.command({c:'party',id});return h.resume();}
+        return h.play(party(id));
+      }
       case 'job': return h.play(v as Mode);
       case 'region': this.region=Number(v); return this.draw();
       case 'badge': s.book.badge=!s.book.badge; h.persist(); return this.draw();
@@ -274,7 +305,7 @@ export class Ui {
     const lines=this.h.save.book.runs;
     const current=[false,true].map(ai=>{
       const line=lines[recordKey(id,diff,ai)];
-      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved':'';
+      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved'+(line.high===undefined?'':' / Best '+line.high):'';
     }).filter(Boolean).join('<br>')||'Play';
     if(typeof id==='string' && id.endsWith('-v2')){
       const previous=this.record(id.slice(0,-3),diff);
@@ -348,12 +379,33 @@ export class Ui {
           </div>
           ${this.map(reg,next)}
           <p class="dim">${total} rescued at Home Turf. Gold needs the contract and zero deaths or retries.</p>
-          <div class="row">${back}${b('go','Build a test yard','yard')}</div></section>`;
+          <div class="row">${back}${b('go','Build a test yard','yard')}${b('go','Site workshop','studio')}</div></section>`;
         break;
+      }
+      case 'mix': {
+        if(this.site>unlockedTo(s.cleared))this.site=1;
+        const job=remix(this.site,this.mix),plus=remix(this.site,this.mix,true);
+        x=`<section class="wide"><h1>Built to Break</h1>
+          <p>Choose a site and stack any rules. Some combinations can make a site impossible. Each combination has separate records.</p>
+          <label>Site<select id="mix-site">${MISSIONS.slice(0,unlockedTo(s.cleared)).map(q=>`<option value="${q.id}" ${this.site===q.id?'selected':''}>${q.id}. ${q.name}</option>`).join('')}</select></label>
+          <div class="duo">${LABELS.map((label,j)=>b('mix',(this.mix&(1<<j)?'ON / ':'')+label,String(j),'card '+(this.mix&(1<<j)?'on':''))).join('')}</div>
+          ${b('start-mix','Play challenge / '+this.record(job.key),'remix','hot')}
+          <h2>New Game Plus</h2><p>Reinforcements, new patrols, weather and boss escorts. Continue through the next sites with these rules.</p>
+          ${s.cleared.length===40?b('start-mix','Start NG+ / '+this.record(plus.key),'plus'):'Clear all 40 missions to unlock.'}${msg}${back}</section>`;break;
+      }
+      case 'party':{
+        x=`<section class="wide"><h1>Crew events</h1><p>${i.online?'Host starts a round for the room.':'Practice solo, press F2 for two on keyboard or Start on another pad.'}</p>
+        ${PARTIES.map(id=>b('party',`<strong>${events[id][0]}</strong><br>${events[id][1]}<br><small>${this.record(party(id).key)}</small>`,id,'card')).join('')}${back}</section>`;break;
+      }
+      case 'studio':{
+        x=`<section class="studio"><h1>Site workshop / 28 x 12</h1>
+          ${this.studio.html()}<div class="row">${b('site-undo','Undo')}${b('site-undo','Redo','redo')}${b('starter','Example')}${b('test-site','Play test','','hot')}</div>
+          <div class="row">${b('share-site','Export site')}<label>Import site<input type="file" id="blueprint" accept="application/json,.json"></label>${back}</div>${msg}</section>`;break;
       }
       case 'jobs': {
         const now=Date.now();
         x=`<section class="wide board"><h1>Special jobs</h1><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
+          <div class="duo">${b('go','Challenges & NG+','mix')}${b('go','Crew events','party')}</div>
           ${MODES.filter(m=>m!=='yard').map(mode=>{
             const job=operation(mode,now);
             return (mode==='dock'?'<h2>Docklands / Guest specialists</h2>':'')+b('job',`<span>${this.record(job.key,mode==='weekly'?1:s.rules.diff)}</span>${job.name}<small>${job.brief} ${job.hero?HERO[job.hero].name:''}</small>`,mode);
@@ -364,6 +416,7 @@ export class Ui {
         x=`<section class="wide"><h1>Crew & gear</h1><p>Complete a contract for a blue helmet lamp. Finish three campaign missions as a hero to earn their gold chevrons. A replay counts.</p>
           ${b('badge','Show earned gear / '+(s.book.badge?'On':'Off'))}
           <div class="two">${heroesFor(s.cleared).map(id=>`<p>${HERO[id].name} &middot; ${s.book.mastery[id]??0} clears · ${(s.book.mastery[id]??0)>=3?'Chevrons earned':(3-(s.book.mastery[id]??0))+' to chevrons'}</p>`).join('')}</div>
+          <h2>Achievements</h2><div class="two">${achievements(s.book).map(q=>`<p>${q.earned?'★':'☆'} ${q.name}<br><small>${q.goal}</small></p>`).join('')}</div>
           <h2>Home Turf / ${total} rescued</h2><p>Best rescue counts restore the tool shed at 1, the clinic at 4 and the canteen at 8.</p>
           <p class="dim">Best medal, fastest time and most rescues are independent records for each difficulty. AI runs are listed separately. Silver needs a contract or a clean run.</p>${back}</section>`;break;
       }
@@ -433,7 +486,7 @@ export class Ui {
       }
       case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('go','Picture & accessibility','video')}${b('soundcheck', 'Test sound effects')}${b('low', `Quick preset / ${presets[s.opt.detail]}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
       case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Tool belt</h2><p>Hold Taunt (T, / for P2, LB or !) + Melee to cycle. Special uses the tool. Winch a wall before cutting its base or pull twice. Remote plants then detonates. Concrete builds cover, Down builds a bridge. Magnet pulls, Down pushes.</p><p>Taunt + Fire for alternate shots. Aim up or down. Taunt + Jump to slide, mantle, boost a mate or donate a reserve life. Add Down midair to slam. Tap Taunt to ping, Up to go, Down for help.</p><p>1 / 3 / 6 / 10 clears grant faster shots, reserve special (Taunt + Up + Special), faster tools and faster moves. Disabled on weekly jobs.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
-      case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
+      case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${i.host&&!i.mission?b('go','Crew events','party'):''}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${!i.online&&i.playing?b('go','Site workshop','studio'):''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
     const keep = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.a + '|' + document.activeElement.dataset.v : '';
     this.root.innerHTML = x; this.root.className = 'on s-' + this.screen; if (this.screen === 'board') this.paint();

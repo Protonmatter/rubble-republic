@@ -3,6 +3,7 @@ import { contractFor } from '../content/contracts.ts';
 import { HERO } from '../content/heroes.ts';
 
 interface RecordLine {
+  high?:number;
   best: number;
   rescued: number;
   medal: number;
@@ -38,7 +39,7 @@ export function bookFrom(raw: unknown): Book {
       ![1, 2, 3].includes(r.medal)
     )
       continue;
-    book.runs[key] = { best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
+    book.runs[key] = { ...(r.high!==undefined&&count(r.high)?{high:r.high}:{}), best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
   }
   for (let m = 1; m <= 40; m++) {
     const { id, revised } = contractFor(m);
@@ -65,11 +66,12 @@ export function award(
   seats: { slot: number; joined: number }[],
 ): boolean {
   const crew = f.crew.filter((p) => !p.bot && seats.some((q) => q.slot === p.slot && q.joined === p.joined));
-  if (!crew.length || f.operation === 'yard' || (f.operation === 'rush' && f.mission !== 32)) return false;
+  if (!crew.length || f.operation === 'yard' || f.operation==='studio'|| (f.operation === 'rush' && f.mission !== 32)) return false;
   const { book, cleared } = profile,
     key = recordKey(f.operation || f.mission, f.diff, f.assisted),
     old = book.runs[key];
   book.runs[key] = {
+    ...(f.high===undefined?{}:{high:Math.max(old?.high??0,f.high)}),
     best: Math.min(old?.best ?? Infinity, f.elapsed),
     rescued: Math.max(old?.rescued ?? 0, f.saved),
     medal: Math.max(old?.medal ?? 0, medal(f)),
@@ -81,4 +83,18 @@ export function award(
   if (!cleared.includes(f.mission)) profile.cleared = [...cleared, f.mission].sort((a, b) => a - b);
   for (const hero of new Set(crew.map((p) => p.hero))) book.mastery[hero] = (book.mastery[hero] ?? 0) + 1;
   return true;
+}
+
+export function achievements(book:Book){
+  const runs=Object.entries(book.runs);
+  return [
+    {name:'First shift',goal:'Finish a mission',earned:runs.some(([k])=>/^\d+\//.test(k))},
+    {name:'Clean boots',goal:'Earn a gold medal',earned:runs.some(([,r])=>r.medal===3)},
+    {name:'Full canteen',goal:'Rescue 12 workers',earned:workers(book)>=12},
+    {name:'Foreman',goal:'Reach rank V',earned:Object.values(book.mastery).some(n=>n>=10)},
+    {name:'Port of call',goal:'Clear Liquid Assets',earned:runs.some(([k])=>k.startsWith('40/'))},
+    {name:'Overtime',goal:'Win a New Game Plus site',earned:runs.some(([k])=>k.startsWith('plus-'))},
+    {name:'Night watch',goal:'Extract after 90s of Siege',earned:runs.some(([k,r])=>k.startsWith('party-siege/')&&(r.high??0)>=90)},
+    {name:'Full card',goal:'Complete all five events',earned:new Set(runs.filter(([k])=>k.startsWith('party-')).map(([k])=>k.split('/')[0])).size>=5},
+  ];
 }

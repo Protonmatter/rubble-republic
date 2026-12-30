@@ -29,7 +29,7 @@ try {
   await p.addInitScript(() =>
     localStorage.setItem(
       'rubble-republic.save',
-      JSON.stringify({ v: 1, cleared: Array.from({ length: 32 }, (_, i) => i + 1) }),
+      JSON.stringify({ v: 1, cleared: Array.from({ length: 40 }, (_, i) => i + 1) }),
     ),
   );
   await p.goto('https://benchmark.invalid/');
@@ -39,7 +39,7 @@ try {
       await p.evaluate((count) => {
         while (__rr.sess.slots.length < count) __rr.sess.join('ton', 0);
       }, layout);
-    for (const m of [2, 10, 19, 26, 32])
+    for (const m of [2, 10, 19, 26, 32, 40])
       for (const low of [false, true]) {
         await p.evaluate(
           ({ m, low }) => {

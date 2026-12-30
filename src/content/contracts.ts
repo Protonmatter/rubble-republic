@@ -47,8 +47,8 @@ export function campaignRules(s: State) {
 }
 export function contractStatus(s: State) {
   const mode = s.job?.mode;
-  if (mode === 'yard') return '';
-  if (mode === 'survival' || mode === 'rush' || (campaignRules(s) && contractFor(s.mission).rule === 'clean')) {
+  if (mode === 'yard'||mode==='studio') return '';
+  if (s.job?.party||s.job?.flags!==undefined||mode === 'survival' || mode === 'rush' || (campaignRules(s) && contractFor(s.mission).rule === 'clean')) {
     if (s.wipes || s.phase === 'lost') return 'MISSED';
     return s.phase === 'won' && (mode !== 'rush' || s.mission === 32) ? 'DONE' : 'ON TRACK';
   }
@@ -164,11 +164,11 @@ export function evaluateContract(s: State) {
     s.contract = s.saved === 2;
     return;
   }
-  if (mode === 'rush' || mode === 'survival') {
+  if (s.job?.party||s.job?.flags!==undefined||mode === 'rush' || mode === 'survival') {
     s.contract = !s.wipes;
     return;
   }
-  if (mode === 'yard') {
+  if (mode === 'yard'||mode==='studio') {
     s.contract = false;
     return;
   }

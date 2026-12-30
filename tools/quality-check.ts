@@ -59,7 +59,7 @@ export async function checkBoardAndYard(open: Open) {
     await p.reload();
     await p.waitForSelector('#boot', { state: 'detached' });
     await click(p, 'go', 'board');
-    assert.match(await p.locator('[data-a=find-stamp]').innerText(), /1 of 6/i);
+    assert.match(await p.locator('[data-a=find-stamp]').innerText(), /1 of 14/i);
     for (const id of [10, 13, 10]) {
       await click(p, 'find-stamp');
       assert.equal(await p.locator('.node.selected').getAttribute('data-v'), String(id));

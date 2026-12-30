@@ -1,3 +1,4 @@
+import { MOD } from '../content/break.ts';
 import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
@@ -98,6 +99,7 @@ export function destroyTile(s: State, tx: number, ty: number, owner = -1): void 
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
   markCut(s, tx, ty, owner);
+  if(s.job?.party==='derby'&&owner>=0&&owner<4&&s.players[owner].on&&s.timer<3600)s.players[owner].points++;
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
   if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, by: owner, t: 5 + Math.floor(rnd(s) * 5) });
@@ -113,7 +115,9 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   const m = MATS[k];
   if (m.hp === 0 || m.hp >= 255) return false;
   if (type === 'fire' && m.flam) ignite(s, tx, ty, own);
-  const d = type === 'acid' ? dmg : dmg - m.armor;
+  const flags=s.job?.flags??0;
+  if(flags&MOD.double)dmg*=2;
+  const d = flags&MOD.one ? 255 : type === 'acid' ? dmg : dmg - m.armor;
   if (d <= 0) return false;
   if (s.hp[i] <= d) { destroyTile(s, tx, ty, crewCause(s, own) ? own : -1); return true; }
   s.hp[i] -= Math.floor(d);

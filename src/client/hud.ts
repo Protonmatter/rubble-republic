@@ -1,3 +1,4 @@
+import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
 import { headline } from './presentation.ts';
 import { setPiece } from '../content/campaign.ts';
@@ -43,6 +44,7 @@ export class Hud {
     text(c,`${kit.key}  ${H.specName}`,x+62,y+24,'#fff3e0');text(c,`${kit.mel}  ${MELEE[kit.id].name}`,x+62,y+35,'#ffb13d');
   }
   objective(s:State):string {
+    if(s.job?.party&&!s.goalDone)return standings(s)+(s.job.party==='derby'||s.job.party==='king'?'  /  '+Math.max(0,60-Math.floor(s.timer/60))+'s':'');
     if(!s.mission) return 'Home Turf / Pick a hero and a door';
     if(s.phase==='won') return 'Mission clear';
     return s.goalDone?'Board the dropship':(GOAL[s.goal]??GOAL.none)(s);
@@ -137,14 +139,15 @@ export class Hud {
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
     text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
-    if(s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
+    if(s.job?.party)text(c,standings(s),320,230,'#ffe14a',1,.5);
+    if(s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
       const clean=!r.wipes&&!r.deaths;
       text(c,(r.assisted?'AI CREW / ':'')+(r.contract?'BONUS MET':'BONUS MISSED')+(clean?' / CLEAN':' / DEATH OR RETRY'),320,266,'#ffe9c0',1,.5);
       const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
     if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':s.job.mode==='yard'?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
-    if (s.pt > 100) text(c, s.job&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
+    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&s.mission<40)&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   private scene(s: State, f: number, keys: Prompts): void {
     const S = SCENES[s.cutId], c = this.c; if (!S) return; const n = Math.min(S.lines.length - 1, s.cutLine), L = S.lines[n], t = s.cutT;

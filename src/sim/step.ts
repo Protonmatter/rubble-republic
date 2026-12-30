@@ -1,3 +1,5 @@
+import { remix,party,type Party } from '../content/break.ts';
+import { stepEvent } from './party.ts';
 import { evaluateContract, retireCause } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
@@ -22,6 +24,7 @@ export type Cmd =
   | { c: 'leave'; slot: number }
   | { c: 'go'; m: number }
   | { c:'dispatch'; m:number; diff:number; heroes:string[] }
+  | { c:'party';id:Party }
   | { c: 'retry' };
 
 export const DEFAULT_RULES: Rules = { diff: 1, lock: false, lives: 3 };
@@ -96,7 +99,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
     const {slot, joined, bot, start, perk, homePerk, hat, score} = p;
     Object.assign(p,newPlayer(slot),{joined,bot,start,perk,homePerk,hat,score,on:true});
     setHero(p, s.job?.hero || p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
-    p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 ? 0 : p.score; p.prev = 0xffff;
+    p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 || s.job?.party ? 0 : p.score; p.prev = 0xffff;
     spawnPlayer(s, p, s.cpx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11, s.cpy); i++;
   }
   if (cp < 0) s.time = 0;
@@ -136,6 +139,7 @@ export function applyCmd(s: State, c: Cmd): void {
     }
     s.players[c.slot] = newPlayer(c.slot);
   }
+  else if(c.c==='party'&&s.phase==='hub')startJob(s,party(c.id));
   else if(c.c==='dispatch' && s.phase==='hub' && c.m>=1 && c.m<=unlockedTo(s.cleared)){
     const heroes=heroesFor(s.cleared);
     for(const p of s.players) if(p.on&&heroes.includes(c.heroes[p.slot]))p.start=c.heroes[p.slot];
@@ -273,6 +277,7 @@ function stepGoal(s: State): void {
   if (!s.bossOn && lead) { const b = s.ents.find((e) => ENEMIES[e.k].boss); if (b && live.some((p) => Math.abs(p.x - b.x) < 250 && Math.abs(p.y - b.y) < 330)) { s.bossOn = true; emit(s, 'bossin', b.x, b.y - 30, { k: b.k }); } }
   // Waves and timers.
   s.timer++;
+  if(s.job)stepEvent(s);
   while (s.wi < s.waves.length && s.waves[s.wi].t * 60 <= s.timer) {
     const w = s.waves[s.wi++];
     if (s.ents.length < 26) for (let i = 0; i < w.n; i++) { const e = spawnEnemy(s, w.k, (w.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2)) * TS + 8, w.y * TS, 1); e.wave = true; e.al = 999; e.lost = -100000; }
@@ -294,7 +299,8 @@ function stepGoal(s: State): void {
   evaluateContract(s);
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
-      s.result = {...statsOf(s), operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
+      s.result = {...statsOf(s),
+        ...(s.job?.party?{high:s.job.party==='siege'?Math.floor(s.timer/60):Math.max(0,...on.map(p=>s.job?.party==='duo'?p.score:p.points))}:{}), operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
         crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills}) => ({slot, joined, hero, bot, rescues, deaths, kills}))};
       s.tally = on.reduce((a, p) => a + p.score, 0); for (const p of on) if (!p.alive || !p.out) p.out = true; emit(s, 'won', s.ex, s.ey); return; }
   }
@@ -335,6 +341,7 @@ function stepWon(s: State, pressed: number): void {
   const go = pressed & (B.JUMP | B.FIRE), hub = pressed & (B.MELEE | B.SPEC);
   if (!go && !hub && s.pt < 1500) return;
   if (s.job) {
+    if(s.job.mode==='plus'&&!hub&&s.mission<40)return startJob(s,remix(s.mission+1,s.job.flags??0,true));
     const nextBoss=RUSH[RUSH.indexOf(s.mission)+1];
     if (hub || s.job.mode!=='rush' || !nextBoss) return loadMission(s,0);
     const total=statsOf(s);

@@ -1,3 +1,4 @@
+import { PARTIES } from '../content/break.ts';
 // Lobby and relay server. Never runs the game. One process, one port: static client, /healthz and WebSocket.
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -124,7 +125,9 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       }
       case 'cmd': {
         if (!r || p.slot !== r.host || !p.playing) return;
-        const c = m.cmd; if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(40, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
+        const c = m.cmd;
+        if(c?.c==='party'&&PARTIES.includes(c.id))return cmd(r,r.max+8,{c:'party',id:c.id});
+        if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(40, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
       }
       case 'chat': { const t = clean(m.m, 80); if (r && t) all(r, { t: 'chat', slot: p.slot, m: t }); return; }
       case 'info': if (r && p.slot === r.host) r.m = Number(m.m) | 0; return;

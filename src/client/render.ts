@@ -1,3 +1,4 @@
+import { MOD } from '../content/break.ts';
 import { TOOLS } from '../sim/tools.ts';
 // World renderer. Reads state, never writes it.
 import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.ts';
@@ -345,11 +346,14 @@ export class Renderer {
     if (e.burst > 0 || (e.k === 'sniper' && e.st > 0) || (e.k === 'bomber' && e.st > 0 && (f >> 2) % 2)) fr = 5; else if (Math.abs(e.vx) > 0.15 || e.k === 'drone' || e.k === 'crawler' || e.k === 'nest') fr = 1 + ((s.tick >> (Math.abs(e.vx) > 1.4 ? 2 : 3)) & 3);
     const loose = hum && (e.toss > 0 || !!e.held), out = hum && !loose && e.stun > 14 && e.ground, wildly = hum && e.fear > 0; if (loose || wildly) fr = 6 + ((s.tick >> 2) & 1); else if (out) fr = 6;
     const n = `e/${e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
+    const giant=(s.job?.flags??0)&MOD.giant;
+    if(giant){c.save();c.translate(X,Y);c.scale(1.6,1.6);c.translate(-X,-Y);}
     if (e.cloak) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);
     if (loose || out) sprPart(c, n, [0, 0, 32, 32], X, Y - (out ? 5 : 9), e.held ? Math.PI / 2 : out ? (fl ? 1 : -1) * Math.PI / 2 : (sign(e.vx) || 1) * s.tick * 0.32, fl);
     else if (e.down > 0) { c.save(); c.translate(Math.round(X), Math.round(Y - 4)); c.rotate((fl ? -1 : 1) * Math.PI / 2); spr(c, n, -16, -16); c.restore(); }
     else if (e.k === 'crawler' && e.a & 3) { c.save(); c.translate(Math.round(X), Math.round(Y - d.h / 2)); c.rotate([0, -Math.PI / 2, Math.PI, Math.PI / 2][e.a & 3]); spr(c, n, -24, -38 + d.h / 2, fl); c.restore(); }
     else spr(c, n, X - w / 2, Y - fy, fl);
+    if(giant)c.restore();
     c.globalAlpha = 1;
     if (out && (f >> 3) & 1) text(c, '*', X + Math.sin(f * 0.15) * 7, Y - 22, '#ffe14a', 1, 0.5);
     if (e.mark) { text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); this.bar(X, Y - 28, e.hp / e.max, '#ff4060'); }

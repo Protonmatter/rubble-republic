@@ -1,3 +1,4 @@
+import type { Job } from '../content/operations.ts';
 import {recentServers} from './recent.ts';
 // Entry point: boot, main loop, session changes, saving.
 import { budget, intensity } from './presentation.ts';
@@ -55,7 +56,7 @@ function startLocal(fresh: boolean, pair = false, unsaved = false): boolean {
   return true;
 }
 
-function playFromBoard(id:number|Mode):void {
+function playFromBoard(id:number|Mode|Job):void {
   if(sess?.online) return;
   let local:LocalSession;
   if(sess instanceof LocalSession) local=sess;
@@ -65,7 +66,7 @@ function playFromBoard(id:number|Mode):void {
   }
   const s=local.rb.s;
   if(typeof id==='number') applyCmd(s,{c:'go',m:id});
-  else startJob(s,operation(id,Date.now(),save.grid));
+  else startJob(s,typeof id==='object'?id:operation(id,Date.now(),save.grid));
   enter(local);
 }
 /* ---------- Online ---------- */
