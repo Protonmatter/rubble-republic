@@ -2,7 +2,8 @@ import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
 import { headline,sceneMotion,siteTitle } from './presentation.ts';
 import { setPiece } from '../content/campaign.ts';
-import { bg, spr, sprTint, text, wrap, size } from './assets.ts';
+import { encounters } from './field-guide.ts';
+import { printArt, bg, spr, sprTint, text, wrap, size } from './assets.ts';
 import { SLOT_COLOR } from './theme.ts';
 import { hazardPhase, type State } from '../sim/state.ts';
 import type { Fx } from './fx.ts';
@@ -28,6 +29,7 @@ export class Hud {
   private confirmed?:State;
   confirm(s:State):void { this.confirmed=s; }
   allowFlash=true;
+  uniforms:string[]=[];
   skipIntro(){this.intro=0;}
   reset():void { this.confirmed=undefined; this.kits.clear(); this.last=-1; }
   showKit(slot:number,id:string,keys:Prompts,tick:number):void {
@@ -40,7 +42,7 @@ export class Hud {
     const y=row<0?274:row<2?232:286, x=Math.round(right?640-(w+8)*k+(1-k)*8:-w+(w+8)*k);
     c.fillStyle='rgba(23,17,31,.88)';c.beginPath();c.moveTo(x+8,y);c.lineTo(x+w,y);c.lineTo(x+w-8,y+48);c.lineTo(x,y+48);c.fill();
     c.fillStyle=col;c.beginPath();c.moveTo(x+8,y);c.lineTo(x+56,y);c.lineTo(x+48,y+48);c.lineTo(x,y+48);c.fill();
-    c.save();c.translate(right?x+60:x-4,y-14);c.scale(right?-2:2,2);spr(c,`h/${kit.id}/${t<26?14:t<44?12:13}`,0,0);c.restore();
+    c.save();c.translate(right?x+60:x-4,y-14);c.scale(right?-2:2,2);spr(c,`${this.uniforms.includes(kit.id)?'night':'h'}/${kit.id}/${t<26?14:t<44?12:13}`,0,0);c.restore();
     text(c,H.name.toUpperCase(),x+62,y+5,'#ffd23f',H.name.length>12?1:2,0);
     text(c,`${kit.key}  ${H.specName}`,x+62,y+24,'#fff3e0');text(c,`${kit.mel}  ${MELEE[kit.id].name}`,x+62,y+35,'#ffb13d');
   }
@@ -76,7 +78,7 @@ export class Hud {
     if (s.outT > 0 && s.phase === 'play') text(c, `Leaving in ${Math.ceil((420 - s.outT) / 60)}`, 320, 28, '#7dff8a', 1, 0.5);
     if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
     // Boss bars.
-    let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
+    let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; printArt(c,e.k,152,by-14,22); const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
     if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
     else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 24, (170 - this.intro) / 10 + 0.1); c.save(); c.translate(0, -58); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.85)'; c.fillRect(0, 92, 640, 91);
         const progress=Math.min(1,(170-this.intro)/55);
@@ -109,7 +111,7 @@ export class Hud {
     const c = this.c; s.players.forEach((p, i) => {
       if (!p.on) return; const x = i % 2 ? 640 - 132 : 6, y = i < 2 ? 6 : h.views.length ? 186 : 50, col = SLOT_COLOR[i], H = HERO[p.hero], me = h.slots.includes(i);
       c.fillStyle = 'rgba(23,17,31,0.55)'; c.fillRect(x, y, 126, 38); c.fillStyle = col; c.fillRect(x, y, 3, 38);
-      c.save(); c.translate(x + 6, y + (p.shotT>3?3:5)); c.scale(0.5, 0.5); spr(c, `p/${p.hero}`, 0, 0); c.restore(); if (!p.alive && s.phase !== 'hub') { c.fillStyle = 'rgba(23,17,31,0.7)'; c.fillRect(x + 5, y + 2, 32, 34); text(c, 'X', x + 21, y + 12, '#e5383b', 2, 0.5); }
+      printArt(c,p.hero,x+6,y+(p.shotT>3?3:5),30); if (!p.alive && s.phase !== 'hub') { c.fillStyle = 'rgba(23,17,31,0.7)'; c.fillRect(x + 5, y + 2, 32, 34); text(c, 'X', x + 21, y + 12, '#e5383b', 2, 0.5); }
       text(c, (h.names[i] || H.name).slice(0, 14), x + 40, y + 4, me ? '#fff3e0' : '#c8b8d0');
       const stable=this.confirmed?.players[i];
       if(me&&!p.alive&&stable?.lastCause&&!stable.alive&&stable.joined===p.joined&&this.confirmed?.mission===s.mission){
@@ -137,7 +139,8 @@ export class Hud {
     c.fillStyle='#61263f';c.fillRect(130,64,380,1);
     text(c,headline(s.result!),320,69,'#21182d',2,.5,'');
     text(c,'ED. '+String(s.mission).padStart(2,'0'),132,54,'#61263f',1,0,''); text(c, (s.job?.name??m.name).toUpperCase(), 320, 90, '#61263f', 1, 0.5,''); const t = (s.time+s.runTicks) / 60; text(c, `TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 320, 104, '#21182d', 1, 0.5,'');text(c,'DAMAGE $'+(s.rubble*120+s.largest*40),508,104,'#963c2a',1,1,'');
-    text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
+    text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); printArt(c,p.hero,146,y-2,20);
+      spr(c, `${h.slots.includes(p.slot)&&this.uniforms.includes(p.hero)?'night':'h'}/${p.hero}/13`, 161, y - 11); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 192, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
     if(!s.job?.party)text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
     if(s.job?.party)text(c,standings(s),320,230,'#ffe14a',1,.5);
@@ -150,11 +153,38 @@ export class Hud {
     if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
     if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&s.mission<40)&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
+  /** Replace only the final panel of an existing boss briefing. The caption,
+   * skip controls and timing remain shared by every player. */
+  private reveal(s:State,ids:string[]):void {
+    const c=this.c;
+    printArt(c,'region/'+META[s.cutThen].region,0,26,640,240);
+    c.fillStyle='#0f1223da';c.fillRect(0,26,640,240);
+    const duo=ids.length===2;
+    for(const [i,id] of ids.entries()){
+      const d=ENEMIES[id], x=duo?i*320:0;
+      const size=duo?150:240;
+      c.fillStyle='#ffb539';
+      c.fillRect(x+(duo?82:0),26,size+6,size);
+      printArt(c,id,x+(duo?85:0),26,size);
+      const mid=x+(duo?160:442),y=duo?187:111;
+      text(c,'SITE '+s.cutThen+' / '+(duo?'UNIT '+(i+1):'BOSS INTEL'),mid,y-18,'#ffae48',1,.5);
+      text(c,d.name,mid,y,'#ffefce',duo?2:3,.5);
+      text(c,d.intro??'',mid,y+31,'#ffd55c',1,.5);
+      if(!duo){
+        c.fillStyle='#f37043';c.fillRect(308,165,268,2);
+        text(c,'OPENING MOVE',mid,181,'#bdeee4',1,.5);
+        text(c,d.attacks![0][0].toUpperCase(),mid,199,'#fff3e0',2,.5);
+      }
+    }
+  }
   private scene(s: State, f: number, keys: Prompts, shake:number): void {
     const S = SCENES[s.cutId], c = this.c; if (!S) return; const n = Math.min(S.lines.length - 1, s.cutLine), L = S.lines[n], t = s.cutT;
     const motion=sceneMotion(L.fx,t,this.allowFlash,shake);
     const k=motion.shake, ox = (Math.random() - 0.5) * k, oy = (Math.random() - 0.5) * k; c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 360); c.save(); c.translate(ox, oy);
-    for (let l = 0; l < 4; l++) { const im = bg(S.bg, l); if (im) { const x = -(((f * [0, 0.05, 0.1, 0.18][l]) % 640)); c.drawImage(im, x, -40); c.drawImage(im, x + 640, -40); } }
+    if(s.cutId==='pre'+s.cutThen&&META[s.cutThen]){
+      printArt(c,'region/'+META[s.cutThen].region,-32,-4,706,248);
+    }else for (let l = 0; l < 4; l++) { const im = bg(S.bg, l); if (im) { const x = -(((f * [0, 0.05, 0.1, 0.18][l]) % 640)); c.drawImage(im, x, -40); c.drawImage(im, x + 640, -40); } }
+    c.fillStyle='#17111f55';c.fillRect(0,26,640,210);
     c.fillStyle = '#17111f'; c.fillRect(0, 236, 640, 130); for (let x = 0; x < 40; x++) { spr(c, `t/${S.bg}/dirt/${(x * 7) & 3}`, x * 16, 236); spr(c, `t/${S.bg}/cap/${(x * 5) & 3}`, x * 16, 233); }
     // Replay entrances, exits and walks up to the current line.
     const cast = new Map<string, { x: number; f: number; mv: boolean }>(); for (const [id, x, d] of S.cast) { const e = n === 0 ? Math.min(1, t / 40) : 1; cast.set(id, { x: d > 0 ? x - (1 - e) * 200 : x + (1 - e) * 200, f: d, mv: e < 1 }); }
@@ -162,7 +192,9 @@ export class Hud {
     c.save(); c.imageSmoothingEnabled = false; for (const [id, a] of cast) { const talk = L.w === id, fr = a.mv ? 2 + ((f >> 2) % 6) : talk && (t >> 3) % 4 === 0 ? 13 : (f >> 4) & 1, z = 3; c.setTransform(z, 0, 0, z, Math.round(a.x + ox - 16 * z), Math.round(238 + oy - 31 * z)); if (id === 'slate' || size(`h/${id}/0`)[0]) spr(c, `h/${id}/${fr}`, 0, 0, a.f < 0); if (id === 'slate') { c.globalAlpha = 0.12; sprTint(c, `h/${id}/${fr}`, '#6fe3ff', 0, 0, a.f < 0, 0.18); } } c.setTransform(1, 0, 0, 1, 0, 0); c.restore();
     if (L.fx === 'boom' && t < 50) for (let i = 0; i < 4; i++) { const g = Math.floor((t - i * 6) / 5); if (g >= 0 && g < 8) { c.save(); c.translate(120 + i * 130, 170 + (i % 2) * 40); c.scale(2, 2); spr(c, `fx/boom/${g}`, -36, -36); c.restore(); } } if (motion.flash>0) { c.fillStyle = `rgba(255,250,230,${motion.flash})`; c.fillRect(0, 0, 640, 360); } c.restore();
     c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 26); if (S.title && n === 0) { c.globalAlpha = Math.min(1, t / 20) * Math.max(0, Math.min(1, (260 - t) / 40)); text(c, S.title, 320, 70, '#ffd23f', 4, 0.5); c.globalAlpha = 1; }
-    c.fillStyle = '#17111f'; c.fillRect(0, 268, 640, 92); this.hazard(266, 0); const who = SPEAKERS[L.w] ?? '', px = who ? 92 : 40; if (who) { c.fillStyle = '#3a2c4a'; c.fillRect(20, 280, 60, 62); spr(c, `p/${L.w}`, 20, 282); text(c, who, px, 282, '#ff9d2e'); }
+    const enemies=s.cutId==='pre'+s.cutThen?encounters[s.cutThen]:undefined;
+    if(enemies && n===S.lines.length-1)this.reveal(s,enemies);
+    c.fillStyle = '#17111f'; c.fillRect(0, 268, 640, 92); this.hazard(266, 0); const who = SPEAKERS[L.w] ?? '', px = who ? 92 : 40; if (who) { c.fillStyle = '#3a2c4a'; c.fillRect(20, 280, 60, 62); if(!printArt(c,L.w,20,282,60))spr(c,`p/${L.w}`,20,282); text(c, who, px, 282, '#ff9d2e'); }
     const shown = Math.floor(t * 1.3); let left = shown; wrap(L.t, who ? 86 : 92).forEach((q, i) => { if (left > 0) text(c, q.slice(0, left), px, (who ? 298 : 292) + i * 14, who ? '#fff3e0' : '#ffe9c0'); left -= q.length; });
     if (shown > L.t.length && (f >> 4) % 2) text(c, keys.jump, 620, 340, '#ffd23f', 1, 1); text(c, keys.skip+' skip', 632, 9, '#8c96ae', 1, 1); text(c, `${n + 1}/${S.lines.length}`, 8, 9, '#8c96ae');
   }

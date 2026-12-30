@@ -1,5 +1,6 @@
 import type { Finish, State } from '../sim/state.ts';
 import { contractFor } from '../content/contracts.ts';
+import { UNIFORM_CLEARS } from './field-guide.ts';
 import { HERO } from '../content/heroes.ts';
 
 interface RecordLine {
@@ -22,6 +23,7 @@ export interface Book {
   runs: Record<string, RecordLine>;
   mastery: Record<string, number>;
   badge: boolean;
+  uniforms?: string[];
 }
 export function bookFrom(raw: unknown): Book {
   const data = raw as Partial<Book> | null,
@@ -29,6 +31,11 @@ export function bookFrom(raw: unknown): Book {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   for (const [id, n] of Object.entries(data?.mastery ?? {}))
     if (Object.hasOwn(HERO, id) && count(n)) book.mastery[id] = n;
+  if (Array.isArray(data?.uniforms)) {
+    const unlocked = Object.keys(book.mastery).filter(id =>
+      book.mastery[id] >= UNIFORM_CLEARS && data.uniforms!.includes(id));
+    if (unlocked.length) book.uniforms = unlocked;
+  }
   for (const [key, r] of Object.entries(data?.runs ?? {})) {
     if (
       !/^[a-z0-9-]+\/[0-2]\/[01]$/.test(key) ||

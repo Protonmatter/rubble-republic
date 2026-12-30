@@ -3,11 +3,18 @@
 An original co-op run and gun platformer for 1 to 4 players. Everything except bedrock can be blown up, burned, dug through or dropped on someone. The setting, characters, code, art and sound are all made for this project.
 
 - 18 playable heroes, including six Docklands specialists, each with a weapon, special, trait and melee of their own.
+- An illustrated field guide with animated previews, 11 boss dossiers and 29 collectible prints.
 - Towers, chimneys and billboards topple away from the cut and take their neighbours with them. Every mission has a set piece to bring down.
 - Frightened staff run, trip and drop things. Lift them and throw them.
 - 40 missions in 7 regions, including eight new enemy types and two new bosses, a hub you walk around in, and a story with cutscenes.
 - 1 to 4 players on one screen or online, with rollback netcode. Players can join in the middle of a mission. On a dedicated server, leadership transfers when the host leaves. Leaving a desktop-hosted room shuts down its built-in server.
 - Runs on macOS, Windows and Linux, on arm64 and x64, and in a browser.
+
+## Field guide
+
+Choose **Crew** on the title screen to browse the full cast. Select a portrait for a biography, a kit breakdown and a live sprite preview. **Boss intel** lists attack phases and how to dodge them. The mission board marks boss encounters, including both units at site 30. Press Tab to skip a briefing.
+
+Recruit heroes and clear boss sites to fill **Prints**. Previewing a locked hero keeps the regular deployment requirements in place. Three campaign clears with a hero unlock that hero's **Night shift** uniform. Toggle it in their profile. The choice is saved on your device and applies to local seats, including when you play online.
 
 ## Play
 
@@ -131,13 +138,16 @@ npm test                # rules, content and netcode tests
 npm run test:missions   # a bot plays all 40 missions
 npm run build           # bundle the standalone HTML and server before browser checks
 node tools/playtest.ts  # audio, saves, views, input prompts, job selection and editor
-node tools/dock-check.ts # Docklands, shared blueprints, tool belt and local events offline
+node tools/dock-check.ts # all illustrated profiles, Docklands, blueprints and events offline
 node tools/online.ts    # room voting, watching, late join, shared hashes and migration
 node tools/frame-check.ts # 36 combinations of maps, quality and views
 node tools/soak.ts --hz=180 # 108000 ticks with four clients
-npm run art             # draw all sprites again from code
+npm run art             # rebuild the sprite atlas and contact sheets
+node tools/art/guide.ts # create dist/field-guide.html after the game build
 npm run dist            # build all six desktop packages into release/
 ```
+
+The [Republic art notes](docs/republic-art.md) cover ChatGPT Images artwork, sprite animation, the offline guide and campaign verification. The guide opens all 29 profiles without reading or writing a save.
 
 The original effects and ambience in `assets/yard.mp3` were generated with OpenAI Sound, edited into short clips and crossfaded loops, and layered with the Web Audio synthesizer. The clip times live in `src/client/clips.ts`. Adjust the layers in `src/client/foley.ts`. The standalone build embeds the bank. If the browser cannot decode it, the game keeps the live synth effects and music.
 

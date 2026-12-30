@@ -3,7 +3,8 @@ import type { Job } from '../content/operations.ts';
 import {recentServers} from './recent.ts';
 // Entry point: boot, main loop, session changes, saving.
 import { budget, intensity } from './presentation.ts';
-import { loadAssets, spr, text } from './assets.ts';
+import { encounters } from './field-guide.ts';
+import { loadAssets } from './assets.ts';
 import { Renderer } from './render.ts';
 import { Hud } from './hud.ts';
 import { tier } from '../sim/tools.ts';
@@ -41,7 +42,7 @@ const applyOpts = () => { vol.sfx = save.opt.sfx; vol.ambience = save.opt.ambien
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess = null; paused = false; void window.rr?.stop(); builtIn=false; lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
-function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.clear(); R.fx.bannerT=0;
+function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.uniforms=H.uniforms=save.book.uniforms??[]; R.fx.clear(); R.fx.bannerT=0;
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 /** Returns false when a new campaign could not be saved and the player has not agreed to play it anyway. */
@@ -131,6 +132,8 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
     const view=nearestView(e,origins);
     R.fx.localEvent(e,s,view,R.biome);
     if (quiet) continue;
+    if(e.e==='cutline' && s.phase==='cut' && s.cutId==='pre'+s.cutThen && encounters[s.cutThen]
+       && s.cutLine===SCENES[s.cutId].lines.length-1) play('reveal',.8);
     if ((e.e==='swap'||e.e==='spawn') && sess?.slots.includes(Number(e.slot))) {
       H.showKit(Number(e.slot),String(e.h),R.labels(Number(e.slot)),s.tick);
     }
@@ -183,14 +186,7 @@ function draw(a: number): void {
   R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles; H.allowFlash=R.budget.flash;
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
   if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, vw:R.vw, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
-  else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { const f=save.opt.reduced?0:frame;
-    spr(h,'logo',40,34+Math.sin(f*.03)*2);
-    h.fillStyle='#17111f';h.fillRect(38,216,270,52);
-    h.fillStyle='#ff9d2e';h.fillRect(38,216,4,52);
-    spr(h,'h/'+save.hero+'/'+(2+((f>>3)%6)),49,224);
-    text(h,HERO[save.hero].name.toUpperCase(),88,227,'#ffd23f',2);
-    text(h,'SHIFT '+String(save.cleared.length+1).padStart(2,'0')+'   /   '+workers(save.book)+' WORKERS HOME',89,248,'#fff3e0');
-    for(let i=0;i<40;i++){h.fillStyle=save.cleared.includes(i+1)?'#55dcbe':'#655678';h.fillRect(39+i*6.8,273,5,3);} } }
+  else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];
 function loop(t: number): void {

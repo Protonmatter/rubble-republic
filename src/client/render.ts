@@ -35,6 +35,7 @@ const SUPPORTS: Record<number,[number,number,string][]>={
 export class Renderer {
   cv: HTMLCanvasElement; c: C2; fx = new Fx(); vw = 640; vh = 360; cx = 0; cy = 0; private chunks = new Map<number, Chunk>(); private mission = -1; private prev = new Map<string, [number, number]>(); private dark: HTMLCanvasElement; private dc: C2; private glow: HTMLCanvasElement; private trails = new Map<number, [number, number][]>(); private snap = true; frame = 0; zoom = 1; private motes: [number, number, number][] = [];
   lamp=false;
+  uniforms:string[]=[];
   workers=0;
   mastery:Record<string,number>={};
   labels: (slot:number)=>Prompts = ()=>prompts('solo',DEFAULT_BINDS);
@@ -289,9 +290,10 @@ export class Renderer {
         const t = 1 - p.flip / RULES.flip, u = t * t * (3 - 2 * t); if (t > 0.12 && t < 0.86 && p.melT <= 5) { fr = 18; sx = sy = 1; }
         c.translate(X, Y - 11); c.rotate(-(this.flips.get(p.slot) ?? 1) * u * Math.PI * 2); c.translate(-X, -(Y - 11));
       }
-      if (p.cloak > 0) c.globalAlpha = 0.35; const n = `h/${p.hero}/${fr}`; sprFeet(c, n, X + (fl ? -0 : 0), Y + 2, fl, sx, sy, p.ram > 0 || p.dashT > 0 ? p.face * 0.3 : 0);
+      if (p.cloak > 0) c.globalAlpha = 0.35; const outfit=slots.includes(p.slot)&&this.uniforms.includes(p.hero)?'night':'h';
+      const n = `${outfit}/${p.hero}/${fr}`; sprFeet(c, n, X + (fl ? -0 : 0), Y + 2, fl, sx, sy, p.ram > 0 || p.dashT > 0 ? p.face * 0.3 : 0);
       if (p.over > 0 || (p.rush > 0 && p.hero === 'intern')) sprTint(c, n, '#ffe14a', X - 16, Y - 30, fl, 0.25 + 0.2 * Math.sin(f * 0.4));
-      const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 30 - rise + (fr === 1 || fr === 3 ? 1 : 0), fl);
+      const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 33 - rise + (fr === 1 || fr === 3 ? 1 : 0), fl);
       if (p.melT > 5 && !p.hold) {
         // The hero's own tool, swung from behind the shoulder through the target.
         const t = p.melT > 12 ? 0 : Math.min(1, (13 - p.melT) / 4), base = p.melD === 1 ? -1.5 : p.melD === 2 ? 1.5 : 0, a = base + (p.melT > 12 ? -2.3 : -1.1 + t * 1.5), z = 1.15;
@@ -325,7 +327,7 @@ export class Renderer {
   private enemy(s: State, e: Enemy, ox: number, oy: number, f: number): void {
     const c = this.c, d = ENEMIES[e.k], [x, y] = this.at('e' + e.id, e.x, e.y), X = x - ox, Y = y - oy, fl = e.face < 0; if (X < -90 || X > this.vw + 90 || Y < -20 || Y > this.vh + 130) return;
     if (d.boss) {
-      const act = e.a === 1 ? (f >> 2) % 2 : e.a === 2 ? 1 : 0, n = `b/${e.k}/${((s.tick >> 3) & 1) + act * 2}`;
+      const act = e.a === 1 ? (this.reduced?1:(f >> 3) % 2) : e.a === 2 ? 1 : 0, n = `b/${e.k}/${((s.tick >> 3) & 1) + act * 2}`;
       if (e.k === 'auditor') { let t = this.trails.get(e.id); if (!t) this.trails.set(e.id, (t = [])); if (!t.length || Math.hypot(t[0][0] - x, t[0][1] - y) > 6) t.unshift([x, y]); if (t.length > 26) t.pop(); for (let i = Math.min(t.length - 1, 24); i > 3; i -= 4) { c.fillStyle = i % 8 ? '#a8442a' : '#c4562e'; c.beginPath(); c.arc(t[i][0] - ox, t[i][1] - oy - 12, 15 - i * 0.35, 0, 6.283); c.fill(); c.strokeStyle = '#17111f'; c.lineWidth = 1; c.stroke(); } }
       const up = e.k === 'auditor' && e.vy > 1; if (up) { c.save(); c.translate(Math.round(X), Math.round(Y - 20)); c.scale(1, -1); spr(c, n, -64, -98); c.restore(); } else spr(c, n, X - 64, Y - 118, fl);
       if(e.a===1) {
@@ -340,7 +342,9 @@ export class Renderer {
           }
         }
         if(danger) { c.fillStyle='#ff4060';for(let dx=44;dx<380;dx+=14) c.fillRect(X+dx*e.face,Y-d.h/2,8,2); }
-        text(c,act.toUpperCase()+' !',X,Y-d.h-22,danger?'#ff7568':'#ffe14a',1,0.5);
+        const label=act.toUpperCase()+' !', ly=Math.max(8,Y-d.h-22);
+        c.fillStyle='#17111f';c.fillRect(Math.round(X)-label.length*3-3,Math.round(ly)-2,label.length*6+6,11);
+        text(c,label,X,ly,danger?'#ff7568':'#ffe14a',1,0.5);
       }
       if (e.hurt > 2) sprTint(c, n, '#ffffff', X - 64, Y - 118, fl && !up, 0.55); if (bossPhase(e, d) > 0 && s.tick % 9 === 0) this.fx.puff(x + (Math.random() - 0.5) * d.w, y - d.h * Math.random(), 1, 1); return;
     }

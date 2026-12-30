@@ -1,3 +1,4 @@
+import {checkArt} from './art-check.ts';
 // Verify the production single file with the network disconnected.
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -24,6 +25,7 @@ try {
     r.fulfill({ path: 'dist/rubble-republic.html', contentType: 'text/html' }),
   );
   await page.goto('https://offline.invalid/');
+  await checkArt(page);
   const click = async (a: string, v = '') => page.click(`[data-a="${a}"]` + (v ? `[data-v="${v}"]` : ''));
   async function title() {
     await page.reload();
