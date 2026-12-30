@@ -1,7 +1,8 @@
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
 import {exportSave, hasCampaign, LIMIT, parseSave, type ProfileStore} from './storage.ts';
 import {contractFor} from '../content/contracts.ts';
-import { bg } from './assets.ts';
+import {presets} from './presentation.ts';
+import { bg, spr, size } from './assets.ts';
 import { ACTIONS, DEFAULT_BINDS, type Action, type Binds } from './input.ts';
 import { play, previewSound } from './audio.ts';
 import { HERO } from '../content/heroes.ts';
@@ -11,7 +12,7 @@ import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts'
 import { workers, clock, recordKey } from './progress.ts';
 import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS, setPiece } from '../content/campaign.ts';
 import type { RoomInfo } from '../net/protocol.ts';
-export interface Opts { ambience: number; sfx: number; music: number; shake: number; fps: boolean; low: boolean }
+export interface Opts { detail:number; particles:number; reduced:boolean; lighting:boolean; weather:boolean; flash:boolean; ambience: number; sfx: number; music: number; shake: number; fps: boolean; low: boolean }
 import type { Book } from './progress.ts';
 export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
 export interface Hooks {
@@ -30,6 +31,26 @@ const tileSummary = (grid: string, what = 'tile') => {
 };
 
 export class Ui {
+  private previewHero = '';
+  animate(frame:number) {
+    if(this.screen!=='crew') return;
+    const cv=this.root.querySelector<HTMLCanvasElement>('#audition');
+    if (!cv) return;
+    const c=cv.getContext('2d')!, id=this.previewHero, kit=HERO[id];
+    const f=this.h.save.opt.reduced?0:frame, phase=f%140;
+    c.imageSmoothingEnabled=false;
+    c.fillStyle='#17111f'; c.fillRect(0,0,190,68);
+    c.fillStyle=kit.color; c.fillRect(0,0,4,68);
+    c.save(); c.translate(9,4); const [w,height]=size('p/'+id);
+    c.scale(60/w,60/height); spr(c,'p/'+id,0,0); c.restore();
+    c.fillStyle='#463257'; c.fillRect(76,53,114,3);
+    c.fillStyle=kit.color;
+    for(let x=83;x<190;x+=13)c.fillRect(x,60,6,2);
+    const x=94+Math.min(24,phase*.5);
+    spr(c,'h/'+id+'/'+(phase<48?2+((f>>2)%6):phase>113?13:0),x-16,22);
+    if(phase<=113) spr(c,'w/'+kit.weapon,x-5-(phase%14<3?2:0),37);
+    if(phase>=48&&phase<=113)c.fillRect(x+21+(phase%14)*4,42,6,2);
+  }
   private enabling = false;
   private lastStamp = 0;
   private undo: string[] = [];
@@ -78,6 +99,7 @@ export class Ui {
   /** A half-confirmed erase ends with its screen. Its timer must not redraw the next one. */
   private disarm():void { clearTimeout(this.erasing); if(this.wait==='erase')this.wait=''; }
   open(s: string, reset = false): void { this.disarm(); if (s === 'recovery') { this.preview = undefined; this.enabling = false; }
+    if (s==='crew') this.previewHero=this.h.save.hero;
     if (s==='new') { this.draft={...this.h.save.rules}; this.unsaved=this.h.store.damaged && !this.h.store.sessionOnly ? '' : this.h.store.warning; }
     if (s === 'board') { this.region = -1; this.lastStamp = 0; }
     if (reset) this.stack = []; if (this.stack[this.stack.length - 1] !== s) this.stack.push(s); this.screen = s; this.msg = ''; this.draw(); this.onOpen(true); if (s === 'friends') this.h.rooms(); }
@@ -88,6 +110,15 @@ export class Ui {
   private act(a: string, v: string): void {
     const h = this.h, s = h.save;
     switch (a) {
+      case 'view-kit': this.previewHero=v;return this.draw();
+      case 'choose-kit':
+        if (heroesFor(s.cleared).includes(this.previewHero)) {s.hero=this.previewHero;h.persist();this.back();}
+        return;
+      case 'visual': {
+        const key=v as 'flash'|'reduced'|'lighting'|'weather';
+        s.opt[key]=!s.opt[key];h.apply();h.persist();return this.draw();
+      }
+      case 'preset': s.opt.detail=Number(v);s.opt.low=s.opt.detail===0;h.apply();h.persist();return this.draw();
       case 'export': {
         const link=document.createElement('a');
         link.href=URL.createObjectURL(new Blob([exportSave(s)],{type:'application/json'}));
@@ -162,7 +193,7 @@ export class Ui {
       case 'diff': this.draft.diff=Number(v); this.draft.lives=[5,3,0][this.draft.diff]; return this.draw();
       case 'lock': this.draft.lock=!this.draft.lock; return this.draw();
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
-      case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; h.apply(); h.persist(); return this.draw();
+      case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; s.opt.detail=s.opt.low?0:1; h.apply(); h.persist(); return this.draw();
       case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); this.erasing = window.setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.disarm(); const done = h.erase(); this.draw(); this.say(done ? 'Progress erased.' : 'Nothing was erased. ' + h.store.warning); } return;
       case 'bind': this.wait = v; this.draw(); this.capture((c) => { this.capture(null); this.wait = ''; if (c !== 'Escape') { for (const k of ACTIONS) s.binds[k] = s.binds[k].filter((x) => x !== c); s.binds[v as Action] = [c, ...s.binds[v as Action]].slice(0, 2); h.persist(); } this.draw(); }); return;
       case 'unbind': for (const k of ACTIONS) s.binds[k] = [...DEFAULT_BINDS[k]]; h.persist(); return this.draw();
@@ -259,7 +290,22 @@ export class Ui {
   draw(): void {
     const h = this.h, s = h.save, i = h.info(), b = (a: string, t: string, v = '', c = '') => `<button type="button" data-a="${a}" data-v="${v}" class="${c}">${t}</button>`, msg = `<p class="msg" role="status">${esc(this.msg)}</p>`, back = b('back', 'Back', '', 'quiet'); let x = '';
     switch (this.screen) {
-      case 'title': x = `<nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/32 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}${b('go','Mission board','board')}<div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
+      case 'crew': {
+        const kit=HERO[this.previewHero], available=heroesFor(s.cleared), has=available.includes(kit.id);
+        const unlock=MISSIONS.find(q=>q.reward==='hero:'+kit.id);
+        x=`<section class="wide roster"><h1>Roll call</h1>
+          <div class="audition"><canvas width="190" height="68" id="audition"></canvas>
+          <div><h2>${kit.name}</h2><p>${kit.title}</p><p class="dim">"${kit.quote}"</p></div></div>
+          <p>${WEAPONS[kit.weapon].name} / ${kit.specName} · ${kit.specDesc}<br>${kit.pasName} · ${kit.pasDesc}</p>
+          <div class="roster-list">${Object.values(HERO).map(q=>b('view-kit',(available.includes(q.id)?'':'* ')+q.name,q.id,q.id===kit.id?'hot':'')).join('')}</div>
+          <div class="row">${has?b('choose-kit','Deploy as '+kit.name,'','hot'):'<p class="dim">'+(unlock?'Clear '+unlock.name:'Docklands specialist')+'</p>'}${back}</div></section>`;break;
+      }
+      case 'video':
+        x=`<section><h1>Picture</h1><div class="duo">${presets.map((q,i)=>b('preset',q,String(i),s.opt.detail===i?'hot':'')).join('')}</div>
+          <label class="sl">Debris<input type="range" data-o="particles" min="0" max="1" step="0.05" value="${s.opt.particles}"></label>
+          ${(['lighting','weather','flash','reduced'] as const).map((k,i)=>b('visual',['Light spill','Weather','Screen flash','Reduced motion'][i]+' / '+(s.opt[k]?'On':'Off'),k)).join('')}
+          <p class="dim">Low skips light spill and weather. Reduced motion suppresses shake and flashes.</p>${back}</section>`;break;
+      case 'title': x = `<nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/32 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
       case 'board': {
         const next=unlockedTo(s.cleared), reg=this.region>=0?this.region:MISSIONS[next-1].region;
         const total = workers(s.book), earned = stampMissions.filter(m => s.book.stamps[contractFor(m.id).id]).length;
@@ -344,7 +390,7 @@ export class Ui {
         ${msg}${back}</section>`;
         break;
       }
-      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('soundcheck', 'Test sound effects')}${b('low', `Lighting and weather: ${s.opt.low ? 'off' : 'on'}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
+      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('go','Picture & accessibility','video')}${b('soundcheck', 'Test sound effects')}${b('low', `Quick preset / ${presets[s.opt.detail]}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
       case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
       case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }

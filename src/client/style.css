@@ -125,3 +125,13 @@ body.tall #briefing:not([hidden]) { display:block; position:fixed; top:calc(13vh
   .s-board .board { gap:calc(2 * var(--u)); }
   .s-yard .wide { width:min(100%,calc(372 * var(--u))); gap:calc(3 * var(--u)); }
 }
+#ui.s-title .menu { padding:calc(8 * var(--u)); background:#191324ee; border-top:4px solid var(--orange);box-shadow:0 4px 0 #100919; }
+.s-title .menu button { padding-block:calc(4 * var(--u)); }
+.s-title .menu button.hot { background:#faa838;color:#24152f;border-color:#fff0bf; }
+.s-title .menu button.hot:hover,.s-title .menu button.hot:focus-visible {background:#ffda60;}
+.roster-list {display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.roster-list button {padding:4px 6px;min-height:26px}
+.audition {display:grid;grid-template-columns:46% 1fr;gap:12px;align-items:center}
+#audition {position:static;aspect-ratio:190/68;height:auto}
+.reduced * {transition:none !important;animation:none !important}
+@media(max-width:560px){.roster-list{grid-template-columns:repeat(2,1fr)}}

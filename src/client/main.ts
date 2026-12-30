@@ -1,4 +1,5 @@
 // Entry point: boot, main loop, session changes, saving.
+import { budget, intensity } from './presentation.ts';
 import { loadAssets, spr, text } from './assets.ts';
 import { Renderer } from './render.ts';
 import { Hud } from './hud.ts';
@@ -31,7 +32,8 @@ const cur = (): Session | null => sess ?? demo;
 
 function fit(): void { const r = innerWidth / innerHeight, tall = r < 1.2 && I.touchSeen; const w = Math.min(innerWidth, (tall ? innerHeight * 0.62 : innerHeight) * (16 / 9)), h = (w * 9) / 16; stage.style.width = `${w}px`; stage.style.height = `${h}px`; document.body.classList.toggle('tall', tall); const k = Math.max(1, Math.min(innerWidth / 640, innerHeight / 360)); document.documentElement.style.setProperty('--u', `${Math.max(1, Math.min(2.4, k)).toFixed(2)}px`); }
 addEventListener('resize', fit);
-const applyOpts = () => { vol.sfx = save.opt.sfx; vol.ambience = save.opt.ambience; vol.music = save.opt.music; setVolumes(); R.fx.shakeScale = save.opt.shake; R.low = save.opt.low; R.fx.quality = save.opt.low ? 0.5 : 1; };
+const applyOpts = () => { vol.sfx = save.opt.sfx; vol.ambience = save.opt.ambience; vol.music = save.opt.music; setVolumes(); R.fx.shakeScale = save.opt.reduced ? 0 : save.opt.shake; R.low=save.opt.detail===0;
+  R.reduced=save.opt.reduced; document.body.classList.toggle('reduced',save.opt.reduced); };
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess = null; paused = false; void window.rr?.stop(); builtIn=false; lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
@@ -125,7 +127,7 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
 }
 function tick(): void {
   const c = cur(); if (!c) return; const s0 = c.rb.s; R.mark(s0); frame++;
-  const inputs = sess ? devices.map((d) => I.read(d)) : []; I.consume();
+  const inputs = sess ? devices.map((d) => I.read(d)) : []; I.consume(); if(inputs.some(v=>v&512))H.skipIntro();
   if (sess && paused && !sess.online) return;
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
   if (sess) {
@@ -151,7 +153,7 @@ function tick(): void {
   events(ev, s, !sess); R.camera(s, sess ? sess.slots : []); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));
   if (!sess && (s.phase === 'won' || s.phase === 'hub' || s.tick > 7200)) startDemo();
-  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? (s.mission === 32 ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
+  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? (s.mission === 32 ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
   if (sess && s.players[sess.slots[0]] && s.phase === 'hub') { const h = s.players[sess.slots[0]].hat; if (h !== save.hat) { save.hat = h; persist(); } }
 }
 function draw(a: number): void {
@@ -160,9 +162,18 @@ function draw(a: number): void {
   if(saveWarning.textContent!==warning){saveWarning.textContent=warning;saveWarning.hidden=!warning;}
   const active = sess && (s.phase === 'play' || s.phase === 'hub');
   soundScene(active ? R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  if(frame%3===0) ui.animate(frame);
+  R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles;
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
   if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, vw:R.vw, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
-  else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { spr(h, 'logo', 40, 34 + Math.sin(frame * 0.03) * 2); text(h, 'v1.0', 632, 346, '#8c96ae', 1, 1); } }
+  else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { const f=save.opt.reduced?0:frame;
+    spr(h,'logo',40,34+Math.sin(f*.03)*2);
+    h.fillStyle='#17111f';h.fillRect(38,216,270,52);
+    h.fillStyle='#ff9d2e';h.fillRect(38,216,4,52);
+    spr(h,'h/'+save.hero+'/'+(2+((f>>3)%6)),49,224);
+    text(h,HERO[save.hero].name.toUpperCase(),88,227,'#ffd23f',2);
+    text(h,'SHIFT '+String(save.cleared.length+1).padStart(2,'0')+'   /   '+workers(save.book)+' WORKERS HOME',89,248,'#fff3e0');
+    for(let i=0;i<32;i++){h.fillStyle=save.cleared.includes(i+1)?'#55dcbe':'#655678';h.fillRect(39+i*8.4,273,6,3);} } }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];
 function loop(t: number): void {

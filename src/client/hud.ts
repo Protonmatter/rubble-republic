@@ -1,4 +1,6 @@
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
+import { headline } from './presentation.ts';
+import { setPiece } from '../content/campaign.ts';
 import { bg, spr, sprTint, text, wrap, size } from './assets.ts';
 import { SLOT_COLOR } from './theme.ts';
 import { hazardPhase, type State } from '../sim/state.ts';
@@ -24,6 +26,7 @@ export class Hud {
   private kits = new Map<number,{until:number;at:number;id:string;key:string;mel:string}>();
   private confirmed?:State;
   confirm(s:State):void { this.confirmed=s; }
+  skipIntro(){this.intro=0;}
   reset():void { this.confirmed=undefined; this.kits.clear(); this.last=-1; }
   showKit(slot:number,id:string,keys:Prompts,tick:number):void {
     this.kits.set(slot,{until:tick+150,at:tick,id,key:keys.spec,mel:keys.melee});
@@ -72,7 +75,12 @@ export class Hud {
     // Boss bars.
     let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
     if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
-    else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 24, (170 - this.intro) / 10 + 0.1); c.save(); c.translate(0, -58); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, 92, 640, 72); this.hazard(88, f); this.hazard(164, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
+    else if (this.intro > 0 && s.phase !== 'won') { const a = Math.min(1, this.intro / 24, (170 - this.intro) / 10 + 0.1); c.save(); c.translate(0, -58); c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.85)'; c.fillRect(0, 92, 640, 91);
+        const progress=Math.min(1,(170-this.intro)/55);
+        c.fillStyle='#71495c';c.fillRect(72,172,496,2);
+        c.fillStyle='#ffc354';c.fillRect(72,172,Math.floor(496*progress),2);
+        text(c,s.job?'Crew dispatch / '+s.job.name:'ON SITE  '+setPiece(s.mission),320,159,'#7aedd4',1,.5);
+        text(c,h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
     if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
       const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
         s.mission===26?'Take the flame crate and move above the acid':
@@ -121,7 +129,11 @@ export class Hud {
   }
   private tally(s: State, h: HudInfo): void {
     const c = this.c, a = Math.min(1, s.pt / 24), m = META[s.mission]; c.fillStyle = `rgba(23,17,31,${0.82 * a})`; c.fillRect(120, 44, 400, 262); if (a < 1) return; this.hazard(44, 0); this.hazard(302, 0);
-    text(c, 'MISSION CLEAR', 320, 60, '#ffd23f', 3, 0.5); text(c, (s.job?.name??m.name).toUpperCase(), 320, 90, '#fff3e0', 1, 0.5); const t = (s.time+s.runTicks) / 60; text(c, `TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 320, 104, '#ffb13d', 1, 0.5);
+    c.fillStyle='#fff2ce';c.fillRect(120,48,400,68);
+    text(c, 'R U B B L E   R E P U B L I C   D A I L Y',320,53,'#61263f',1,.5,'');
+    c.fillStyle='#61263f';c.fillRect(130,64,380,1);
+    text(c,headline(s.result!),320,69,'#21182d',2,.5,'');
+    text(c,'ED. '+String(s.mission).padStart(2,'0'),132,54,'#61263f',1,0,''); text(c, (s.job?.name??m.name).toUpperCase(), 320, 90, '#61263f', 1, 0.5,''); const t = (s.time+s.runTicks) / 60; text(c, `TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 320, 104, '#21182d', 1, 0.5,'');text(c,'DAMAGE $'+(s.rubble*120+s.largest*40),508,104,'#963c2a',1,1,'');
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
     text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);

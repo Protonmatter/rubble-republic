@@ -135,6 +135,12 @@ export function playEvents(events: Ev[], ears: Ear[]): void {
     }
     const trim = t < quietUntil ? [0.35, 0.5, 0.72, 1][priority] : 1;
     sound(ev, t, gain * trim, pan, priority);
+    if(ev.e==='creak' && Number(ev.n)>12) {
+      const v=gain*trim*.35;
+      T(310,74,.38,.5,'triangle')(t,v,pan);
+      N(.18,.45,4300,550)(t+.11,v,pan);
+      N(.52,.52,1200,100)(t+.29,v,pan);
+    }
   }
 }
 
@@ -159,15 +165,18 @@ const SONGS: Record<string, Song> = {
   boss: { bpm: 164, root: 38, prog: [0, 0, 1, 6], scale: PHR, drums: ['x.x...x.x.x...x.', '....x.......x...', 'xxxxxxxxxxxxxxxx'], bass: 'xxx.xxx.xxx.xx.x', lead: 'sawtooth', seed: 88, dens: 0.6 }, final: { bpm: 172, root: 36, prog: [0, 5, 1, 4], scale: PHR, drums: ['x.xx..x.x.xx..x.', '....x..x....x.xx', 'x.x.x.x.x.x.x.x.'], bass: 'x.xxx.xxx.xxx.xx', lead: 'square', seed: 97, dens: 0.66, pad: true }, story: { bpm: 84, root: 45, prog: [0, 3, 5, 4], scale: DOR, drums: ['x.......x.......', '....x.......x...', '..x...x...x...x.'], bass: 'x.....x.x.......', lead: 'triangle', seed: 104, dens: 0.3, pad: true }, ending: { bpm: 104, root: 48, prog: [0, 4, 5, 3], scale: MAJ, drums: ['x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.x.'], bass: 'x..x..x.x..x..x.', lead: 'square', seed: 113, dens: 0.55, pad: true },
 };
 let cur = '', nextT = 0, stepN = 0, lead: number[] = [];
-export function music(k: string): void { if (k === cur) return; cur = k; stepN = 0; nextT = ac ? ac.currentTime + 0.08 : 0; const s = SONGS[k]; if (!s) return; let r = s.seed; const q = () => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return r / 0x7fffffff; }; const A: number[] = [], B: number[] = []; let n = 4; for (const L of [A, B]) for (let i = 0; i < 16; i++) { if (q() < (i % 4 === 0 ? s.dens + 0.35 : s.dens * 0.8)) { n += Math.floor(q() * 5) - 2; n = Math.max(0, Math.min(11, n)); L.push(n); } else L.push(-1); } lead = [...A, ...B, ...A, ...B.slice(0, 8), ...A.slice(8)]; }
+let drive=1;
+export function music(k: string, action=1): void { drive=action; if (k === cur) return; cur = k; stepN = 0; nextT = ac ? ac.currentTime + 0.08 : 0; const s = SONGS[k]; if (!s) return; let r = s.seed; const q = () => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return r / 0x7fffffff; }; const A: number[] = [], B: number[] = []; let n = 4; for (const L of [A, B]) for (let i = 0; i < 16; i++) { if (q() < (i % 4 === 0 ? s.dens + 0.35 : s.dens * 0.8)) { n += Math.floor(q() * 5) - 2; n = Math.max(0, Math.min(11, n)); L.push(n); } else L.push(-1); } lead = [...A, ...B, ...A, ...B.slice(0, 8), ...A.slice(8)]; }
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 function schedule(): void {
   const s = SONGS[cur]; if (!ac || !s || ac.state !== 'running') return; const d = 60 / s.bpm / 4; if (nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
   while (nextT < ac.currentTime + 0.14) {
     const i = stepN % 16, bar = Math.floor(stepN / 16), t = nextT + (i % 2 ? d * (s.swing ?? 0) : 0), deg = s.prog[bar % s.prog.length], note = (n: number, o: number) => hz(s.root + o * 12 + s.scale[(((deg + n) % 7) + 7) % 7] + 12 * Math.floor((deg + n) / 7)), sec = Math.floor(bar / 8) % 3;
-    if (s.drums[0][i] === 'x') tone(t, 150, 40, 0.13, 0.9, 'sine', musG); if (s.drums[1][i] === 'x') { hiss(t, 0.13, 0.5, 2600, 900, 0.7, 'bandpass', musG); tone(t, 210, 130, 0.07, 0.3, 'triangle', musG); } if (s.drums[2][i] === 'x') hiss(t, 0.03, 0.14, 9000, 8000, 0.7, 'highpass', musG);
+    if (drive>=2 && i%4===2) tone(t,95,31,.12,.35,'sine',musG);
+    if (drive===3 && i%2===0) tone(t,note([0,2,4,6][(i>>1)%4],3),note(4,3),d*.8,.064,'triangle',musG,.25);
+    if (drive>0 && s.drums[0][i] === 'x') tone(t, 150, 40, 0.13, 0.9, 'sine', musG); if (s.drums[1][i] === 'x') { hiss(t, 0.13, 0.5, 2600, 900, 0.7, 'bandpass', musG); tone(t, 210, 130, 0.07, 0.3, 'triangle', musG); } if (drive>0 && s.drums[2][i] === 'x') hiss(t, 0.03, 0.14, 9000, 8000, 0.7, 'highpass', musG);
     if (s.bass[i] === 'x') tone(t, note(0, i % 8 === 6 ? 1 : 0), note(0, i % 8 === 6 ? 1 : 0), d * 1.5, 0.42, 'sawtooth', musG);
-    const l = lead[stepN % lead.length]; if (l >= 0 && !(sec === 1 && bar % 2 === 0)) { tone(t, note(l, 2), note(l, 2), d * 1.8, 0.15, s.lead, musG, 0.15); if (sec === 2) tone(t + d * 1.5, note(l, 3), note(l, 3), d * 1.4, 0.05, s.lead, musG, -0.35); }
+    const l = lead[stepN % lead.length]; if ((drive>0 || i%4===0) && l >= 0 && !(sec === 1 && bar % 2 === 0)) { tone(t, note(l, 2), note(l, 2), d * 1.8, 0.15, s.lead, musG, 0.15); if (sec === 2) tone(t + d * 1.5, note(l, 3), note(l, 3), d * 1.4, 0.05, s.lead, musG, -0.35); }
     if (s.pad && i === 0) for (const k of [0, 2, 4]) tone(t, note(k, 1), note(k, 1), d * 15, 0.06, 'triangle', musG, (k - 2) * 0.2); if (sec && i % 2 === 0) tone(t, note([0, 2, 4, 7][(i >> 1) % 4], 2), note([0, 2, 4, 7][(i >> 1) % 4], 2), d * 0.9, 0.045, 'square', musG, -0.25);
     nextT += d; stepN++;
   }

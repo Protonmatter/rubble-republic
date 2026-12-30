@@ -38,6 +38,8 @@ export class Renderer {
   private lead = 0; private rise = 0; private fallen = new Map<number, number>(); private air = new Map<number, number>(); private squash = new Map<number, number>(); private flips = new Map<number, number>();
   views:number[]=[];
 
+  reduced=false;
+  budget={lights:20,particles:1,weather:true,flash:true,accents:10};
   biome = 'hub'; a = 1; low = false;
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv; this.c = cv.getContext('2d', { alpha: false })!; [this.dark, this.dc] = mk(640, 360);
@@ -100,6 +102,14 @@ export class Renderer {
     const panel = this.views.length > 2 ? 0.5 : 1;
     const ox = snapOrigin(Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), panel), oy = snapOrigin(Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale), panel);
     this.back(s, ox, oy);
+    const hue:Record<string,string>={city:'#ffe8a9',jungle:'#b8e983',ice:'#e4faff',bio:'#c1ff52',desert:'#f9c67f',hq:'#ff877b',hub:'#ffe9a7'};
+    c.fillStyle=hue[this.biome]??'#a3f2ff'; c.globalAlpha=.55;
+    for(let j=0;j<this.budget.accents;j++){
+      const x=((j*175+Math.floor(f*.18-ox*.24))%660+660)%660;
+      const y=(j*49+Math.round(Math.sin(f*.03+j)*8)+Math.floor(f*(this.biome==='ice'?.6:.08)))%340;
+      c.fillRect(x,y,j%3+1,1+(j%2));
+    }
+    c.globalAlpha=1;
     this.tiles(s, ox, oy);
     const marks=SUPPORTS[s.mission];
     if(marks) for(const [tx,ty,label] of marks){
@@ -143,9 +153,9 @@ export class Renderer {
     this.fx.draw(c, ox, oy);
     this.chaser(s, ox, oy, f);
     if (s.mods.dark) this.night(s, ox, oy); else if (!this.low) this.lights(s, ox, oy);
-    this.weather(s, f);
+    if(this.budget.weather)this.weather(s, f);
     this.beyond(s, slots, ox, oy, f, !!focus);
-    if (this.fx.flash > 0.03) { c.fillStyle = `rgba(255,250,230,${this.fx.flash})`; c.fillRect(0, 0, this.vw, this.vh); }
+    if (this.budget.flash && this.fx.flash > 0.03) { c.fillStyle = `rgba(255,250,230,${this.fx.flash})`; c.fillRect(0, 0, this.vw, this.vh); }
     if (s.slow > 0) { c.fillStyle = 'rgba(80,140,255,0.10)'; c.fillRect(0, 0, this.vw, this.vh); }
   }
   /** Your own live charges and blasts, marked at the edge of the picture when they are outside it. */
@@ -237,13 +247,22 @@ export class Renderer {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = s.t[y * s.W + x]; if (t !== T.LAVA && t !== T.ACID) continue; spr(this.c, `t/${MATS[t].name}/${((f >> 4) + x) & 3}`, x * TS - ox, y * TS - oy); if (y === 0 || s.t[(y - 1) * s.W + x] === 0) { this.c.fillStyle = t === T.LAVA ? '#fff3a0' : '#e8ffb0'; this.c.fillRect(x * TS - ox, y * TS - oy + (((f >> 3) + x) % 3 === 0 ? -1 : 0), 16, 2); } }
   }
   private player(s: State, p: Player, ox: number, oy: number, f: number, slots: number[]): void {
-    const c = this.c, [x, y] = this.at('p' + p.slot, p.x, p.y), X = x - ox, Y = y - oy, fl = p.face < 0; if (p.inv > 0 && p.inv < 200 && (f >> 2) % 2 && p.mech <= 0) return;
+    const c = this.c, [x, y] = this.at('p' + p.slot, p.x, p.y), X = x - ox, Y = y - oy, fl = p.face < 0; if (this.budget.flash && p.inv > 0 && p.inv < 200 && (f >> 2) % 2 && p.mech <= 0) return;
     const col = SLOT_COLOR[p.slot];
     if (p.mech > 0) { const fr = Math.abs(p.vx) > 0.3 ? 1 + ((s.tick >> 3) % 3) : 0; spr(c, `o/mechsuit/${fr}`, X - (fl ? 21 : 19), Y - 39, fl); }
     else {
       const rise = RISE[p.hero] ?? 0; let fr = 0, sx = 1, sy = 1, hop = 0, tilt = 0;
       const was = this.air.get(p.slot) ?? 0; if (p.ground && was > 3.4) this.squash.set(p.slot, 7); this.air.set(p.slot, p.ground ? 0 : Math.max(p.vy, 0.01)); const sq = this.squash.get(p.slot) ?? 0; if (sq > 0) { this.squash.set(p.slot, sq - 1); sx = 1 + sq * 0.035; sy = 1 - sq * 0.03; } else if (!p.ground && !p.climb && !p.wall && p.vy < -3) { sx = 0.92; sy = 1.08; }
       if (p.hold) fr = 15; else if (p.melT > 12) fr = 14; else if (p.ram > 0 || p.dashT > 0) fr = 2; else if (p.melT > 5) fr = 12; else if (p.taunt > 0) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) { const g = GAIT[p.hero] ?? [9, 1, 0], ph = (s.tick * Math.abs(p.vx)) / g[0]; fr = 2 + (Math.floor(ph) % 6); hop = Math.round(Math.abs(Math.sin((ph * Math.PI) / 3)) * g[1]); tilt = g[2] * p.face; } else fr = sq > 2 ? 18 : (s.tick >> 5) & 1;
+      if(!this.reduced){
+        if (s.phase==='won') {fr=13;hop+=Math.max(0,Math.round(Math.sin((f+p.slot*13)*.13)*5));}
+        else if(p.ground && !p.climb && !p.hold && p.melT===0 && Math.abs(p.vx)<.2) {
+          const cycle=(f+p.hero.charCodeAt(0)*7)%320;
+          tilt+=Math.sin(cycle*.06)*.032*p.face;
+          if(cycle>287 && !p.shotT)fr=p.hero==='ton'||p.hero==='jill'?14:13;
+        }
+        tilt-=p.face*Math.min(1,p.shotT/5)*(p.gun ? .095 : .055);
+      }
       // Body, hat, tool and gun lean and bounce as one.
       c.save(); c.translate(X, Y - hop); c.rotate(tilt); c.translate(-X, -Y);
       if (p.flip > 0 && !p.hold) {
@@ -392,11 +411,13 @@ export class Renderer {
   }
   private spots(s: State, ox: number, oy: number): [number, number, number, string][] {
     const L: [number, number, number, string][] = [];
+    if(this.budget.flash)for (const p of s.players) if (p.on && p.alive && p.shotT>1) L.push([p.x+18*p.face-ox,p.y-oy-10,24+p.shotT*5,HERO[p.hero].color]);
+    for(const o of s.props) if(o.k==='cp'||o.k==='laser'&&o.on||o.k==='tank'&&o.on)L.push([o.x-ox,o.y-oy-23,38+6*Math.sin(s.tick*.1),o.on?'#ff7043':'#53ecff']);
     for (const q of s.fires) L.push([q.x * TS + 8 - ox, q.y * TS + 4 - oy, 62, '#ff9d2e']); for (const b of this.fx.booms) L.push([b.x - ox, b.y - oy, 150 * b.z * (1 - b.t / 24), '#ffd08a']);
     for (const q of s.shots) if (L.length < 90) { const d = SHOTS[q.k]; if (d.type !== 'crush' && !['harpoon', 'saw', 'buzz', 'edart', 'epaper'].includes(q.k)) L.push([q.x - ox, q.y - oy, d.type === 'fire' || d.type === 'shock' ? 40 : 26, q.own < 0 ? '#ff4060' : d.type === 'shock' ? '#6fe3ff' : '#ffd23f']); }
-    return L;
+    return L.filter(([x,y,r])=>x+r>=0&&y+r>=0&&x-r<this.vw&&y-r<this.vh);
   }
-  private lights(s: State, ox: number, oy: number): void { const c = this.c; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2; for (const [x, y, r, col] of this.spots(s, ox, oy)) this.blob(c, x, y, r, col); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  private lights(s: State, ox: number, oy: number): void { if(!this.budget.lights)return; const c = this.c; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2; for (const [x, y, r, col] of this.spots(s, ox, oy).slice(0,this.budget.lights)) this.blob(c, x, y, r, col); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   private tg = new Map<string, HTMLCanvasElement>();
   private blob(c: C2, x: number, y: number, r: number, col: string): void { let g = this.tg.get(col); if (!g) { const [cv, q] = mk(128, 128); q.drawImage(this.glow, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, 128, 128); g = cv; this.tg.set(col, g); } if (r > 1) c.drawImage(g, x - r, y - r, r * 2, r * 2); }
   private night(s: State, ox: number, oy: number): void {
