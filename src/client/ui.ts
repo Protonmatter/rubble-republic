@@ -1,5 +1,5 @@
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
-import {exportSave, LIMIT, parseSave, type ProfileStore} from './storage.ts';
+import {exportSave, hasCampaign, LIMIT, parseSave, type ProfileStore} from './storage.ts';
 import {contractFor} from '../content/contracts.ts';
 import { bg } from './assets.ts';
 import { ACTIONS, DEFAULT_BINDS, type Action, type Binds } from './input.ts';
@@ -148,11 +148,15 @@ export class Ui {
         return;
       }
       case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': h.start(false); return; case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
-      case 'new': {
+      case 'new':
+      case 'discard-new': {
+        if (a === 'new' && h.store.hasUnsavedCampaign(s)) return this.open('discard');
+        if (a === 'discard-new' && this.screen !== 'discard') return;
         const rules=s.rules;
         s.rules={...this.draft};
         if(h.start(true,false,!!this.unsaved))return;
         s.rules=rules;this.unsaved=h.store.warning;
+        if (this.screen === 'discard') return this.back();
         return this.draw();
       }
       case 'diff': this.draft.diff=Number(v); this.draft.lives=[5,3,0][this.draft.diff]; return this.draw();
@@ -303,7 +307,21 @@ export class Ui {
       case 'kits': x=`<section class="wide"><h1>Crew kits</h1>${i.kits.map(({id,slot,keys})=>{
         const kit=HERO[id]; return `<h2>P${slot+1} / ${kit.name} / ${WEAPONS[kit.weapon].name}</h2><p>${esc(keys.spec)} &middot; ${kit.specName} &mdash; ${kit.specDesc}<br>${kit.pasName} &mdash; ${kit.pasDesc}</p>`;
       }).join('')}${i.mission?`<p>Optional contract &middot; ${i.challenge}</p>`:''}${back}</section>`;break;
-      case 'new': x = `<section><h1>New republic</h1>${!this.unsaved && (s.cleared.length || Object.keys(s.book.runs).length) ? '<p class="warn">Confirming replaces campaign clears, records and mastery. Your settings and test yard stay.</p>' : ''}${!this.unsaved && h.store.damaged ? '<p class="warn">Your stored save is damaged. Confirming starts a new one and sets the damaged copy aside.</p>' : ''}${this.unsaved ? '<p class="warn" role="alert">This campaign will not be saved. Your on-device save stays untouched. ' + esc(this.unsaved) + '</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${this.draft.diff === k ? 'on' : ''}" aria-pressed="${this.draft.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${this.draft.lock ? 'off' : 'on'} <small>${this.draft.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', this.unsaved ? 'Play without saving' : 'Declare independence', '', 'hot')}${back}</div></section>`; break;
+      case 'discard':
+        x = `<section><h1>Discard progress?</h1>
+          <p class="warn" role="alert">Starting over permanently discards unsaved clears, records, stamps and mastery. Export your progress first to keep a copy.</p>
+          <p>Current campaign · ${s.cleared.length} clears · ${Object.keys(s.book.runs).length} records</p>
+          ${b('export', 'Export progress', '', 'hot')}${back}
+          ${b('discard-new', this.unsaved ? 'Discard and play without saving' : 'Discard and start over', '', 'bad')}
+        </section>`;
+        break;
+      case 'new':
+        x = `<section><h1>New republic</h1>
+          ${!this.unsaved && hasCampaign(s) ? '<p class="warn">Confirming replaces campaign clears, records, stamps and mastery. Your settings and test yard stay.</p>' : ''}
+          ${!this.unsaved && h.store.damaged ? '<p class="warn">Your stored save is damaged. Confirming starts a new one and sets the damaged copy aside.</p>' : ''}
+          ${this.unsaved ? '<p class="warn" role="alert">This campaign will not be saved. Your on-device save stays untouched. ' + esc(this.unsaved) + '</p>' : ''}
+          ${h.store.hasUnsavedCampaign(s) ? '<p class="warn" role="alert">Starting over discards unsaved campaign progress. Export it first to keep a copy.</p>' + b('export', 'Export progress') : ''}
+          <div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${this.draft.diff === k ? 'on' : ''}" aria-pressed="${this.draft.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${this.draft.lock ? 'off' : 'on'} <small>${this.draft.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', this.unsaved ? 'Play without saving' : 'Declare independence', '', 'hot')}${back}</div></section>`; break;
       case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
       case 'recovery': {
         const incoming = this.preview;

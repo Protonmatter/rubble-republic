@@ -91,3 +91,46 @@ export async function checkBoardAndYard(open: Open) {
     await p.close();
   }
 }
+
+export async function checkUnsavedRestart(open: Open) {
+  const p = await open([1]);
+  try {
+    // Progress earned since the last successful save exists only in memory.
+    await p.evaluate(key => {
+      const put = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key) throw new DOMException('Full', 'QuotaExceededError');
+        put.call(this, k, v);
+      };
+    }, KEY);
+    await p.evaluate(`{
+      const h = __rr.ui.h;
+      h.save.cleared.push(2);
+      h.save.book.mastery.mags = 2;
+      h.save.book.stamps['m5-scaffold-1'] = true;
+      h.persist();
+    }`);
+    await click(p, 'go', 'new');
+    await click(p, 'diff', '2');
+    assert.match(await p.locator('#ui').innerText(), /unsaved.*progress/i);
+    await p.getByText('Play without saving', { exact: true }).click();
+    assert.equal(await p.evaluate('!!__rr.sess'), false);
+    assert.match(await p.locator('#ui').innerText(), /export.*first/i);
+    const [file] = await Promise.all([p.waitForEvent('download'), click(p, 'export')]);
+    const saved = JSON.parse(Buffer.concat(await (await file.createReadStream()).toArray()).toString());
+    assert.deepEqual(saved.cleared, [1, 2]);
+    assert.equal(saved.book.mastery.mags, 2);
+    assert.ok(saved.book.stamps['m5-scaffold-1']);
+    await click(p, 'back');
+    assert.deepEqual(await p.evaluate('__rr.ui.h.save.cleared'), [1, 2]);
+    assert.equal(await p.locator('[data-a=diff][data-v="2"]').getAttribute('aria-pressed'), 'true');
+    await click(p, 'new');
+    await click(p, 'discard-new');
+    await p.waitForFunction('!!__rr.sess');
+    assert.equal(await p.evaluate('__rr.s.rules.diff'), 2);
+    assert.deepEqual(await p.evaluate('__rr.ui.h.save.cleared'), []);
+    assert.deepEqual(await p.evaluate(key => JSON.parse(localStorage.getItem(key)!).cleared, KEY), [1]);
+  } finally {
+    await p.close();
+  }
+}

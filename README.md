@@ -62,7 +62,9 @@ From the title choose **Options → Save & recovery → Export progress** before
 
 A **Session only** warning means new progress may disappear on exit. Export it first. Free space or enable storage and use **Retry saving**. If another tab changed the save, reload before importing. Unreadable originals are protected from automatic writes. Restore a valid export to replace one, or confirm **New republic** or **Erase progress** to start over. Restoring or starting over keeps the damaged original in the browser storage key `rubble-republic.save.damaged` and preserves the previous backup.
 
-If you choose **Play without saving** after a failed New Republic save, your existing campaign stays on this device. Changes to settings, the yard and campaign progress stay in memory even if storage becomes available again. In **Save & recovery**, use **Export progress** to keep a separate file or **Enable saving → Save now** to replace the local save and resume autosaving. The previous readable campaign becomes your backup. Reloading without saving discards that temporary session.
+If you see a warning about unsaved progress in **New Republic**, use **Export progress** to keep your latest clears, records, stamps and mastery. The game asks before discarding them. **Back** keeps your progress and returns to the difficulty choices.
+
+Choosing **Play without saving** leaves your existing on-device save untouched. Changes to settings, the yard and campaign progress stay in memory even if storage becomes available again. In **Save & recovery**, use **Export progress** to keep a separate file or **Enable saving → Save now** to replace the local save and resume autosaving. The previous readable campaign becomes your backup. Reloading without saving discards that temporary session.
 
 Play online with matching versions of the client and relay. This build uses protocol 6. Upgrade or roll back both together.
 

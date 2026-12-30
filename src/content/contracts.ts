@@ -54,13 +54,21 @@ export function crewCause(s: State, by: number) {
 }
 export function retireCause(s: State, slot: number) {
   for (const fire of s.fires) if (fire.by === slot) fire.by = FORMER_CREW;
-  // Keep the original shooter on a pending blast, even if the seat is filled again.
-  for (const blast of s.blasts) if (blast.by === slot) blast.retired = true;
+  // A projectile can fly or burn down its fuse long after its owner leaves.
+  for (const shot of s.shots) if (shot.own === slot) shot.own = FORMER_CREW;
+  for (const enemy of s.ents) if (enemy.toss > 0 && enemy.by === slot) enemy.by = FORMER_CREW;
+  for (const blast of s.blasts) {
+    // Player blasts use own directly. Environmental blasts keep their damage
+    // rules and original source, but the seat can no longer take credit.
+    if (blast.own === slot) blast.own = FORMER_CREW;
+    if (blast.by === slot) blast.retired = true;
+  }
   for (const prop of s.props) {
     if (prop.cutBy === slot) prop.cutBy = FORMER_CREW;
     if (prop.by !== slot) continue;
     prop.by = FORMER_CREW;
-    if (prop.k === 'load' && prop.n === slot) prop.n = -1;
+    // Only these two props use n for personal crush credit.
+    if ((prop.k === 'load' || prop.k === 'roller') && prop.n === slot) prop.n = -1;
   }
   for (const [i, q] of s.dq.entries())
     if (typeof q !== 'number' && q.owner === slot) s.dq[i] = { cell: q.cell, owner: FORMER_CREW };
@@ -94,7 +102,10 @@ export function markCut(s: State, x: number, y: number, owner: number) {
         // Follow the L from the hook to the foot, excluding the counterweight.
         const mast = o.mastBase % s.W;
         const armCut = y === hookY && x >= Math.min(hookX, mast) && x <= Math.max(hookX, mast);
-        const mastCut = x === mast && y >= hookY && y <= Math.floor(o.mastBase / s.W);
+        // Removing the ground tile immediately beneath the foot also severs
+        // the support. A cut still counts only if the hook actually detaches.
+        const footingY = Math.floor(o.mastBase / s.W) + 1;
+        const mastCut = x === mast && y >= hookY && y <= footingY;
         if (armCut || mastCut) o.cutBy ??= owner;
       }
       if (x === hookX && y === hookY) releaseLoad(s, o, o.cutBy ?? owner);

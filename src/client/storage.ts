@@ -37,6 +37,17 @@ export function parseSave(text: string): Save {
 /** Campaign progress before the first mission. Settings and the Test Yard are not progress. */
 export const noProgress = () => ({ cleared: [], book: bookFrom(null), hero: 'mags', hat: 0 });
 
+export function hasCampaign({ cleared, book }: Save) {
+  return cleared.length > 0 || [book.runs, book.mastery, book.stamps].some(field => Object.keys(field).length > 0);
+}
+
+// Compare only the progress a restart discards. The yard and preferences survive it.
+function campaignData(raw: unknown) {
+  // Use the same normalization on both sides, including the order of stamps.
+  const { cleared, book } = readProfile(raw);
+  return JSON.stringify([cleared, book.runs, book.mastery, book.stamps]);
+}
+
 export class ProfileStore {
   private getDisk: () => Disk;
   private seen: string | null = null;
@@ -91,6 +102,11 @@ export class ProfileStore {
   get sessionOnly() {
     return this.temporary;
   }
+  hasUnsavedCampaign(current: Save): boolean {
+    if (!this.warning || !hasCampaign(current)) return false;
+    if (this.temporary || this.protected || this.seen === null) return true;
+    return campaignData(current) !== campaignData(JSON.parse(this.seen));
+  }
   /** Deliberately isolated, even if storage comes back or the player returns to the title. */
   startTemporary(current: Save) {
     this.temporary = true;
@@ -133,8 +149,7 @@ export class ProfileStore {
     // Selections must still be unlocked. Keep the Input instance's live bindings.
     const next = readProfile({ ...current, cleared, grid, book: { ...book, badge: current.book.badge } });
     // Undo must include unsaved edits, even before a first campaign clear.
-    const progress = this.seen !== null || current.cleared.length > 0 || current.grid !== gridFrom(null) ||
-      [current.book.runs, current.book.mastery, current.book.stamps].some(field => Object.keys(field).length > 0);
+    const progress = this.seen !== null || hasCampaign(current) || current.grid !== gridFrom(null);
     if (!this.replace(next, progress ? JSON.stringify(current) : null)) return false;
     Object.assign(current, next, { binds: current.binds });
     return true;

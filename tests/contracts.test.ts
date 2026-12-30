@@ -94,8 +94,8 @@ test('a no-retry contract stays conditional until extraction and survives reserv
 });
 
 import { damageTile, ignite, settle, stepFires } from '../src/sim/world.ts';
-import { hitProp, explode, stepBlasts } from '../src/sim/combat.ts';
-import { spawnEnemy } from '../src/sim/enemies.ts';
+import { hitProp, explode, shoot, stepBlasts, stepShots } from '../src/sim/combat.ts';
+import { spawnEnemy, stepEnemies } from '../src/sim/enemies.ts';
 import { contractFor, evaluateContract } from '../src/content/contracts.ts';
 import { packState, unpackState, hashState } from '../src/sim/state.ts';
 test('only a player cut ahead of the Paver earns the scaffold bonus', () => {
@@ -493,4 +493,118 @@ test('M10 replacement gets no personal kill from a departing guest’s crane cut
     assert.equal(s.players[1].kills, 0);
     assert.equal(s.players[1].score, 0);
   }
+});
+
+test('M1 rolling pipes give the original guest kills only while that guest is present', () => {
+  for (const replace of [true, false]) {
+    const s = run(1);
+    applyCmd(s, { c: 'join', slot: 1 });
+    hitProp(s, s.props.find(o => o.k === 'roller')!, 100, 1);
+    if (replace) {
+      applyCmd(s, { c: 'leave', slot: 1 });
+      applyCmd(s, { c: 'join', slot: 1 });
+    }
+    const copy = unpackState(packState(s));
+    for (const state of [s, copy]) {
+      for (let i = 0; i < 66; i++) stepProps(state);
+      const guest = state.players[1];
+      assert.equal(guest.kills, replace ? 0 : 3);
+      assert.equal(guest.score, replace ? 0 : 15);
+    }
+    assert.equal(hashState(s), hashState(copy));
+  }
+});
+
+for (const weapon of ['sticky', 'dynamite']) {
+  test('M29 keeps crew credit for ' + weapon + ' in flight when a guest leaves', () => {
+    for (const replace of [false, true]) {
+      const s = run(29);
+      s.done = s.need;
+      applyCmd(s, { c: 'join', slot: 1 });
+      shoot(s, weapon, 175 * 16 + 8, 13 * 16, 0, 0, 1);
+      stepShots(s);
+      applyCmd(s, { c: 'leave', slot: 1 });
+      if (replace) applyCmd(s, { c: 'join', slot: 1 });
+      const copy = unpackState(packState(s));
+      for (const state of [s, copy]) {
+        const load = state.props.find(o => o.k === 'load')!;
+        for (let i = 0; i < 115; i++) {
+          stepShots(state);
+          settle(state);
+          stepProps(state);
+        }
+        assert.ok(load.on);
+        assert.ok(state.contract);
+        assert.equal(state.players[1].score, 0);
+      }
+      assert.equal(hashState(s), hashState(copy));
+    }
+  });
+}
+
+for (const source of ['shot', 'queued blast']) {
+  test('a departed guest’s ' + source + ' still follows friendly fire rules without awarding a replacement', () => {
+    for (const diff of [1, 2] as const) {
+      const s = run(1);
+      s.rules.diff = diff;
+      s.ents = [];
+      applyCmd(s, { c: 'join', slot: 1 });
+      const x = 44 * 16, y = 7 * 16;
+      if (source === 'shot') {
+        shoot(s, 'sticky', x, y, 0, 0, 1);
+        s.shots[0].life = 1;
+      } else {
+        s.blasts.push({ x, y, r: 44, d: 14, own: 1, t: 1 });
+      }
+      applyCmd(s, { c: 'leave', slot: 1 });
+      applyCmd(s, { c: 'join', slot: 1 });
+      const guest = s.players[1];
+      Object.assign(guest, { x, y: y + 8, inv: 0 });
+      const enemy = spawnEnemy(s, 'temp', x, y + 8, 1);
+      stepShots(s);
+      stepBlasts(s);
+      assert.ok(enemy.hp <= 0);
+      assert.equal(guest.kills, 0);
+      assert.equal(guest.score, 0);
+      assert.equal(guest.alive, diff === 1);
+    }
+  });
+}
+
+for (const [id, x, y] of [[10, 34, 32], [29, 175, 26]] as const) {
+  test('M' + id + ' credits the tile under the crane foot even with debris already queued', () => {
+    for (const owner of [0, -1]) {
+      const s = run(id);
+      s.done = s.need;
+      const load = s.props.find(o => o.k === 'load')!;
+      const hook = Math.floor((load.y - load.h - load.t - 4) / 16) * s.W + Math.floor(load.x / 16);
+      // The earlier check cannot grant or take away the credit for the support.
+      s.dq.push(owner === 0 ? hook : { cell: hook, owner: 0 });
+      assert.ok(damageTile(s, x, y, 100, 'melee', owner));
+      const copy = unpackState(packState(s));
+      for (const state of [s, copy]) {
+        settle(state);
+        stepProps(state);
+        const dropped = state.props.find(o => o.id === load.id)!;
+        assert.ok(dropped.on);
+        assert.equal(id === 10 ? !!dropped.crewTnt : state.contract, owner === 0);
+      }
+      assert.equal(hashState(s), hashState(copy));
+    }
+  });
+}
+
+test('a thrown enemy cannot award impact kills to a replacement guest', () => {
+  const s = run(1);
+  s.ents = [];
+  applyCmd(s, { c: 'join', slot: 1 });
+  const body = spawnEnemy(s, 'temp', 44 * 16, 7 * 16, 1);
+  const target = spawnEnemy(s, 'temp', body.x + 8, body.y, 1);
+  Object.assign(body, { toss: 40, by: 1, vx: 4 });
+  applyCmd(s, { c: 'leave', slot: 1 });
+  applyCmd(s, { c: 'join', slot: 1 });
+  stepEnemies(s);
+  assert.ok(target.hp <= 0);
+  assert.equal(s.players[1].kills, 0);
+  assert.equal(s.players[1].score, 0);
 });

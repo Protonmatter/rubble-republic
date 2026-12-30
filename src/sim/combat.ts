@@ -97,6 +97,7 @@ export function killPlayer(s: State, p: Player, type: Dmg, dir = 0): void {
 
 export function explode(s: State, x: number, y: number, r: number, d: number, own: number, crewTnt=false, by = own): void {
   emit(s, 'boom', x, y, { r, own });
+  const friendly = (own >= 0 && own < 4) || own === FORMER_CREW;
   blastTiles(s, x, y, r, d, by);
   for (const e of s.ents) {
     const def = ENEMIES[e.k], cx = clamp(x, e.x - def.w / 2, e.x + def.w / 2), cy = clamp(y, e.y - def.h, e.y), q = len(cx - x, cy - y);
@@ -113,7 +114,7 @@ export function explode(s: State, x: number, y: number, r: number, d: number, ow
     const mine = own === p.slot;
     if (mine && has(p, 'blastproof')) { p.vy = Math.min(p.vy, -7.2); p.vx += sign(p.x - x) * 1.5; continue; }
     // Friendly blasts only shove, except at Ironhard. Wreck debris (own 9) shoves too. Barrels, gas, oil and TNT (own 8) kill.
-    if ((own >= 0 && own < 4 && s.rules.diff < 2) || own === 9 || has(p, 'blastproof')) { if (q > 1) { p.vx += ((p.x - x) / q) * 2.4; p.vy = Math.min(p.vy, -2.2); } continue; }
+    if ((friendly && s.rules.diff < 2) || own === 9 || has(p, 'blastproof')) { if (q > 1) { p.vx += ((p.x - x) / q) * 2.4; p.vy = Math.min(p.vy, -2.2); } continue; }
     if (q < r * 0.82) hitPlayer(s, p, 'blast', sign(p.x - x));
   }
   for (const o of s.props) if (len(o.x - x, o.y - 8 - y) < r + 8) hitProp(s, o, Math.max(1, d), own, sign(o.x - x), by);

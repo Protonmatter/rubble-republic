@@ -257,3 +257,40 @@ test('failed opt-in or a newer save leaves the session isolated and both disk co
     assert.deepEqual(files, before);
   }
 });
+
+test('a restart protects unsaved clears, records, stamps and mastery but keeps the yard', () => {
+  const { store, s, io } = fixture('{"v":1,"cleared":[1]}');
+  io.blocked = KEY;
+  s.grid = '1' + '0'.repeat(97);
+  s.opt.fps = true;
+  assert.equal(store.save(s), false);
+  assert.equal(store.hasUnsavedCampaign(s), false);
+  for (const edit of [
+    () => s.cleared.push(2),
+    () => s.book.runs['1/1/0'] = { best: 88, rescued: 2, medal: 2, contract: true },
+    () => s.book.stamps['m5-scaffold-1'] = true,
+    () => s.book.mastery.mags = 3,
+  ]) {
+    edit();
+    assert.equal(store.save(s), false);
+    assert.equal(store.hasUnsavedCampaign(s), true);
+    io.blocked = '';
+    assert.equal(store.save(s), true);
+    assert.equal(store.hasUnsavedCampaign(s), false);
+    io.blocked = KEY;
+  }
+  store.startTemporary(s);
+  assert.equal(store.hasUnsavedCampaign(s), false);
+  s.book.mastery.ton = 1;
+  assert.equal(store.hasUnsavedCampaign(s), true);
+});
+
+test('earning stamps out of order does not make a saved campaign look unsaved', () => {
+  const { store, io, s } = fixture();
+  s.book.stamps['m10-wave-1'] = true;
+  s.book.stamps['m5-scaffold-1'] = true;
+  assert.ok(store.save(s));
+  io.blocked = KEY;
+  assert.equal(store.erase(s), false);
+  assert.equal(store.hasUnsavedCampaign(s), false);
+});

@@ -151,3 +151,10 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - **Progress.** Play without saving disables all automatic writes for that session. The player can export or explicitly enable saving with a backup. Restore now preserves edits to the Test Yard even if its first save failed. The preview shows local and incoming counts and lets the player cancel.
 - **Shortcuts.** Next mission and Find stamp show the brief before launching. The Test Yard now has a tile count, save status and a 50-edit history that includes clearing the grid.
 - **Balance.** Both runs of the [Normal campaign matrix](playtests/next-build.md) finished all 320 cases in 334 attempts. Solo seed 37 on Missions 5 and 13 merits a human playtest.
+
+## 2026-12-30 PR 4 restart and guest credit follow-up
+
+- **New Republic.** When storage fails, compare the campaign on screen with the last saved copy before starting over. If progress would be lost, offer a direct export and require a separate discard confirmation. The export contains the latest progress and Back preserves the selected difficulty. A saved campaign with stamps earned out of mission order avoids a false warning.
+- **Departing guests.** In Mission 1 the first three pipe kills used to give a replacement guest 15 points. Rolling pipes now keep moving without crediting the replacement. The same rule covers projectiles, delayed blasts and thrown enemies. Sticky charges and dynamite can still earn the crew a Mission 29 bonus after their owner leaves. Normal and Ironhard retain their own friendly fire rules.
+- **Crane footing.** The tile directly below the mast is part of its support. Cutting it can earn the bonus even if debris queued the first stability check. The hook must still detach. Regression cases cover Missions 10 and 29, enemy cuts and restored snapshots.
+- **Balance check.** All 320 Normal cases cleared. The 334 attempt records, including events, matched `f7eb50f` exactly. Crews cleared 311 cases on the first attempt and 174 without a wipe.
