@@ -1,6 +1,6 @@
 // World renderer. Reads state, never writes it.
 import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.ts';
-import { splitSlots } from './camera.ts';
+import { snapOrigin, splitSlots } from './camera.ts';
 import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
 import { GAIT, RISE, SLOT_COLOR } from './theme.ts';
@@ -97,7 +97,8 @@ export class Renderer {
     const c = this.c, f = ++this.frame; this.a = alpha;
     const motion=this.fx.motion(focus?.slot);
     const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = motion.shake * this.fx.shakeScale;
-    const ox = Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), oy = Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale);
+    const panel = this.views.length > 2 ? 0.5 : 1;
+    const ox = snapOrigin(Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), panel), oy = snapOrigin(Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale), panel);
     this.back(s, ox, oy);
     this.tiles(s, ox, oy);
     const marks=SUPPORTS[s.mission];
@@ -167,7 +168,7 @@ export class Renderer {
   }
   back(s: State | null, ox: number, oy: number, biome = this.biome): void {
     const c = this.c, h = s ? s.H * TS : 360, low = s ? Math.max(-40, Math.min(40, (h - this.vh - oy) * 0.08)) : 0;
-    for (let l = 0; l < 4; l++) { const im = bg(biome, l); if (!im) continue; const p = [0, 0.12, 0.26, 0.44][l], w = 640 * this.zoom, x = -(((ox * p) % w) + w) % w, y = l ? low * p * 3 : 0; for (let i = 0; i < 2; i++) c.drawImage(im, Math.round(x + i * w), Math.round(y), w + 1, this.vh + (l ? 40 : 1)); }
+    for (let l = 0; l < 4; l++) { const im = bg(biome, l); if (!im) continue; const p = [0, 0.12, 0.26, 0.44][l], w = 640 * this.zoom, x = -(((ox * p) % w) + w) % w, y = l ? low * p * 3 : 0; for (let i = 0; i < 2; i++) c.drawImage(im, snapOrigin(Math.round(x + i * w), s && this.views.length > 2 ? 0.5 : 1), Math.round(y), w + 1, this.vh + (l ? 40 : 1)); }
   }
   private workshops(ox:number,oy:number,f:number):void {
     const c=this.c;

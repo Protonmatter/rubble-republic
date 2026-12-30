@@ -3,6 +3,7 @@ import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import {checkRecovery} from './recovery-check.ts';
 import { checkAudio } from './audio-check.ts';
+import { checkSeams } from './split-check.ts';
 mkdirSync('.shots', { recursive: true });
 let url = process.argv[2],
   srv: ReturnType<typeof spawn> | null = null;
@@ -82,6 +83,20 @@ try {
     await until(page,'!!window.__rr?.sess');
     [save,aside]=await stored();
     assert.deepEqual(JSON.parse(save!).cleared,[]);assert.equal(aside,'{');
+    // A campaign that cannot be saved starts only after the player has read why.
+    const newer='{"v":1,"cleared":[1,2,3]}';
+    await page.evaluate(()=>localStorage.setItem('rubble-republic.save','{"v":1,"cleared":[1,2]}'));
+    await page.reload();
+    await page.waitForSelector('#boot',{state:'detached'});
+    await click(page,'go','new');await click(page,'diff','2');
+    await page.evaluate(raw=>localStorage.setItem('rubble-republic.save',raw),newer);
+    await click(page,'new');
+    await page.getByText('This campaign will not be saved').waitFor();
+    assert.equal(await page.evaluate('!!__rr.sess'),false);
+    assert.equal(await page.locator('[data-a=diff][data-v="2"]').getAttribute('aria-pressed'),'true');
+    await page.getByText('Play without saving').click();
+    await until(page,'!!window.__rr?.sess');
+    assert.equal((await stored())[0],newer);
     await page.close();
   }
   console.log('Browser and offline recovery, backup and unreadable data passed');
@@ -119,6 +134,7 @@ try {
   await until(p, '__rr.R.views.length===4');
   assert.equal(await p.evaluate('__rr.R.vw'),640,'split layouts need only one display-sized canvas');
   await shot(p, 'four');
+  await checkSeams(p);
   await p.evaluate('__rr.go(23)');
   await until(p, "__rr.s.phase==='play' && __rr.s.mission===23");
   await p.evaluate('__rr.s.players[1].y-=610');

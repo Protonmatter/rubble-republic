@@ -11,6 +11,9 @@ export function splitSlots(s: State, slots: number[], split = false): number[] {
     : [];
 }
 
+/** A half-scale panel has one pixel for every two. An odd origin would leave tile edges between pixels and show seams. */
+export const snapOrigin = (v: number, scale: number): number => scale < 1 ? Math.floor(v * scale) / scale : v;
+
 export interface ViewOrigin {slot:number; x:number; y:number}
 export function viewOrigins(s:State, views:number[], x:number,y:number):ViewOrigin[]{
   return views.length?views.map(slot=>{

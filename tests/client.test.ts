@@ -69,3 +69,12 @@ test('split debris and impulses use the closest local view only',()=>{
  assert.equal(fx.motion(1).shake,0);
  assert.equal(fx.shake,0);
 });
+
+import { snapOrigin } from '../src/client/camera.ts';
+test('half-scale panels start on a whole pixel and full-scale views are left alone', () => {
+  for (let v = -5; v <= 5; v++) {
+    assert.equal(Math.abs(snapOrigin(v, 0.5) % 2), 0);
+    assert.ok(v - snapOrigin(v, 0.5) >= 0 && v - snapOrigin(v, 0.5) <= 1);
+    assert.equal(snapOrigin(v, 1), v);
+  }
+});

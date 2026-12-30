@@ -134,3 +134,12 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - In Crane Strike, the bot frees both workers before shooting the tower. In the campaign, bots can jump to damaged ladders, climb through a plank and reconsider a nearby rescue on their next life.
 - M11 has a safer recovery lane. M13 and M19 have places to land after a missed crossing. Movement tests cover the return jumps without weapons.
 - The [Normal campaign rerun](playtests/next-build.md) finished all 320 cases. Crews cleared 311 on the opening attempt and 174 without a wipe.
+
+## 2026-12-30 PR 4 credit, save and split-screen fixes
+
+- **Contract credit.** Fires, blasts and props now carry `by`, the player who set them off. It is separate from `own`, which decides who a blast can hurt, so barrels stay dangerous to the crew. Burning the M5 scaffold and shooting the barrel beside the M13 chimney both count. Things that go off by themselves credit nobody.
+- **Debris.** Stability checks from a crew cut run before ordinary ones, so rubble touching a crane on the same tick cannot take the credit.
+- **Restore.** The undo copy is the progress on screen. After a failed save the disk is older, and clears earned since then used to be lost.
+- **New republic.** When the new campaign cannot be saved, the screen says why and asks again before it starts.
+- **Save & recovery.** Leaving Options cancels a half-confirmed erase. Its timer used to redraw the next screen and drop the chosen file.
+- **Three and four player split.** Half-scale panels start on whole pixels. Odd camera positions used to show the background between map chunks. The browser check draws solid ground over two backgrounds and expects no difference.
