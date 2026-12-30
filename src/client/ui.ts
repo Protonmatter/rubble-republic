@@ -15,7 +15,7 @@ export interface Opts { ambience: number; sfx: number; music: number; shake: num
 import type { Book } from './progress.ts';
 export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
 export interface Hooks {
-  store:ProfileStore; save: Save; play(id:number|Mode):void; persist(): void; start(fresh: boolean,pair?:boolean): void; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): boolean;
+  store:ProfileStore; save: Save; play(id:number|Mode):void; persist(): void; start(fresh: boolean,pair?:boolean,unsaved?:boolean): boolean; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): boolean;
   canHost: boolean; app: boolean; info(): { builtIn:boolean; playing:boolean;won:boolean; pads:number; challenge:string; flag:boolean; kits:{slot:number;id:string;keys:Prompts}[];server:string; online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -27,6 +27,9 @@ export class Ui {
   private brush=1; private region=-1;
   root: HTMLElement; h: Hooks; screen = ''; private rooms: RoomInfo[] = []; private msg = ''; private stack: string[] = []; onOpen: (open: boolean) => void = () => {}; capture: (f: ((c: string) => void) | null) => void = () => {}; private wait = '';
   private preview?:Save;
+  /** Why a new campaign will not be saved. Set only while the player can read it. */
+  private unsaved='';
+  private erasing=0;
   private async readFile(input:HTMLInputElement) {
     const file=input.files?.[0];
     if(!file || this.h.info().crew)return;
@@ -61,12 +64,14 @@ export class Ui {
     el.dispatchEvent(new Event('input',{bubbles:true}));
   }
   press(): void { (document.activeElement as HTMLElement)?.click?.(); }
-  open(s: string, reset = false): void { if(s==='recovery')this.preview=undefined;
-    if (s==='new') this.draft={...this.h.save.rules};
+  /** A half-confirmed erase ends with its screen. Its timer must not redraw the next one. */
+  private disarm():void { clearTimeout(this.erasing); if(this.wait==='erase')this.wait=''; }
+  open(s: string, reset = false): void { this.disarm(); if(s==='recovery')this.preview=undefined;
+    if (s==='new') { this.draft={...this.h.save.rules}; this.unsaved=this.h.store.damaged?'':this.h.store.warning; }
     if (s==='board') this.region=-1;
     if (reset) this.stack = []; if (this.stack[this.stack.length - 1] !== s) this.stack.push(s); this.screen = s; this.msg = ''; this.draw(); this.onOpen(true); if (s === 'friends') this.h.rooms(); }
-  back(): void { this.stack.pop(); const s = this.stack[this.stack.length - 1]; if (s) { this.screen = s; this.msg = ''; this.draw(); } else this.close(); }
-  close(): void { this.screen = ''; this.stack = []; this.root.innerHTML = ''; this.root.className = ''; this.onOpen(false); }
+  back(): void { this.disarm(); this.stack.pop(); const s = this.stack[this.stack.length - 1]; if (s) { this.screen = s; this.msg = ''; this.draw(); } else this.close(); }
+  close(): void { this.disarm(); this.screen = ''; this.stack = []; this.root.innerHTML = ''; this.root.className = ''; this.onOpen(false); }
   setRooms(r: RoomInfo[]): void { this.rooms = r; if (this.screen === 'friends') { const el = this.root.querySelector('#rooms'); if (el) el.innerHTML = this.roomList(); } }
   say(m: string): void { this.msg = m; const el = this.root.querySelector('.msg'); if (el) el.textContent = m; }
   private act(a: string, v: string): void {
@@ -116,19 +121,26 @@ export class Ui {
         return;
       }
       case 'cleargrid': s.grid=gridFrom(null);h.persist();return this.draw();
-      case 'pair': return h.start(false,true);
+      case 'pair': h.start(false,true); return;
       case 'invite': {
         const {code,server}=h.info(), invite='Rubble Republic  '+server+'  Room '+code;
         if(!navigator.clipboard) return this.say(invite);
         void navigator.clipboard.writeText(invite).then(()=>this.say('Invite copied.'),()=>this.say(invite));
         return;
       }
-      case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': return h.start(false); case 'new': s.rules = {...this.draft}; return h.start(true); case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
+      case 'go': return this.open(v); case 'back': return this.back(); case 'resume': return h.resume(); case 'continue': h.start(false); return; case 'retry': return h.retry(); case 'hub': return h.hub(); case 'quit': return h.quitGame(); case 'exit': return h.quitApp();
+      case 'new': {
+        const rules=s.rules;
+        s.rules={...this.draft};
+        if(h.start(true,false,!!this.unsaved))return;
+        s.rules=rules;this.unsaved=h.store.warning;
+        return this.draw();
+      }
       case 'diff': this.draft.diff=Number(v); this.draft.lives=[5,3,0][this.draft.diff]; return this.draw();
       case 'lock': this.draft.lock=!this.draft.lock; return this.draw();
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
       case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; h.apply(); h.persist(); return this.draw();
-      case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.wait = ''; const done = h.erase(); this.draw(); this.say(done ? 'Progress erased.' : 'Nothing was erased. ' + h.store.warning); } return;
+      case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); this.erasing = window.setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.disarm(); const done = h.erase(); this.draw(); this.say(done ? 'Progress erased.' : 'Nothing was erased. ' + h.store.warning); } return;
       case 'bind': this.wait = v; this.draw(); this.capture((c) => { this.capture(null); this.wait = ''; if (c !== 'Escape') { for (const k of ACTIONS) s.binds[k] = s.binds[k].filter((x) => x !== c); s.binds[v as Action] = [c, ...s.binds[v as Action]].slice(0, 2); h.persist(); } this.draw(); }); return;
       case 'unbind': for (const k of ACTIONS) s.binds[k] = [...DEFAULT_BINDS[k]]; h.persist(); return this.draw();
     }
@@ -213,7 +225,7 @@ export class Ui {
       case 'kits': x=`<section class="wide"><h1>Crew kits</h1>${i.kits.map(({id,slot,keys})=>{
         const kit=HERO[id]; return `<h2>P${slot+1} / ${kit.name} / ${WEAPONS[kit.weapon].name}</h2><p>${esc(keys.spec)} &middot; ${kit.specName} &mdash; ${kit.specDesc}<br>${kit.pasName} &mdash; ${kit.pasDesc}</p>`;
       }).join('')}${i.mission?`<p>Optional contract &middot; ${i.challenge}</p>`:''}${back}</section>`;break;
-      case 'new': x = `<section><h1>New republic</h1>${s.cleared.length || Object.keys(s.book.runs).length ? '<p class="warn">Confirming replaces campaign clears, records and mastery. Your settings and test yard stay.</p>' : ''}${h.store.damaged ? '<p class="warn">Your stored save is damaged. Confirming starts a new one and sets the damaged copy aside.</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${this.draft.diff === k ? 'on' : ''}" aria-pressed="${this.draft.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${this.draft.lock ? 'off' : 'on'} <small>${this.draft.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', 'Declare independence', '', 'hot')}${back}</div></section>`; break;
+      case 'new': x = `<section><h1>New republic</h1>${s.cleared.length || Object.keys(s.book.runs).length ? '<p class="warn">Confirming replaces campaign clears, records and mastery. Your settings and test yard stay.</p>' : ''}${h.store.damaged ? '<p class="warn">Your stored save is damaged. Confirming starts a new one and sets the damaged copy aside.</p>' : ''}${this.unsaved ? '<p class="warn" role="alert">This campaign will not be saved. ' + esc(this.unsaved) + '</p>' : ''}<div class="cards">${DIFF.map(([n, d], k) => `<button type="button" data-a="diff" data-v="${k}" class="card ${this.draft.diff === k ? 'on' : ''}" aria-pressed="${this.draft.diff === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>${b('lock', `Hero swaps: ${this.draft.lock ? 'off' : 'on'} <small>${this.draft.lock ? 'you keep the hero you picked' : 'rescues and respawns change your hero'}</small>`)}<div class="row">${b('new', this.unsaved ? 'Play without saving' : 'Declare independence', '', 'hot')}${back}</div></section>`; break;
       case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
       case 'recovery': {
         const incoming=this.preview;

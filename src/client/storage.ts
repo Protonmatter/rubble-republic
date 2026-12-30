@@ -122,13 +122,16 @@ export class ProfileStore {
       const encoded = JSON.stringify(next);
       // A damaged primary cannot serve as an undo point. Keep the last readable backup.
       const destination = this.protected ? DAMAGED : BACKUP;
+      // Undo returns to the progress on screen, which is newer than the disk after a failed save.
+      const earned = old !== null || current.cleared.length > 0 || Object.keys(current.book.runs).length > 0;
+      const undo = this.protected ? old : earned ? JSON.stringify(current) : null;
       const previous = disk.getItem(destination);
-      if (old !== null) disk.setItem(destination, old);
+      if (undo !== null) disk.setItem(destination, undo);
       try {
         disk.setItem(KEY, encoded);
       } catch {
         // The only usable copy may have been the backup we just previewed.
-        if (old !== null) {
+        if (undo !== null) {
           if (previous === null) disk.removeItem(destination);
           else disk.setItem(destination, previous);
         }

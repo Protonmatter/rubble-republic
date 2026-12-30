@@ -40,6 +40,17 @@ export async function checkRecovery(p: Page, download = true) {
   await p.reload();
   assert.deepEqual(await current(), [1]);
 
+  // A half-confirmed erase must not redraw the next screen while its file picker is open.
+  await p.click('[data-a=go][data-v=opts]');
+  await p.click('[data-a=erase]');
+  await p.click('[data-a=go][data-v=recovery]');
+  const [picker] = await Promise.all([p.waitForEvent('filechooser'), p.click('#restore-file')]);
+  await p.waitForTimeout(3700);
+  await picker.setFiles({ name: 'progress.json', mimeType: 'application/json', buffer: Buffer.from('{"v":1,"cleared":[7]}') });
+  await p.locator('[data-a=confirm-restore]').waitFor({ timeout: 5000 });
+  assert.deepEqual(await current(), [1]);
+  await p.reload();
+
   // The last undo left [2,3] in the backup. A damaged primary must never displace it.
   await p.evaluate(() => localStorage.setItem('rubble-republic.save', '{'));
   await p.reload();

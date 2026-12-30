@@ -38,10 +38,15 @@ function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess
 function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.clear(); R.fx.bannerT=0;
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
-function startLocal(fresh: boolean, pair = false): void {
-  if (fresh && !store.erase(save)) Object.assign(save, noProgress()); // Still playable without storage. The title keeps the warning up.
+/** Returns false when a new campaign could not be saved and the player has not agreed to play it anyway. */
+function startLocal(fresh: boolean, pair = false, unsaved = false): boolean {
+  if (fresh && !store.erase(save)) {
+    if (!unsaved) return false;
+    Object.assign(save, noProgress());
+  }
   const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
   if (!save.cleared.length) launch(s, 1); enter(l);
+  return true;
 }
 
 function playFromBoard(id:number|Mode):void {

@@ -186,3 +186,25 @@ test('a failed damaged-save import preserves the original and readable backup', 
     assert.deepEqual(store.previous().cleared, [1, 2]);
   }
 });
+
+test('restoring after failed saves keeps the progress on screen as the undo copy', () => {
+  for (const raw of ['{"v":1,"cleared":[1]}', undefined]) {
+    const { io, files, store, s } = fixture(raw);
+    io.blocked = KEY;
+    s.cleared = [1, 2, 3];
+    assert.equal(store.save(s), false);
+    io.blocked = '';
+    assert.ok(store.restore(s, parseSave('{"v":1,"cleared":[9]}')));
+    assert.deepEqual(JSON.parse(files.get(KEY)!).cleared, [9]);
+    assert.deepEqual(store.previous().cleared, [1, 2, 3]);
+    assert.ok(store.restore(s, store.previous()));
+    assert.deepEqual(s.cleared, [1, 2, 3]);
+  }
+});
+test('restoring with nothing to lose leaves an older backup alone', () => {
+  const { files, store, s } = fixture();
+  files.set(KEY + '.backup', '{"v":1,"cleared":[1,2]}');
+  assert.ok(store.restore(s, store.previous()));
+  assert.deepEqual(s.cleared, [1, 2]);
+  assert.deepEqual(store.previous().cleared, [1, 2]);
+});
