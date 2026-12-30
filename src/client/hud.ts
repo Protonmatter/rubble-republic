@@ -166,7 +166,8 @@ export class Hud {
       c.fillStyle='#ffb539';
       c.fillRect(x+(duo?82:0),26,size+6,size);
       printArt(c,id,x+(duo?85:0),26,size);
-      const mid=x+(duo?160:442),y=duo?187:111;
+      // Keep the dual unit label eight pixels below the portrait edge.
+      const mid=x+(duo?160:442),y=duo?26+size+26:111;
       text(c,'SITE '+s.cutThen+' / '+(duo?'UNIT '+(i+1):'BOSS INTEL'),mid,y-18,'#ffae48',1,.5);
       text(c,d.name,mid,y,'#ffefce',duo?2:3,.5);
       text(c,d.intro??'',mid,y+31,'#ffd55c',1,.5);

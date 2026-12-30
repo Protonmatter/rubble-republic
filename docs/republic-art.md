@@ -75,6 +75,6 @@ All 414 attempts matched the previous build on outcome, ticks, deaths, wipes, re
 ### Regression coverage
 
 - Type checking and the production build passed. All 295 automated tests passed, including seven new tests in [art.test.ts](../tests/art.test.ts). Rebuilding reproduced the atlas, index, icon and contact sheets byte for byte.
-- The offline browser exercise covered all 29 portraits and sprite previews, both site 30 pins, the collection, the mastery outfit and skipping the Harbormaster introduction. Browser playtests also covered save recovery, audio, local splits, guest progress, Docklands and custom jobs.
+- The offline browser exercise covered all 29 portraits and sprite previews, both site 30 pins, the collection, the mastery outfit and skipping the Harbormaster introduction. A separate pass advanced all ten boss briefings to their final panel, skipped into play and verified the expected 11 boss spawns. Browser playtests also covered save recovery, audio, local splits, guest progress, Docklands and custom jobs.
 - The first online run measured 54 ticks per second against the existing requirement of more than 55. After caching the small HUD portraits, the isolated rerun measured 60.5. All 10 shared state hashes agreed through host migration with zero resyncs. The short sample is sensitive to host load.
 - A Docker build using cached lockfile packages passed the server health check. All seven WebP assets returned HTTP 200 with the image/webp content type.
