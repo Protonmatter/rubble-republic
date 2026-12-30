@@ -18,6 +18,24 @@ export const CREATURES: Record<string, Draw> = {
 };
 /** Bosses: 128 by 120, feet at (64, 118). */
 export const BOSS: Record<string, Draw> = {
+  harbor:(p,f,t)=>{
+    const y=47+f,hot=t?'#ff5445':'#f9ba3f';
+    p.box(34,98,60,19,'#354155').box(45,y+13,36,37,'#d97733').box(39,y,49,20,hot);
+    for(let x=41;x<92;x+=10)p.ell(x,108,5,5,'#73708b').ell(x,108,2,2,'#1c263a');
+    p.box(53,y+2,31,12,'#294157').rect(59,y+5,22,3,t?'#ff7549':'#61f5ed');
+    for(let i=0;i<5;i++)p.line(43+i*9,91,49+i*9,83,'#ffc745');
+    p.line(50,51,99,21,hot).line(56,54,105,23,hot).rect(92,18,17,7,hot)
+      .rect(101,25,2,36+f*6,'#616077').ell(102,65+f*6,10,10,'#493946').rect(99,62+f*6,7,2,hot);
+  },
+  dread:(p,f,t)=>{
+    const hot=t?'#ff5244':'#67ecdf',y=54+f;
+    p.box(13,y+28,102,23,'#664054').box(20,y+44,88,13,'#2a4058').box(38,y+10,51,21,'#6693a5')
+      .box(45,y,38,15,'#2a4058').rect(48,y+4,32,4,hot).rect(57,y-19,3,20,'#938aa1')
+      .rect(53,y-19,15,4,'#df4e42');
+    for(let x=21;x<110;x+=14)p.ell(x,y+37,4,4,'#201e36').rect(x-2,y+36,5,2,hot);
+    for(const x of [14,86])p.box(x,y+17,26,12,'#364460').rect(x+12,y+20,24,6,'#b6bfd5').rect(x+33,y+20,3,6,hot);
+    for(let x=27;x<=92;x+=24)p.box(x,111,13,6,'#17192a').rect(x+1,113,11,2,hot);
+  },
   crusher: (p, _f, t) => { const c = '#e0a030'; p.box(32, 98, 64, 20, D); for (let i = 0; i < 6; i++) p.ell(40 + i * 10, 108, 5, 5, M, 0.3).ell(40 + i * 10, 108, 2, 2, O); p.box(36, 66, 50, 34, c, 0.3).box(46, 62, 30, 6, dk(c, 0.2)); for (let i = 0; i < 9; i++) p.line(38 + i * 5, 99, 42 + i * 5, 93, i % 2 ? '#2a2230' : c, 2); p.rect(56, 70, 26, 16, O).rect(58, 72, 22, 12, '#6fe3ff').rect(58, 72, 22, 2, '#d8f6ff').rect(64, 76, 6, 6, t ? '#ffffff' : '#ff4040').rect(73, 76, 6, 6, t ? '#ffffff' : '#ff4040'); p.line(80, 72, 100, t ? 48 : 60, dk(c, 0.1), 6).line(100, t ? 48 : 60, 114, t ? 66 : 88, c, 6); p.box(102, t ? 64 : 86, 22, 16, M).rect(104, t ? 80 : 102, 3, 6, S).rect(110, t ? 80 : 102, 3, 6, S).rect(117, t ? 80 : 102, 3, 6, S); p.rect(40, 50, 4, 14, M).rect(39, 48, 6, 3, D).box(30, 72, 8, 20, '#c4562e'); p.rect(40, 74, 12, 3, '#f6f3ea').rect(40, 79, 9, 2, '#f6f3ea'); },
   rainmaker: (p, f, t) => { const c = '#4a5a7a'; p.ell(70, 98, 34, 15, c, 0.3).box(12, 90, 40, 7, dk(c, 0.1)).box(8, 80, 8, 18, c).rect(84, 86, 20, 14, O).ell(92, 93, 11, 8, '#6fe3ff', 0.2).rect(88, 90, 4, 5, t ? '#ffffff' : '#ff4040'); p.rect(68, 78, 5, 8, D).rect(20 + (f % 2) * 14, 76, 100 - (f % 2) * 28, 2, '#c8d4e8'); p.box(56, 108, 30, 6, D).rect(52, 116, 40, 2, S).rect(60, 113, 2, 4, S).rect(82, 113, 2, 4, S); p.box(44, 96, 18, 9, '#c4562e').rect(48, 98, 10, 2, '#ffd23f'); p.rect(56, 88, 16, 3, '#f6f3ea').rect(56, 92, 11, 2, '#e5383b').rect(9 - (f % 2) * 2, 85, 6 + (f % 2) * 4, 2, '#c8d4e8'); },
   auditor: (p, f, t) => { const c = '#c4562e'; for (let i = 3; i >= 0; i--) p.ell(64, 108 - i * 8, 19 - i, 10, i % 2 ? c : dk(c, 0.2), 0.3); p.ell(64, 84, 20, 18, lt(c, 0.05), 0.3); const o = f % 2; for (let i = 0; i < 7; i++) { const w = 17 - i * 2.4; p.rect(64 - w, 72 - i * 5, w * 2, 5, i % 2 === o ? S : M).rect(64 - w, 72 - i * 5, 3, 5, '#e8eef8'); } p.rect(50, 82, 10, 7, O).rect(68, 82, 10, 7, O).rect(53, 84, 5, 3, t ? '#ffffff' : '#ffe14a').rect(70, 84, 5, 3, t ? '#ffffff' : '#ffe14a').rect(54, 94, 20, 4, O); for (let i = 0; i < 5; i++) p.rect(55 + i * 4, 94, 2, 2, '#f6f3ea'); },

@@ -20,8 +20,8 @@ for (const [k, d] of Object.entries(CREATURES)) for (let i = 0; i < 6; i++) { co
 for (const [k, d] of Object.entries(BOSS)) for (let i = 0; i < 4; i++) { const p = new Px(128, 120); d(p, i % 2 ? 1 : 0, i > 1); add(`b/${k}/${i}`, p.outline()); }
 for (const [k, [w, h, n, d]] of Object.entries(PROPS)) for (let i = 0; i < n; i++) { const p = new Px(w, h); d(p, i, false); add(`o/${k}/${i}`, k === 'lift' ? p : p.outline()); }
 for (const [k, d] of Object.entries(POWER_ICON)) { const p = new Px(16, 16); d(p, 0, false); add(`i/${k}`, p.outline()); }
-for (const k of ['rivet', 'nail', 'arc', 'pellet', 'lob', 'harpoon', 'saw', 'rico', 'shock', 'rail', 'beam', 'bean', 'flame', 'chain', 'bazooka', 'frost', 'laser', 'well', 'acid', 'buzz']) add(`w/${k}`, weapon(k));
-for (const k of ['cone', 'crown', 'pan', 'propeller', 'plant', 'halo']) add(`hat/${k}`, hat(k));
+for (const k of ['coil','grout','bow','spray','rivet', 'nail', 'arc', 'pellet', 'lob', 'harpoon', 'saw', 'rico', 'shock', 'rail', 'beam', 'bean', 'flame', 'chain', 'bazooka', 'frost', 'laser', 'well', 'acid', 'buzz']) add(`w/${k}`, weapon(k));
+for (const k of ['cone', 'crown', 'pan', 'propeller', 'plant', 'halo','buoy','captain']) add(`hat/${k}`, hat(k));
 for (const [k, d] of Object.entries(SHOT)) for (let i = 0; i < 2; i++) { const p = new Px(20, 20); d(p, i, false); add(`s/${k}/${i}`, p); }
 for (let i = 0; i < 8; i++) add(`fx/boom/${i}`, boom(i));
 for (let i = 0; i < 6; i++) add(`fx/fire/${i}`, flame(i));
@@ -54,9 +54,9 @@ sheet('heroes', H.map((h) => FRAMES.map((_, i) => `h/${h}/${i}`)), 34, 34);
 sheet('portraits', [H.slice(0, 7).map((h) => `p/${h}`), [...H.slice(7), 'slate', 'radio'].map((h) => `p/${h}`)], 62, 62);
 const half = (a: string[]) => a.map((e) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `e/${e}/${i}`));
 sheet('enemies-people', half(Object.keys(FOE_LOOK)), 34, 34); sheet('enemies-creatures', half(Object.keys(CREATURES)), 50, 42); void E;
-sheet('bosses', [0, 1, 2].map((r) => Object.keys(BOSS).slice(r * 3, r * 3 + 3).flatMap((b) => [`b/${b}/0`, `b/${b}/2`])), 130, 122, 2);
+sheet('bosses', [0, 1, 2,3].map((r) => Object.keys(BOSS).slice(r * 3, r * 3 + 3).flatMap((b) => [`b/${b}/0`, `b/${b}/2`])), 130, 122, 2);
 sheet('props', [['cap/0', 'cap/1', 'cp/0', 'cp/1', 'spire/0', 'target/0', 'barrel/0', 'gas/0', 'crate/0'], ['key/0', 'key/1', 'key/2', 'sign/0', 'dart/0', 'boulder/0', 'icicle/0', 'vent/1', 'cart/0'], ['ship/0', 'portal/0', 'portal/1', 'portal/2', 'perk/0', 'hat/0', 'mechsuit/0', 'car/0', 'stand/1'], ['load/0', 'load/1', 'load/2', 'load/3', 'tank/0', 'tank/1', 'roller/0', 'board/0', 'spore/0', 'anchor/0', 'spire/2']].map((r) => r.map((n) => `o/${n}`)), 88, 102, 2);
-const wp = ['rivet', 'nail', 'arc', 'pellet', 'lob', 'harpoon', 'saw', 'rico', 'shock', 'rail', 'beam', 'bean', 'flame', 'chain', 'bazooka', 'frost', 'laser', 'well', 'acid', 'buzz'];
+const wp = ['coil','grout','bow','spray','rivet', 'nail', 'arc', 'pellet', 'lob', 'harpoon', 'saw', 'rico', 'shock', 'rail', 'beam', 'bean', 'flame', 'chain', 'bazooka', 'frost', 'laser', 'well', 'acid', 'buzz'];
 sheet('weapons', [wp.slice(0, 7), wp.slice(7, 14), wp.slice(14)].map((r) => r.map((n) => `w/${n}`)).concat([Object.keys(POWER_ICON).map((n) => `i/${n}`), ['cone', 'crown', 'pan', 'propeller', 'plant', 'halo'].map((n) => `hat/${n}`)]), 32, 20, 5);
 const sk = Object.keys(SHOT); sheet('shots', [0, 1, 2, 3, 4].map((r) => sk.slice(r * 8, r * 8 + 8).map((n) => `s/${n}/0`)).concat([[0, 1, 2, 3, 4, 5].map((i) => `fx/fire/${i}`)]), 28, 28, 4); sheet('explosion', [[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `fx/boom/${i}`)], 74, 74, 2);
 sheet('tools', [H.slice(0, 7), H.slice(7)].map((q) => q.map((h) => `m/${h}`)), 32, 28, 5);

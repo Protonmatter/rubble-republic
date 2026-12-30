@@ -4,10 +4,32 @@ export interface Line { w: string; t: string; fx?: 'boom' | 'shake' | 'flash' | 
 export interface Scene { bg: string; title?: string; music: string; cast: [string, number, number][]; lines: Line[] }
 export const SPEAKERS: Record<string, string> = {
   mags: 'MAGS', ton: 'BIG TONNAGE', sparks: 'SPARKS', fuse: 'FUSE', vega: 'VEGA', hook: 'HOOK', whisper: 'WHISPER', doc: 'DOC RICOCHET', jill: 'JILL', pigeon: 'COL. PIGEON', unit: 'UNIT B-0B', intern: 'THE INTERN',
+  pip:'PIP',etta:'ETTA',bruno:'BRUNO',connie:'CONNIE',redline:'REDLINE',inspector:'THE INSPECTOR',
   slate: 'MAGNUS SLATE', guard: 'GUARD', radio: 'RADIO', '': '',
 };
 const S = (bg: string, music: string, cast: Scene['cast'], lines: Line[], title?: string): Scene => ({ bg, music, cast, lines, title });
 export const SCENES: Record<string, Scene> = {
+  pre33:S('city','dock',[['mags',145,1],['pip',430,-1]],[
+    {w:'pip',t:'Nice work on the tower. Tiny snag. The deeds left yesterday by sea.'},
+    {w:'mags',t:'Then we need a boat.'},{w:'pip',t:'I can do a container and a long running start.'}
+  ],'THE DOCKLANDS'),
+  pre36:S('city','dock',[['bruno',170,1],['redline',420,-1]],[
+    {w:'redline',t:'The customs officer wants us to declare every loose bolt.'},
+    {w:'bruno',t:'Ask him again in a minute. There will be more.',fx:'shake'}
+  ],'NOTHING TO DECLARE'),
+  pre38:S('city','dock',[['connie',151,1],['etta',430,-1]],[
+    {w:'connie',t:'That tunnel has been sealed for thirty years.'},
+    {w:'etta',t:'I know. I put my lunch down somewhere in there.'}
+  ],'NIGHT WORK'),
+  pre40:S('city','dock',[['inspector',175,1],['mags',440,-1]],[
+    {w:'inspector',t:'Technically, the bank is in international waters.'},
+    {w:'mags',t:'Give it a minute. It will be under them.'}
+  ],'FINAL NOTICE'),
+  post40:S('city','dock',[['pip',155,1],['mags',315,1],['etta',460,-1]],[
+    {w:'pip',t:'The deeds washed up on the beach. Every last one.'},
+    {w:'mags',t:'Tell the crew. The harbor belongs to everyone again.'},
+    {w:'etta',t:'Anybody seen a red lunch box?'}
+  ],'PORT OF CALL'),
   pre1: S('jungle', 'story', [['mags', 180, 1], ['ton', 140, 1], ['sparks', 100, 1]], [
     { w: '', t: 'In the near future, one company owns every road, every roof and every parking space. MONOLITH Inc. has one plan left: pave the rest.' },
     { w: 'slate', t: 'Citizens! Nature had four billion years to deliver value. We will finish it by Friday.', add: ['slate', 500, -1] },

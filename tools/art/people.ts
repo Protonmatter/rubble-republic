@@ -113,9 +113,31 @@ export function person(L: Look & { gun?: string }, f: string, tell = false, rise
   return p.outline();
 }
 /** What each hero swings, 26 by 26, held at the left middle. */
+// Shared workwear with a distinct silhouette and palette for each dock trade.
+for(const [name,base,skin,coat,accent] of [
+  ['bruno','ton',SK.b,'#b34545','#ffe169'],['connie','pip',SK.e,'#d58a49','#b4edd8'],
+  ['redline','sparks',SK.c,'#228aba','#fc534b'],['inspector','doc',SK.a,'#30545c','#92efbe']
+]){
+  HERO_LOOK[name]={...HERO_LOOK[base],top:coat,stripe:accent,pants:'#22314c',pal:P(skin,'#392836',coat),
+    pack:(p,x,y)=>{p.box(x-5,y-3,5,11,coat).rect(x-4,y-1,3,4,accent);
+      if(name==='bruno')p.rect(x-6,y-6,7,3,accent);
+      if(name==='redline')p.rect(x-5,y-10,2,10,'#73deff');
+      if(name==='inspector')p.line(x-4,y,x-11,y-8,accent);}};
+}
+for(const [name,base,coat,accent] of [
+  ['rigger','lobber','#a15d41','#ffcb45'],['watchman','sniper','#294958','#94ffee'],
+  ['skimmer','jet','#206580','#f9a64f'],['scrapper','shield','#953f37','#ffdf5f'],
+  ['welder','medic','#388075','#87f3db'],['diver','cloaker','#393871','#76ebff'],
+  ['surveyor','guard','#733153','#ff9478'],['miner','wrecker','#70492a','#f6d877']
+]) FOE_LOOK[name]={...FOE_LOOK[base],top:coat,stripe:accent,pants:'#26233b',pal:P(SK.c,'#1a1e2f',coat),pads:accent};
+
 export function tool(k: string): Px {
   const p = new Px(28, 24), s = '#d8e0ee', m = '#8a94ac', d = '#2a3042', w = '#8a5a34', y = 12;
   const W: Record<string, () => void> = {
+    bruno:()=>p.rect(3,y,17,2,s).box(17,y-6,4,12,'#915a45').rect(15,y+6,9,2,s),
+    connie:()=>p.rect(3,y,17,2,'#ee9f43').box(16,y-4,6,8,s),
+    redline:()=>p.box(3,y-3,16,6,'#3076a3').rect(17,y-2,6,4,'#8befee'),
+    inspector:()=>p.rect(1,y,19,2,s).box(18,y-5,4,10,'#8bdf99'),
     mags: () => p.rect(2, y, 18, 2, '#e5383b').rect(2, y, 18, 1, '#ff7a70').rect(19, y - 3, 2, 5, '#e5383b').rect(20, y - 4, 4, 2, s),
     ton: () => p.box(2, y - 5, 9, 11, '#4fb0ff').rect(9, y - 4, 2, 9, s),
     sparks: () => p.rect(2, y - 3, 9, 1, '#e5383b').rect(2, y + 3, 9, 1, '#17111f').box(11, y - 5, 7, 4, '#ff9d2e').box(11, y + 2, 7, 4, '#46c46a').line(18, y - 3, 23, y, '#9ff3ff').line(18, y + 3, 23, y, '#ffffff'),
@@ -158,6 +180,10 @@ function gun(p: Px, k: string, X: number, y: number, tell: boolean, arm: (a: num
 export function weapon(k: string): Px {
   const p = new Px(28, 14), s = '#8c96ae', m = '#566078', d = '#2a3042', w = '#8a5a34';
   const W: Record<string, () => void> = {
+    coil:()=>p.box(4,4,17,6,'#a3403c').rect(15,4,8,2,s).rect(15,8,8,2,s).rect(9,5,3,4,'#ffe165'),
+    grout:()=>p.box(3,5,18,6,'#edb563').box(7,1,8,5,s).rect(20,6,4,3,s),
+    spray:()=>p.box(4,4,13,7,'#337ada').rect(16,6,8,3,s).rect(21,5,2,5,'#77eafa'),
+    bow:()=>p.box(5,6,17,3,'#43514f').line(16,1,20,7,'#afffcd').line(20,7,16,12,'#afffcd').rect(10,6,15,1,s),
     rivet: () => p.box(4, 5, 14, 4, '#c98a3a').rect(17, 6, 6, 2, s).rect(6, 9, 3, 4, w).rect(11, 9, 3, 3, d).rect(20, 5, 1, 1, '#ffe14a'),
     nail: () => { p.box(3, 4, 11, 6, '#3b82c4').rect(14, 4, 9, 1, s).rect(14, 6, 9, 1, m).rect(14, 8, 9, 1, s).rect(22, 3, 2, 7, d).rect(6, 10, 3, 3, d).ell(9, 11, 3, 2.5, '#ffd23f'); },
     arc: () => { p.box(4, 5, 10, 5, '#3a3f58').rect(14, 6, 5, 1, s).rect(14, 8, 5, 1, s).set(20, 6, '#9ff3ff').set(21, 7, '#ffffff').set(20, 8, '#9ff3ff').rect(6, 10, 3, 3, '#ffe14a').rect(8, 3, 4, 2, '#ffe14a'); },
@@ -189,6 +215,8 @@ export function hat(k: string): Px {
   if (k === 'pan') p.rect(3, 4, 9, 6, '#6b7288').rect(3, 4, 9, 1, '#aab4c4').rect(12, 5, 4, 1, '#3a3f52').rect(2, 9, 11, 1, '#3a3f52');
   if (k === 'propeller') p.rect(4, 6, 8, 4, '#e5383b').rect(7, 6, 2, 4, '#ffd23f').rect(7, 3, 2, 3, '#8c96ae').rect(2, 2, 12, 1, '#5ab0ff');
   if (k === 'plant') p.rect(5, 6, 6, 5, '#b8623a').rect(4, 5, 8, 1, '#d8845a').rect(7, 2, 2, 3, '#2f8f4e').ell(5, 3, 2.5, 1.8, '#46c46a').ell(11, 2, 2.5, 1.8, '#46c46a');
+  if(k==='buoy')p.ell(8,5,7,3,'#fb5937').rect(6,2,4,6,'#fff8b4');
+  if(k==='captain')p.box(1,2,14,5,'#fff9e2').rect(3,7,13,2,'#22314c').rect(7,3,3,3,'#efa232');
   if (k === 'halo') p.ell(8, 4, 7, 2.6, '#ffe98a').ell(8, 4, 4.6, 1.2, '#00000000');
   if (k === 'halo') for (let x = 4; x < 12; x++) p.clr(x, 4);
   return p.outline();

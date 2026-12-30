@@ -69,6 +69,10 @@ export function stepEnemies(s: State): void {
       if (!d.boss) { e.vy = Math.min(e.vy + 0.29, 6.5); moveBody(s, e, d.w, d.h); }
       if (!d.boss) continue;
     }
+    if(e.k==='miner' && p && e.ground && Math.abs(e.x-p.x)<180 && gameplayTick(s)%20===0){
+      damageTile(s,Math.floor((e.x+Math.sign(p.x-e.x)*13)/TS),Math.floor((e.y-8)/TS),6,'crush',-1);
+    }
+    if(e.k==='surveyor' && e.ground && s.shots.some(b=>b.own>=0&&b.own<4&&Math.abs(b.x-e.x)<54&&Math.abs(b.y-e.y)<19))e.vy=-3.8;
     if (d.boss) { if (p) stepBoss(s, e, d, p); touchPlayers(s, e, d); continue; }
     if (e.fear > 0) flee(s, e, d); else if (p) think(s, e, d, p, react);
     if (d.fly && !(e.k === 'jet' && e.stun > 0)) { e.x += e.vx; e.y += e.vy; if (solidPx(s, e.x, e.y - 4) || solidPx(s, e.x, e.y - d.h)) { e.x -= e.vx; e.y -= e.vy; e.vx *= -0.7; e.vy = e.vy > 0 ? -0.8 : 0.8; if (solidPx(s, e.x, e.y - d.h / 2)) e.y -= 1; } }

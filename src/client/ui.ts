@@ -259,7 +259,7 @@ export class Ui {
   /** The region as a drawn site plan: one route, one marker per mission. */
   private map(reg:number,next:number):string {
     const s=this.h.save, list=MISSIONS.filter(m=>m.region===reg), n=list.length;
-    const at=(k:number)=>[(k+.5)*100/n,[62,36,70,30,64,40][k]];
+    const at=(k:number)=>[(k+.5)*100/n,[62,36,70,30,64,40,67,34][k]];
     const line=(from:number,to:number)=>list.slice(from,to).map((_,k)=>at(from+k).join(',')).join(' ');
     const reached=list.filter(m=>m.id<=next).length, focus=list.find(m=>m.id===next)??list[0];
     return `<div class="map" data-reg="${reg}"><canvas width="640" height="220" aria-hidden="true"></canvas>
@@ -306,7 +306,7 @@ export class Ui {
           <label class="sl">Debris<input type="range" data-o="particles" min="0" max="1" step="0.05" value="${s.opt.particles}"></label>
           ${(['lighting','weather','flash','reduced'] as const).map((k,i)=>b('visual',['Light spill','Weather','Screen flash','Reduced motion'][i]+' / '+(s.opt[k]?'On':'Off'),k)).join('')}
           <p class="dim">Low skips light spill and weather. Reduced motion suppresses shake and flashes.</p>${back}</section>`;break;
-      case 'title': x = `<nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/32 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
+      case 'title': x = `<nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/40 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
       case 'board': {
         const next=unlockedTo(s.cleared), reg=this.region>=0?this.region:MISSIONS[next-1].region;
         const total = workers(s.book), earned = stampMissions.filter(m => s.book.stamps[contractFor(m.id).id]).length;
@@ -314,7 +314,7 @@ export class Ui {
         const missing = this.missingStamps().length;
         x=`<section class="wide board"><header><h1>Mission board</h1>
           <div class="duo">${b('go','Special jobs','jobs')}${b('go','Crew & gear','gear')}</div></header>
-          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of 32</span></h2>
+          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of 40</span></h2>
           <div class="regions">${REGIONS.map((_,k)=>b('region','0'+(k+1),String(k),'card '+(reg===k?'on':''))).join('')}</div>
           <div class="duo routes">
             ${s.cleared.length < MISSIONS.length ? b('find-next', 'Next mission · ' + next) : '<p>Campaign complete</p>'}

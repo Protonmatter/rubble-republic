@@ -17,7 +17,7 @@ import { bossPhase } from '../sim/bosses.ts';
 const TS = 16, CH = 16, M = 8, sign = Math.sign;
 type C2 = CanvasRenderingContext2D;
 const mk = (w: number, h: number): [HTMLCanvasElement, C2] => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!; x.imageSmoothingEnabled = false; return [c, x]; };
-const HUMAN = new Set(['guard', 'lobber', 'bomber', 'shield', 'sniper', 'jet', 'medic', 'wrecker', 'retiree', 'flamer', 'skier', 'cloaker', 'consultant', 'exo', 'enforcer', 'dummy', 'temp', 'porter', 'landlord']);
+const HUMAN = new Set(['rigger','watchman','skimmer','scrapper','welder','diver','surveyor','miner','guard', 'lobber', 'bomber', 'shield', 'sniper', 'jet', 'medic', 'wrecker', 'retiree', 'flamer', 'skier', 'cloaker', 'consultant', 'exo', 'enforcer', 'dummy', 'temp', 'porter', 'landlord']);
 /** Furniture and plants per biome, chosen by position. Purely decorative. */
 const INSIDE: Record<string, string[]> = { jungle: ['crates', 'drums', 'tools', 'bed', 'files', 'lamp'], city: ['desk', 'chair', 'sofa', 'plant', 'shelf', 'lamp', 'bed', 'cooler', 'vending', 'files'], desert: ['urn', 'statue', 'urn', 'crates', 'bones'], ice: ['crates', 'drums', 'bed', 'lamp', 'shelf'], bio: ['egg', 'shroom', 'drums', 'egg'], hq: ['desk', 'chair', 'files', 'server', 'cooler', 'vending', 'plant', 'statue', 'sofa'], hub: ['crates', 'tools', 'drums', 'desk'] };
 const OUTSIDE: Record<string, string[]> = { jungle: ['grass', 'fern', 'grass', 'bush', 'grass', 'palm', 'fern'], city: ['hydrant', 'bench', 'bin', 'cone', 'sign'], desert: ['cactus', 'bones', 'cactus'], ice: ['pine', 'crates', 'pine', 'cone', 'pine', 'drums', 'snowman'], bio: ['shroom', 'egg', 'shroom'], hq: ['plant', 'bin', 'cone'], hub: ['cone', 'sign', 'bench', 'plant'] };
@@ -140,7 +140,14 @@ export class Renderer {
       if(slots.includes(p.slot)&&(p.prev&256)&&s.job?.mode!=='weekly')text(c,TOOLS[p.tool]+(p.toolT?' ...':' +SPEC'),x,y-39,'#ffe14a',1,.5);
     }
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
-    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k === 'cable') {
+    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k==='cargo'){
+      const left=Math.round(x-ox-p.w/2),top=Math.round(y-oy);
+      c.fillStyle='#321f30';c.fillRect(left-1,top-1,p.w+2,27);
+      c.fillStyle='#b6403e';c.fillRect(left,top,p.w,23);
+      c.fillStyle='#e67149';for(let i=3;i<p.w-3;i+=7)c.fillRect(left+i,top+3,3,18);
+      c.fillStyle='#ffda77';c.fillRect(left,top,p.w,2);
+      text(c,'RR',left+8,top+7,'#fff3e0');
+    } else if (p.k === 'cable') {
       for (const [tx,ty] of [[p.ax,p.ay],[p.bx,p.by]]) {
         c.fillStyle='#17111f';c.fillRect(tx-ox-10,ty-oy-2,20,4);
         c.fillStyle='#ffe14a';for(let n=-8;n<10;n+=6)c.fillRect(tx-ox+n,ty-oy-1,4,2);
@@ -381,6 +388,11 @@ export class Renderer {
         if (!o.on && !s.contract && (!s.job || s.job.mode==='weekly') && s.mission===10) text(c,'TNT',X,Y-16,'#ffd23f',1,.5);
         break; }
       case 'tank': { const j = o.on ? (f & 1) * 2 - 1 : 0; spr(c, `o/tank/${o.on && (f >> 2) & 1 ? 1 : 0}`, X - 18 + j, Y - 33); break; }
+      case 'magnet':
+        c.fillStyle='#222035';c.fillRect(X-2,Y-68,4,68);
+        c.fillStyle=o.on?'#ffc345':'#78dbe8';c.fillRect(X-13,Y-68,26,8);
+        for(const i of [-1,1])c.fillRect(X+i*9-4,Y-62,8,11);
+        text(c,o.on?'IN':'OUT',X,Y-80,'#fff3e0',1,.5);break;
       case 'roller': if (o.on) sprAt(c, 'o/roller/0', X, Y - 11, x / 11); else put('o/roller/0'); break;
       case 'spire': if (o.on && o.t <= 1) {
         const at = this.fallen.get(o.id) ?? this.frame; this.fallen.set(o.id, at); const k = Math.min(1, (this.frame - at) / 34), dir = o.s === 'L' ? -1 : 1, n = 'o/spire/0';
@@ -403,7 +415,7 @@ export class Renderer {
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;
       case 'dome': c.globalAlpha = 0.22; c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(X, Y - 8, 40, 0, 6.283); c.fill(); c.globalAlpha = o.t < 60 && (f >> 2) % 2 ? 0.3 : 0.9; c.strokeStyle = '#d8ffe0'; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; break;
       case 'mechsuit': put('o/mechsuit/4'); text(c, this.labels(slots[0]??0).up, X, Y - 50, '#ff9d2e', 1, 0.5); break;
-      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - ${this.labels(p.slot).up} to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
+      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - ${this.labels(p.slot).up} to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27, 33].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
       case 'stand': { const own = heroesFor(s.cleared).includes(o.s); put(`o/stand/${own ? 1 : 0}`); if (own) spr(c, `h/${o.s}/${(s.tick >> 5) & 1}`, X - 16, Y - 38); else sprTint(c, `h/${o.s}/0`, '#17111f', X - 16, Y - 38, false, 0.9); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) { const h = HERO[o.s]; this.bubble(own ? `${h.name}: ${h.specName}. ${h.pasDesc}. ${this.labels(p.slot).up} to pick` : '??? Clear missions to recruit', X, Y - 44); } break; }
       case 'perk': case 'hat': { put(`o/${o.k}/0`); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15); if (p) this.bubble(o.k === 'perk' ? this.labels(p.slot).up+' change perk' : this.labels(p.slot).up+' change hat', X, Y - 46); break; }
     }
@@ -412,8 +424,12 @@ export class Renderer {
   private bubble(s: string, x: number, y: number): void { const c = this.c, w = Math.min(200, s.length * 6 + 10), n = Math.floor((w - 8) / 6), L: string[] = []; let l = ''; for (const k of s.split(' ')) { if ((l + ' ' + k).trim().length > n) { L.push(l); l = k; } else l = (l + ' ' + k).trim(); } L.push(l); const h = L.length * 10 + 6; x = Math.max(w / 2 + 4, Math.min(this.vw - w / 2 - 4, x)); c.fillStyle = '#17111f'; c.fillRect(Math.round(x - w / 2) - 1, y - h - 1, w + 2, h + 2); c.fillStyle = '#fff3e0'; c.fillRect(Math.round(x - w / 2), y - h, w, h); L.forEach((q, i) => text(c, q, x, y - h + 4 + i * 10, '#2a1c36', 1, 0.5, '')); }
   private chaser(s: State, ox: number, oy: number, f: number): void {
     if (!s.chK) return; const c = this.c;
-    if (s.chD === 'up') { const y = Math.round(s.chP - oy); if (y > this.vh + 10) return; const l = s.chK === 'lava'; c.globalAlpha = 0.9; c.fillStyle = l ? '#e5482e' : '#7ac04a'; c.fillRect(0, y, this.vw, this.vh - y + 4); c.globalAlpha = 1; for (let x = 0; x < this.vw; x += 8) { const h = Math.sin(x * 0.05 + f * 0.08) * 4 + Math.sin(x * 0.021 - f * 0.05) * 3; c.fillStyle = l ? '#ffd23f' : '#e8ffb0'; c.fillRect(x, Math.round(y - 3 + h), 8, 3); c.fillStyle = l ? '#ff7a3c' : '#9be04a'; c.fillRect(x, Math.round(y + h), 8, 6); } return; }
+    if (s.chD === 'up') { const y = Math.round(s.chP - oy); if (y > this.vh + 10) return; const l = s.chK === 'lava',water=s.chK==='water'; c.globalAlpha = 0.9; c.fillStyle = l ? '#e5482e' : water?'#2283ae':'#7ac04a'; c.fillRect(0, y, this.vw, this.vh - y + 4); c.globalAlpha = 1; for (let x = 0; x < this.vw; x += 8) { const h = Math.sin(x * 0.05 + f * 0.08) * 4 + Math.sin(x * 0.021 - f * 0.05) * 3; c.fillStyle = l ? '#ffd23f' : water?'#ceffff':'#e8ffb0'; c.fillRect(x, Math.round(y - 3 + h), 8, 3); c.fillStyle = l ? '#ff7a3c' : water?'#62c5e6':'#9be04a'; c.fillRect(x, Math.round(y + h), 8, 6); } return; }
     const d = s.chD === 'right' ? 1 : -1, x = Math.round(s.chP - ox); if (d > 0 ? x < -60 : x > this.vw + 60) return;
+    if(s.chK==='wake'){
+      c.fillStyle='#16648a';c.fillRect(0,0,Math.max(0,x),this.vh);
+      c.fillStyle='#8beaff';for(let y=0;y<this.vh;y+=6)c.fillRect(x-5,y,9+Math.sin(y+f*.09)*5,6);return;
+    }
     if (s.chK === 'avalanche') { c.fillStyle = '#e8f4ff'; c.fillRect(d > 0 ? 0 : x, 0, d > 0 ? Math.max(0, x - 14) : this.vw, this.vh); for (let i = 0; i < 26; i++) { const y = (i * 53 + f * 5) % (this.vh + 60) - 30, r = 16 + (i * 7) % 18; c.fillStyle = i % 3 ? '#ffffff' : '#c8e0f4'; c.beginPath(); c.arc(x - d * (12 + (i * 11) % 22) + Math.sin(f * 0.2 + i) * 4, y, r, 0, 6.283); c.fill(); } if (f % 2) this.fx.puff(s.chP, oy + Math.random() * this.vh, 1, 2); }
     else { c.fillStyle = '#3a3f58'; c.fillRect(d > 0 ? 0 : x, 0, d > 0 ? Math.max(0, x - 30) : this.vw, this.vh); c.fillStyle = '#e0a030'; c.fillRect(x - 44, 0, 30, this.vh); for (let y = -((f * 2) % 32); y < this.vh; y += 32) { c.fillStyle = '#2a2230'; c.beginPath(); c.moveTo(x - 44, y); c.lineTo(x - 14, y + 16); c.lineTo(x - 14, y + 30); c.lineTo(x - 44, y + 14); c.fill(); } for (let y = 14; y < this.vh; y += 44) { c.save(); c.translate(x - 8, y); c.rotate(f * 0.25); c.fillStyle = '#aab4c8'; for (let i = 0; i < 6; i++) { c.rotate(1.047); c.fillRect(6, -4, 14, 8); } c.fillStyle = '#566078'; c.beginPath(); c.arc(0, 0, 11, 0, 6.283); c.fill(); c.restore(); } this.fx.kick(0.12, 0); }
   }
@@ -431,7 +447,7 @@ export class Renderer {
   private night(s: State, ox: number, oy: number): void {
     const d = this.dc; d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, this.vw, this.vh); d.fillStyle = 'rgba(6,4,18,0.9)'; d.fillRect(0, 0, this.vw, this.vh); d.globalCompositeOperation = 'destination-out';
     const hole = (x: number, y: number, r: number) => d.drawImage(this.glow, x - r, y - r, r * 2, r * 2);
-    for (const p of s.players) if (p.on && p.alive) { hole(p.x - ox, p.y - oy - 8, 92); hole(p.x - ox + p.face * 70, p.y - oy - 8, 80); hole(p.x - ox + p.face * 130, p.y - oy - 8, 70); } for (const o of s.props) if (['cp', 'spire', 'ship', 'cap', 'crate'].includes(o.k)) hole(o.x - ox, o.y - oy - 20, o.k === 'crate' ? 34 : 64); else if (o.k === 'train' && o.on) { hole(o.x - ox, o.y - oy - 20, 170); hole(o.x + Math.sign(o.vx) * 190 - ox, o.y - oy - 20, 130); }
+    for (const p of s.players) if (p.on && p.alive) { hole(p.x - ox, p.y - oy - 8, p.hero==="inspector"?178:92); hole(p.x - ox + p.face * 70, p.y - oy - 8, 80); hole(p.x - ox + p.face * 130, p.y - oy - 8, 70); } for (const o of s.props) if (['cp', 'spire', 'ship', 'cap', 'crate'].includes(o.k)) hole(o.x - ox, o.y - oy - 20, o.k === 'crate' ? 34 : 64); else if (o.k === 'train' && o.on) { hole(o.x - ox, o.y - oy - 20, 170); hole(o.x + Math.sign(o.vx) * 190 - ox, o.y - oy - 20, 130); }
     for (const [x, y, r] of this.spots(s, ox, oy)) hole(x, y, r * 1.3); for (const e of s.ents) if (e.al > 0 || e.k === 'turret') hole(e.x - ox, e.y - oy - 9, 30);
     this.c.drawImage(this.dark, 0, 0); this.lights(s, ox, oy);
   }

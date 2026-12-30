@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - name: Exercise 320 Normal cases
+      - name: Exercise 400 Normal cases
         run: |
           mkdir reports
           for players in 1 2; do

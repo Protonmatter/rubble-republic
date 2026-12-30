@@ -11,6 +11,14 @@ interface Contract {
   revised: boolean;
 }
 const authored: Partial<Record<number, [Rule, string, number?]>> = {
+  33:['all','Collect the three stevedores'],
+  34:['rubble','Scrap 35 tiles',35],
+  35:['all','Rescue the valve crew'],
+  36:['drop','Drop 14 tiles in one swing',14],
+  37:['clean','Blackout without retrying'],
+  38:['rubble','Excavate 45 tiles',45],
+  39:['all','Evacuate the full crew'],
+  40:['clean','Sink it without retrying'],
   1: ['event', 'Free a worker'],
   2: ['event', 'Drop the tower on the booth'],
   3: ['event', 'Save the worker below bridge 1'],
@@ -27,7 +35,7 @@ const recurring: [Rule, string, number][] = [
   ['clean', 'Finish without retrying', 1],
   ['drop', 'Drop 12 tiles together', 12],
 ];
-const contracts = Array.from({ length: 33 }, (_, id): Contract => {
+const contracts = Array.from({ length: 41 }, (_, id): Contract => {
   const [rule, title, target = 1] = authored[id] ?? recurring[id % 3];
   const revised = id > 4 && !!authored[id];
   return { id: 'm' + id + '-' + rule + '-1', title, rule, target, revised };

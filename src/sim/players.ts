@@ -1,4 +1,4 @@
-import { work,reserve } from './tools.ts';
+import { work,reserve,magnet,concrete } from './tools.ts';
 import { gameplayTick } from './state.ts';
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
@@ -160,7 +160,7 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   }
   if (p.mech > 0) {
     smash(s,p);
-    if(s.job?.mode==='dig' && (inp & B.MELEE)) {
+    if((s.job?.mode==='dig'||s.mission===38) && (inp & B.MELEE)) {
       const down=!!(inp & B.D), tx=Math.floor(p.x/TS), ty=Math.floor((p.y-1)/TS);
       for(let i=-1;i<=1;i++) for(let n=1;n<=2;n++) damageTile(s,tx+(down?i:n*p.face),ty+(down?n:i-1),9,'crush',p.slot);
     }
@@ -321,6 +321,23 @@ function special(s: State, p: Player, inp: number, spec=HERO[p.hero].spec): void
   const x = p.x + p.face * 6, y = p.y - 9, up = !!(inp & B.U), f = p.face, own = p.slot;
   const toss = (k: string, vx: number, vy: number) => shoot(s, k, x, y, f * vx + p.vx * 0.4, up ? vy - 2.2 : vy, own);
   switch (spec) {
+    case 'polarity': magnet(s,p,true); break;
+    case 'pour':
+      concrete(s,p,false);
+      for(let j=-4;j<=4;j++)for(let i=-3;i<=2;i++){
+        const at=(Math.floor(p.y/TS)+i)*s.W+Math.floor(p.x/TS)+j;
+        if(s.t[at]===T.CONCRETE)s.hp[at]=24;
+      }
+      break;
+    case 'hose':
+      p.vy=-6;p.vx=f*5;p.ground=false;p.burn=0;p.jet+=75;
+      s.fires=s.fires.filter(q=>Math.abs(q.x*TS-p.x)>90||Math.abs(q.y*TS-p.y)>80);
+      emit(s,'jet',p.x,p.y);break;
+    case 'audit':
+      for(const e of s.ents)if(!ENEMIES[e.k].boss && Math.abs(e.x-x)<220 && Math.abs(e.y-y)<128){
+        e.cloak=false;e.stun=Math.max(e.stun,120);emit(s,'get',e.x,e.y-20,{s:ENEMIES[e.k].name});
+      }
+      break;
     case 'brace': {
       const ty=Math.floor((p.y-1)/TS);
       for(let i=1;i<=6;i++) {

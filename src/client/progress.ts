@@ -40,7 +40,7 @@ export function bookFrom(raw: unknown): Book {
       continue;
     book.runs[key] = { best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
   }
-  for (let m = 1; m <= 32; m++) {
+  for (let m = 1; m <= 40; m++) {
     const { id, revised } = contractFor(m);
     if (revised && data?.stamps?.[id] === true) book.stamps[id] = true;
   }
@@ -54,7 +54,7 @@ export function workers(book: Book): number {
   const top = new Map<number, number>();
   for (const [key, line] of Object.entries(book.runs)) {
     const id = Number(key.split('/')[0]);
-    if (id >= 1 && id <= 32) top.set(id, Math.max(top.get(id) ?? 0, line.rescued));
+    if (id >= 1 && id <= 40) top.set(id, Math.max(top.get(id) ?? 0, line.rescued));
   }
   return [...top.values()].reduce((a, b) => a + b, 0);
 }

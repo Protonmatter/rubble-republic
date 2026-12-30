@@ -66,9 +66,9 @@ export class Hud {
       } }
     if(!s.mission && s.phase==='hub' && !s.vote) {
       const m=META[unlockedTo(s.cleared)];
-      const next=s.cleared.length===32?'Campaign complete':`Next / ${m.id}. ${m.name}`;
+      const next=s.cleared.length===40?'Campaign complete':`Next / ${m.id}. ${m.name}`;
       text(c,next,320,9,'#ffd23f',1,.5);
-      text(c,s.cleared.length===32?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
+      text(c,s.cleared.length===40?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
     }
     if (s.outT > 0 && s.phase === 'play') text(c, `Leaving in ${Math.ceil((420 - s.outT) / 60)}`, 320, 28, '#7dff8a', 1, 0.5);
     if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);

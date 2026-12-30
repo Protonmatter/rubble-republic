@@ -157,7 +157,7 @@ function tick(): void {
   events(ev, s, !sess); R.camera(s, sess ? sess.slots : []); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));
   if (!sess && (s.phase === 'won' || s.phase === 'hub' || s.tick > 7200)) startDemo();
-  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? (s.mission === 32 ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
+  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? ((s.mission === 32||s.mission===40) ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
   if (sess && s.players[sess.slots[0]] && s.phase === 'hub') { const h = s.players[sess.slots[0]].hat; if (h !== save.hat) { save.hat = h; persist(); } }
 }
 function draw(a: number): void {
@@ -177,7 +177,7 @@ function draw(a: number): void {
     spr(h,'h/'+save.hero+'/'+(2+((f>>3)%6)),49,224);
     text(h,HERO[save.hero].name.toUpperCase(),88,227,'#ffd23f',2);
     text(h,'SHIFT '+String(save.cleared.length+1).padStart(2,'0')+'   /   '+workers(save.book)+' WORKERS HOME',89,248,'#fff3e0');
-    for(let i=0;i<32;i++){h.fillStyle=save.cleared.includes(i+1)?'#55dcbe':'#655678';h.fillRect(39+i*8.4,273,6,3);} } }
+    for(let i=0;i<40;i++){h.fillStyle=save.cleared.includes(i+1)?'#55dcbe':'#655678';h.fillRect(39+i*6.8,273,5,3);} } }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];
 function loop(t: number): void {

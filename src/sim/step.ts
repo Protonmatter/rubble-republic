@@ -135,7 +135,7 @@ export function applyCmd(s: State, c: Cmd): void {
     }
     s.players[c.slot] = newPlayer(c.slot);
   }
-  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 32 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 32 : 0)) launch(s, c.m); }
+  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 40 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 40 : 0)) launch(s, c.m); }
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }
 
@@ -306,7 +306,9 @@ function stepChaser(s: State): void {
   } else s.chP = up ? Math.max(s.chP, s.cpy + 210) : d > 0 ? Math.min(s.chP, s.cpx - 210) : Math.max(s.chP, s.cpx + 210); // Backs off while everyone is respawning.
   if (up) s.chP = Math.max(s.chP, s.ey + 30); else s.chP = d > 0 ? Math.min(s.chP, s.ex - 70) : Math.max(s.chP, s.ex + 70);
   const hit = (x: number, y: number) => (up ? y > s.chP + 6 : d > 0 ? x < s.chP - 4 : x > s.chP + 4);
-  for (const p of live) if (hit(p.x, p.y)) { p.inv = 0; killPlayer(s, p, s.chK === 'acid' ? 'acid' : s.chK === 'lava' ? 'fire' : 'crush'); }
+  for (const p of live) if (hit(p.x, p.y)) {
+    if(s.chK==='water' && p.hero==='redline'){p.vy=-5;p.y=s.chP;p.ground=false;continue;}
+    p.inv = 0; killPlayer(s, p, s.chK === 'acid' ? 'acid' : s.chK === 'lava' ? 'fire' : 'crush'); }
   for (const e of s.ents) if (!ENEMIES[e.k].boss && hit(e.x, e.y)) e.hp = 0;
   if (!up && gameplayTick(s) % 6 === 0) flatten(s, Math.floor(s.chP / TS), d);
   s.ents = s.ents.filter((e) => e.hp > 0);
@@ -334,7 +336,7 @@ function stepWon(s: State, pressed: number): void {
     Object.assign(s,total);
     return;
   }
-  const next = hub || s.mission >= 32 ? 0 : s.mission + 1;
+  const next = hub || s.mission >= 40 ? 0 : s.mission + 1;
   if (SCENES[`post${s.mission}`]) startCut(s, `post${s.mission}`, next); else launch(s, next);
 }
 

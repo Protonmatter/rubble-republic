@@ -35,7 +35,7 @@ export function concrete(s:State,p:Player,bridge:boolean):void {
     const at=y*s.W+x, k=bridge?T.PLANK:i===2?T.GRATE:T.CONCRETE;
     if(s.t[at] || s.players.some(q=>q.on&&q.alive&&Math.abs(q.x-TS*x-8)<15&&Math.abs(q.y-10-TS*y-8)<18)
       ||s.props.some(o=>Math.abs(o.x-TS*x-8)<18&&Math.abs(o.y-8-TS*y-8)<20))continue;
-    s.t[at]=k; s.hp[at]=MATS[k].hp;
+    s.t[at]=k; s.hp[at]=HERO[p.hero].pas==='mason'?MATS[k].hp*2:MATS[k].hp;
     emit(s,'brk',x*TS+8,y*TS+8,{m:k});
   }
   emit(s,'clang',p.x,p.y);

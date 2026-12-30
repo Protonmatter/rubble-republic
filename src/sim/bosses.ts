@@ -8,6 +8,7 @@ import { spawnEnemy } from './enemies.ts';
 import type { EnemyDef } from '../content/enemies.ts';
 
 const ADDS: Record<string, string[]> = {
+  harbor:['rigger','scrapper'], dread:['skimmer','diver'],
   crusher: ['guard', 'hound'], rainmaker: ['jet'], auditor: ['burrow'], frostbite: ['skier'], mother: ['mite', 'crawler', 'mite'], slate: ['enforcer', 'consultant'], monolith: ['drone', 'exo'], hrone: ['shield'], hrtwo: ['drone'],
 };
 const TIME: Record<string, number> = { volley: 60, rockets: 80, lob: 60, charge: 80, stomp: 90, adds: 30, laser: 130, bombs: 120, spiral: 110, burrow: 260, snow: 80, acid: 80 };
