@@ -1,6 +1,6 @@
 // Wire format shared by client and server. See RR-0002.
 import type { Cmd } from '../sim/step.ts';
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 export const PORT = 7777;
 export const MAX_SNAP = 4 * 1024 * 1024, MAX_CTRL = 64 * 1024;
 export const INPUT = 1;
@@ -20,13 +20,16 @@ export function readInput(b: Uint8Array): InputFrame | null {
   return { slot: v.getUint8(1), first: v.getUint32(2, true), adv: v.getInt8(6), bits };
 }
 export interface RoomInfo { code: string; name: string; n: number; lock: boolean; m: number }
+export interface Ballot {ready:boolean;hero:string;m:number;diff:number}
 export type ToServer =
+  | {t:'ballot';pick:Ballot} | {t:'dispatch'} | {t:'remove';slot:number}
   | { t: 'list' }
   | { t: 'create'; v: number; name: string; room: string; pub: boolean; pass: string; tick: number; m: number }
-  | { t: 'join'; v: number; name: string; code: string; pass: string; hero: string; hat: number }
+  | { t: 'join'; v: number; name: string; code: string; pass: string; hero: string; hat: number; watch?:boolean }
   | { t: 'snap'; to: number; tick: number; state: string }
   | { t: 'ready' } | { t: 'hash'; tick: number; h: number } | { t: 'cmd'; cmd: Cmd } | { t: 'chat'; m: string } | { t: 'info'; m: number } | { t: 'ping'; c: number } | { t: 'leave' };
 export type ToClient =
+  | {t:'lobby';picks:(Ballot|null)[]}
   | { t: 'rooms'; rooms: RoomInfo[] }
   | { t: 'joined'; code: string; slot: number; host: number; names: string[]; fresh: boolean }
   | { t: 'names'; names: string[]; host: number }

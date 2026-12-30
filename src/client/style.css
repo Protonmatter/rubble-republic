@@ -135,3 +135,5 @@ body.tall #briefing:not([hidden]) { display:block; position:fixed; top:calc(13vh
 #audition {position:static;aspect-ratio:190/68;height:auto}
 .reduced * {transition:none !important;animation:none !important}
 @media(max-width:560px){.roster-list{grid-template-columns:repeat(2,1fr)}}
+#ui select {font:inherit;max-width:100%;background:#312842;color:#fff3d7;border:2px solid #836379;padding:.35em;margin:.18em .4em}
+#crew-status p {padding:.35em .7em;background:#352846;border-left:4px solid #ffc856}

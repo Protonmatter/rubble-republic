@@ -66,13 +66,13 @@ If you see a warning about unsaved progress in **New Republic**, use **Export pr
 
 Choosing **Play without saving** leaves your existing on-device save untouched. Changes to settings, the yard and campaign progress stay in memory even if storage becomes available again. In **Save & recovery**, use **Export progress** to keep a separate file or **Enable saving → Save now** to replace the local save and resume autosaving. The previous readable campaign becomes your backup. Reloading without saving discards that temporary session.
 
-Play online with matching versions of the client and relay. This build uses protocol 6. Upgrade or roll back both together.
+Play online with matching versions of the client and relay. This build uses protocol 7. Upgrade or roll back both together.
 
 See the [implementation plan and test protocol](docs/superpowers/plans/2026-12-29-demolition-playtest.md).
 
 ## Host a lobby
 
-Hosts, clients and relays must all use protocol 5. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
+Hosts, clients and relays must all use protocol 7. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
 
 1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For friends outside your network, forward TCP port 7777.
 2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.

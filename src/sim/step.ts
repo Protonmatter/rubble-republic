@@ -21,6 +21,7 @@ export type Cmd =
   | { c: 'join'; slot: number; hero?: string; hat?: number; bot?: boolean }
   | { c: 'leave'; slot: number }
   | { c: 'go'; m: number }
+  | { c:'dispatch'; m:number; diff:number; heroes:string[] }
   | { c: 'retry' };
 
 export const DEFAULT_RULES: Rules = { diff: 1, lock: false, lives: 3 };
@@ -134,6 +135,12 @@ export function applyCmd(s: State, c: Cmd): void {
       retireCause(s, c.slot);
     }
     s.players[c.slot] = newPlayer(c.slot);
+  }
+  else if(c.c==='dispatch' && s.phase==='hub' && c.m>=1 && c.m<=unlockedTo(s.cleared)){
+    const heroes=heroesFor(s.cleared);
+    for(const p of s.players) if(p.on&&heroes.includes(c.heroes[p.slot]))p.start=c.heroes[p.slot];
+    s.rules=s.homeRules={...s.rules,diff:c.diff,lives:[5,3,0][c.diff]};
+    launch(s,c.m);
   }
   else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 40 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 40 : 0)) launch(s, c.m); }
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);

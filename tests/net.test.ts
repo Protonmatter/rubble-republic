@@ -77,7 +77,36 @@ test('the previous client receives a clear version mismatch before opening a roo
  try{
   await new Promise<void>((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)});
   const reply=new Promise<string>(resolve=>ws.once('message',raw=>resolve(raw.toString())));
-  ws.send(JSON.stringify({t:'create',v:5,name:'Guest',room:'Testing',tick:0}));
+  ws.send(JSON.stringify({t:'create',v:6,name:'Guest',room:'Testing',tick:0}));
   assert.deepEqual(JSON.parse(await reply),{t:'err',m:'Version mismatch. Update the game.'});
  }finally{ws.terminate();await srv.close();}
+});
+
+test('a spectator watches without occupying a crew slot, only the host dispatches or removes',async t=>{
+  const srv=await startServer({port:0,quiet:true});
+  const clients:NetSession[]=[];
+  t.after(async()=>{for(const c of clients)c.close();await srv.close();});
+  const connect=async()=>{
+    const pipe=lagged(srv.port,1,0), s=newGame(1);
+    applyCmd(s,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,s);pipe.bind(n);await pipe.open;clients.push(n);return n;
+  };
+  const host=await connect();host.create('A','dock',false,'key');await wait(60);
+  const guest=await connect();guest.join('B',host.code,'key','mags',0);
+  const viewer=await connect();viewer.join('V',host.code,'key','ton',0,true);
+  for(let i=0;i<48;i++){for(const n of clients)n.update([0]);await wait(12);}
+  assert.ok(viewer.live&&viewer.watching);assert.deepEqual(viewer.slots,[]);
+  assert.equal(host.rb.s.players.filter(p=>p.on).length,2);
+  guest.remove(0);guest.dispatch();viewer.ballot({ready:true,m:33,diff:2,hero:'doc'});
+  guest.ballot({ready:true,m:1,diff:0,hero:'sparks'});
+  host.ballot({ready:true,m:1,diff:0,hero:'ton'});
+  await wait(80);assert.equal(host.lobby[1]?.hero,'sparks');assert.equal(host.lobby.filter(Boolean).length,2);
+  assert.equal(host.rb.s.mission,0);
+  host.dispatch();
+  for(let i=0;i<40;i++){for(const n of clients)n.update([0]);await wait(8);}
+  for(const n of clients){
+    assert.equal(n.rb.s.rules.diff,0);assert.equal(n.rb.s.players[1].start,'sparks');
+    assert.equal(n.rb.s.cutThen,1);
+  }
+  host.remove(guest.slot);await wait(70);assert.equal(host.names[1],'');assert.equal(host.host,0);
 });

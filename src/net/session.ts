@@ -1,6 +1,6 @@
 // Sessions tie the rollback engine to players: local ones, and remote ones over a WebSocket-like link.
 import { Rollback, DELAY } from './rollback.ts';
-import { packInput, readInput, PROTOCOL, type ToClient, type ToServer } from './protocol.ts';
+import { packInput, readInput, PROTOCOL, type Ballot, type ToClient, type ToServer } from './protocol.ts';
 import { packState, unpackState, type Ev, type State } from '../sim/state.ts';
 import { applyCmd, type Cmd } from '../sim/step.ts';
 import { botInput, newBot, type BotMem } from '../bot/bot.ts';
@@ -27,13 +27,19 @@ export interface Link { send(d: string | Uint8Array<ArrayBuffer>): void; close()
 export interface NetHooks { onState?(m: string): void; onChat?(slot: number, m: string): void; onErr?(m: string): void; onNames?(names: string[], host: number): void }
 
 export class NetSession implements Session {
+  follow=-1;
+  lobby:(Ballot|null)[]=[];
+  get watching(){return this.slot>=4;}
+  ballot(pick:Ballot){this.say({t:'ballot',pick});}
+  remove(slot:number){this.say({t:'remove',slot});}
+  dispatch(){this.say({t:'dispatch'});}
   joinedTick = -1;
   rb: Rollback; online = true; slots: number[] = []; status = 'Connecting'; slot = -1; code = ''; host = 0; names = ['', '', '', '']; rtt = 0; live = false;
   private adv = [0, 0, 0, 0]; private sent = 0; private hold = 0; private frames = 0; private link: Link; private h: NetHooks; private waiting: ToClient[] = []; private raw: Uint8Array[] = []; lastErr = '';
   constructor(link: Link, s: State, h: NetHooks = {}) { this.link = link; this.rb = new Rollback(s); this.h = h; }
   private say(m: ToServer): void { this.link.send(JSON.stringify(m)); }
   create(name: string, room: string, pub: boolean, pass: string): void { this.say({ t: 'create', v: PROTOCOL, name, room, pub, pass, tick: this.rb.s.tick, m: this.rb.s.mission }); }
-  join(name: string, code: string, pass: string, hero: string, hat: number): void { this.say({ t: 'join', v: PROTOCOL, name, code, pass, hero, hat }); }
+  join(name: string, code: string, pass: string, hero: string, hat: number,watch=false): void { this.say({ t: 'join', v: PROTOCOL, name, code, pass, hero, hat,watch }); }
   chat(m: string): void { this.say({ t: 'chat', m }); }
   command(c: Cmd): void { this.say({ t: 'cmd', cmd: c }); }
   close(): void { this.link.close(); }
@@ -49,6 +55,7 @@ export class NetSession implements Session {
     switch (m.t) {
       case 'joined': this.code = m.code; this.slot = m.slot; this.host = m.host; this.names = m.names; this.status = m.fresh ? 'Hosting' : 'Receiving the world'; this.h.onNames?.(m.names, m.host);
         if (m.fresh) { this.joinedTick = this.rb.s.players[m.slot].joined; this.live = true; this.slots = [m.slot]; this.sent = this.rb.s.tick; } break;
+      case 'lobby':this.lobby=m.picks;break;
       case 'names': this.names = m.names; this.host = m.host; this.h.onNames?.(m.names, m.host); break;
       case 'needsnap': { const s = this.rb.confirmedState(); this.say({ t: 'snap', to: m.to, tick: s.tick, state: packState(s) }); break; }
       case 'snap': {
@@ -86,6 +93,7 @@ export class NetSession implements Session {
       if (this.hold > 0) this.hold--; else if (their > -999 && (far - their) / 2 > 1.2) { this.hold = 9; return rb.repair(); }
     }
     const lead = Math.max(0, ...[0, 1, 2, 3].filter((i) => i !== this.slot && rb.on[i]).map((i) => rb.last[i] - DELAY)) - rb.s.tick;
+    if(this.watching&&lead<1)return rb.repair();
     let n = !this.slots.length ? Math.min(240, Math.max(1, lead - 1)) : lead > 6 ? 3 : 1;
     while (n-- > 0) ev = ev.concat(rb.tick());
     for (let q = rb.nextHash(); q; q = rb.nextHash()) this.say({ t: 'hash', tick: q.tick, h: q.h });
