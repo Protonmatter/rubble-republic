@@ -1,6 +1,7 @@
 // Wire format shared by client and server. See RR-0002.
 import type { Cmd } from '../sim/step.ts';
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
+export const IDLE_MS = 9000, IDLE_SWEEP_MS = 2000;
 export const PORT = 7777;
 export const MAX_SNAP = 4 * 1024 * 1024, MAX_CTRL = 64 * 1024;
 export const INPUT = 1;
@@ -36,6 +37,6 @@ export type ToClient =
   | { t: 'needsnap'; to: number }
   | { t: 'snap'; tick: number; state: string; log: [number, number, number][]; cmds: [number, Cmd][]; resync: boolean }
   | { t: 'cmd'; tick: number; cmd: Cmd }
-  | { t: 'chat'; slot: number; m: string } | { t: 'err'; m: string } | { t: 'pong'; c: number };
+  | { t: 'chat'; slot: number; m: string } | { t: 'err'; m: string; reason?: 'full' } | { t: 'pong'; c: number };
 /** Keeps printable ASCII, which is all the pixel font can draw. */
 export const clean = (s: unknown, n: number): string => String(s ?? '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, n);

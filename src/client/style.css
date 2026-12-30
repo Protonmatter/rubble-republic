@@ -132,14 +132,23 @@ body.tall #briefing:not([hidden]) { display:block; position:fixed; top:calc(13vh
 .reduced * {transition:none !important;animation:none !important}
 #ui select {font:inherit;max-width:100%;background:#312842;color:#fff3d7;border:2px solid #836379;padding:.35em;margin:.18em .4em}
 #crew-status p {padding:.35em .7em;background:#352846;border-left:4px solid #ffc856}
-section.studio{width:min(100%,calc(560 * var(--u)))}
+section.studio{width:min(100%,calc(560 * var(--u)));grid-template-columns:minmax(0,1fr)}
 .site-grid,.materials{display:grid;grid-template-columns:repeat(28,minmax(0,1fr))}
 .materials{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin-bottom:4px}
 #ui .site-grid button{font: bold calc(8 * var(--u)) monospace;aspect-ratio:1;min-height:0;margin:0;padding:0;text-align:center;color:#17111f;border:1px solid #17111f;box-shadow:none}
 #ui .materials button{font-size:calc(8 * var(--u));padding:2px;min-height:20px;text-align:center}
 #ui .materials button[aria-pressed=true]{background:#ffdc67;color:#241833}
 #ui .site-grid button:is(:focus,:hover){outline:2px solid white;z-index:1}
-.studio label input{width:14em}
+.studio label input{width:14em;max-width:100%}
+.pan-hint{display:none}
+@media (pointer: coarse), (max-width: 700px) {
+  .studio .pan-hint{display:block;color:var(--gold);font-size:12px}
+  .site-viewport{overflow:auto;max-height:56dvh;touch-action:pan-x pan-y}
+  .site-grid{min-width:calc(28 * 36px)}
+  #ui .site-grid button{font-size:15px}
+  .materials{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #ui .materials button{font-size:clamp(9px,2.5vw,11px);min-height:34px;overflow-wrap:anywhere}
+}
 
 /* Union field guide. Prints keep continuous tones, pins and actors stay pixel sharp. */
 canvas[data-print], canvas[data-sprite], #audition { position:static; height:auto; display:block; }

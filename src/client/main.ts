@@ -14,7 +14,7 @@ import { nearestView, viewOrigins } from './camera.ts';
 import { listeners } from './soundscape.ts';
 import { Ui } from './ui.ts';
 import { LocalSession, NetSession, localParticipants, isHost, type Link, type Session } from '../net/session.ts';
-import { PORT, clean, type RoomInfo } from '../net/protocol.ts';
+import { IDLE_MS, IDLE_SWEEP_MS, PORT, clean, type RoomInfo } from '../net/protocol.ts';
 import { startJob, applyCmd, launch, newGame } from '../sim/step.ts';
 import { cloneState, type Ev, type State } from '../sim/state.ts';
 import { contractStatus } from '../content/contracts.ts';
@@ -74,13 +74,40 @@ function playFromBoard(id:number|Mode|Job):void {
 /* ---------- Online ---------- */
 function address(): string { const a = save.server.trim(); if (/^wss?:\/\//.test(a)) return a; if (a) return `${location.protocol === 'https:' && !window.rr ? 'wss' : 'ws'}://${a.includes(':') || /[a-z]\.[a-z]/i.test(a) ? a : `${a}:${PORT}`}`; if (location.protocol.startsWith('http') && !window.RR_ASSETS) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`; return ''; }
 function dial(url: string, ok: (ws: WebSocket) => void, bad: (m: string) => void): void { let ws: WebSocket, done = false; try { ws = new WebSocket(url); } catch { return bad('That address does not look right. Try 192.168.1.20:7777.'); } ws.binaryType = 'arraybuffer'; const t = setTimeout(() => { if (!done) { done = true; ws.close(); bad(`No answer from ${url}. Check the address and that the host is running.`); } }, 6000); ws.onopen = () => { if (done) return; done = true; clearTimeout(t); ok(ws); }; ws.onerror = () => { if (!done) { done = true; clearTimeout(t); bad(`Could not reach ${url}.`); } }; }
-const linkOf = (ws: WebSocket): Link => ({ send: (d) => { if (ws.readyState === 1) ws.send(d); }, close: () => { ws.onclose = null; ws.close(); } });
-function wire(ws: WebSocket, n: NetSession, ready: () => void, recover?:()=>void): void {
-  ws.onmessage = (e) => { const was = n.code; n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data)); if (!was && n.code) ready(); };
-  ws.onclose = () => { if (sess !== n) return; if (isHost(n) && n.live) { const s = cloneState(n.rb.confirmedState()), l = new LocalSession(s); for (const p of s.players) if (p.on && p.slot !== n.slot) applyCmd(s, { c: 'leave', slot: p.slot }); l.slots = [n.slot]; l.rb.on = s.players.map((p) => p.on); sess = l; note('Server closed. Playing on alone.'); } else if (recover && !n.lastErr && n.live) {
-    title('Connection lost. Rejoining the room...');
-    setTimeout(()=>{if(!sess&&ui.screen==='title')recover();},700);
-  } else title(n.lastErr || 'Lost the connection to the room.'); };
+const linkOf = (ws: WebSocket): Link => ({
+  send: (d) => { if (ws.readyState === WebSocket.OPEN) ws.send(d); },
+  close: () => { ws.onmessage = null; ws.onclose = null; ws.close(); },
+});
+let rejoining: AbortController | undefined;
+function wire(ws: WebSocket, n: NetSession, ready: () => void, recover?: (signal: AbortSignal) => void): void {
+  let entered = false;
+  ws.onmessage = (e) => {
+    const hadCode = !!n.code;
+    n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data));
+    if (!hadCode && n.code && !n.live) ui.say('Receiving the world...');
+    // A fresh seat gets its join tick after the snapshot. Spectators never get a seat.
+    if (!entered && n.live && (n.watching || n.slots.length)) {
+      entered = true;
+      ready();
+    }
+  };
+  ws.onclose = () => {
+    if (!entered) return ui.say(n.lastErr || 'The room closed.');
+    if (sess !== n) return;
+    if (isHost(n) && n.live) {
+      const s = cloneState(n.rb.confirmedState()), l = new LocalSession(s);
+      for (const p of s.players) if (p.on && p.slot !== n.slot) applyCmd(s, { c: 'leave', slot: p.slot });
+      l.slots = [n.slot];
+      l.rb.on = s.players.map((p) => p.on);
+      sess = l;
+      note('Server closed. Playing on alone.');
+    } else if (recover && !n.lastErr && n.live) {
+      title('Connection lost. Rejoining the room...');
+      rejoining = new AbortController();
+      const { signal } = rejoining;
+      setTimeout(() => { if (!signal.aborted) recover(signal); }, 700);
+    } else title(n.lastErr || 'Lost the connection to the room.');
+  };
 }
 const note = (s: string) => { chat.push({ s, t: 420 }); };
 const hooksFor = () => ({ onChat: (slot: number, m: string) => note(`${(sess as NetSession)?.names[slot] || 'Digger'}: ${m}`), onErr: (m: string) => { ui.say(m); }, onState: (m: string) => note(m), onNames: (n: string[]) => { n.forEach((x, i) => { if (x && !seenJoin[i] && sess instanceof NetSession && i !== sess.slot) note(`${x} joined`); if (!x && seenJoin[i]) note(`${seenJoin[i]} left`); seenJoin[i] = x; }); } });
@@ -94,12 +121,50 @@ async function host(room: string, pass: string, pub: boolean): Promise<void> {
     const n = new NetSession(linkOf(ws), s, hooksFor()); devices = [{ kind: 'solo' }]; wire(ws, n, () => { enter(n); note(`Room ${n.code} is open.`); if (lan.length) note(`Friends join: ${lan[0]}  code ${n.code}`); }); n.create(save.name, room, pub, pass);
   }, (m) => ui.say(m));
 }
-function join(code: string, pass: string,watch=false,retry=false): void {
-  save.name = clean(save.name, 14) || 'Digger'; persist(); const url = address(); if (!url) return ui.say('Enter the server address your friend sees in their pause menu.'); if (!/^[A-Z0-9]{5}$/i.test(code)) return ui.say('Room codes have 5 letters or numbers.'); ui.say('Knocking...');
-  dial(url, (ws) => { const n = new NetSession(linkOf(ws), newGame(1), hooksFor()); devices = [{ kind: 'solo' }]; wire(ws, n, () => { ui.say('Receiving the world...'); const t = setInterval(() => { if (n.live) { clearInterval(t);
-      if(retry&&(sess||ui.screen!=='title')){n.close();return;}
-      sess?.close(); enter(n);recentServers(save.server);
-      note(n.watching?'Spectating / Room menu to follow a player':retry?'Rejoined on a fresh seat.':'Room menu / Vote for the next site'); } else if (ws.readyState > 1) { clearInterval(t); ui.say(n.lastErr || 'The room closed.'); } }, 60); },retry?undefined:()=>join(code,pass,watch,true)); n.join(save.name, code.toUpperCase(), pass, save.hero, save.hat,watch); }, (m) => ui.say(m));
+function join(code: string, pass: string, watch = false, recovery?: AbortSignal): void {
+  save.name = clean(save.name, 14) || 'Digger';
+  persist();
+  const url = address();
+  if (!url) return ui.say('Enter the server address your friend sees in their pause menu.');
+  if (!/^[A-Z0-9]{5}$/i.test(code)) return ui.say('Room codes have 5 letters or numbers.');
+  if (!recovery) ui.say('Knocking...');
+  dial(url, (ws) => {
+    if (recovery?.aborted) return ws.close();
+    // Only a recovering guest may wait for a stale seat. Keep using the
+    // unjoined socket, and cover the full idle timeout plus one relay sweep.
+    let retries = recovery ? Math.ceil(IDLE_MS / IDLE_SWEEP_MS) + 1 : 0;
+    let timer: number | undefined;
+    const request = () => n.join(save.name, code.toUpperCase(), pass, save.hero, save.hat, watch);
+    const cancel = () => {
+      window.clearTimeout(timer);
+      n.close();
+    };
+    const n = new NetSession(linkOf(ws), newGame(1), {
+      ...hooksFor(),
+      onErr(message, reason) {
+        if (!n.code && reason === 'full' && retries > 0) {
+          retries--;
+          ui.say('Waiting for a seat to reopen...');
+          timer = window.setTimeout(request, IDLE_SWEEP_MS);
+          return;
+        }
+        if (!n.code) cancel();
+        ui.say(message);
+      },
+    });
+    recovery?.addEventListener('abort', cancel, { once: true });
+    ws.addEventListener('close', () => window.clearTimeout(timer), { once: true });
+    wire(ws, n, () => {
+      recovery?.removeEventListener('abort', cancel);
+      sess?.close();
+      devices = [{ kind: 'solo' }];
+      enter(n);
+      recentServers(save.server);
+      note(n.watching ? 'Spectating / Room menu to follow a player' :
+        recovery ? 'Rejoined on a fresh seat.' : 'Room menu / Vote for the next site');
+    }, signal => join(code, pass, watch, signal));
+    request();
+  }, m => { if (!recovery?.aborted) ui.say(m); });
 }
 function rooms(): void { const url = address(); if (!url) return; dial(url, (ws) => { ws.onmessage = (e) => { try { const m = JSON.parse(e.data as string); if (m.t === 'rooms') ui.setRooms(m.rooms as RoomInfo[]); } catch { /* Not a room list. */ } ws.close(); }; ws.send('{"t":"list"}'); }, () => ui.setRooms([])); }
 
@@ -113,7 +178,10 @@ const ui = new Ui($('#ui'), {
     challenge:sess?bonus(sess.rb.s.job,sess.rb.s.mission):'', kits:sess?.slots.map(slot=>({slot,id:sess!.rb.s.players[slot].hero,keys:R.labels(slot)}))??[],
     server:lan[0]||address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
 });
-ui.onOpen = (o) => { I.enabled = !o; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
+ui.onOpen = (o) => {
+  rejoining?.abort();
+  rejoining = undefined;
+  I.enabled = !o; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
 const pause = () => { if (!sess) return; if (ui.screen) { paused = false; ui.close(); } else { paused = true; ui.open('pause', true); } }; I.onPause = pause; $('#pause').addEventListener('click', pause);
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlockAudio, { passive: true });
 addEventListener('touchstart', () => { fit(); if (sess && !ui.screen) touchEl.classList.add('on'); }, { passive: true });

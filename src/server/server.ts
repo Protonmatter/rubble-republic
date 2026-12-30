@@ -6,10 +6,10 @@ import { networkInterfaces } from 'node:os';
 import { join, normalize, extname, resolve, sep } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { MAX_CTRL, MAX_SNAP, PORT, PROTOCOL, clean, readInput, type Ballot, type RoomInfo, type ToClient, type ToServer } from '../net/protocol.ts';
+import { IDLE_MS, IDLE_SWEEP_MS, MAX_CTRL, MAX_SNAP, PORT, PROTOCOL, clean, readInput, type Ballot, type RoomInfo, type ToClient, type ToServer } from '../net/protocol.ts';
 import type { Cmd } from '../sim/step.ts';
 
-const LOG = 1800, IDLE_MS = 9000, RATE = 260, JOIN_MS = 20000;
+const LOG = 1800, RATE = 260, JOIN_MS = 20000;
 interface Peer { pick?:Ballot; ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
 interface Room { code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
 export interface ServerOptions { port?: number; host?: string; dir?: string; maxRooms?: number; quiet?: boolean }
@@ -70,7 +70,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         const n = rooms.get(clean(m.code, 5).toUpperCase());
         if (!n) return tell(p, { t: 'err', m: 'No room with that code.' });
         if (n.pass && n.pass !== clean(m.pass, 24)) { if (++p.tries > 5) p.ws.close(1008, 'Too many tries'); return tell(p, { t: 'err', m: 'Wrong password.' }); }
-        const slot = n.peers.findIndex((q,i) => !q && (i>=4)===!!m.watch); if (slot < 0) return tell(p, { t: 'err', m: 'That room is full.' });
+        const slot = n.peers.findIndex((q,i) => !q && (i>=4)===!!m.watch); if (slot < 0) return tell(p, { t: 'err', reason: 'full', m: 'That room is full.' });
         p.room = n; p.slot = slot; p.playing = false; p.name = clean(m.name, 14) || 'Digger'; p.hero = clean(m.hero, 12); p.hat = Number(m.hat) | 0; p.joinAt = Date.now(); n.peers[slot] = p;
         tell(p, { t: 'joined', code: n.code, slot, host: n.host, names: names(n), fresh: false }); all(n, { t: 'names', names: names(n), host: n.host }); askSnap(n, slot);lobby(n);
         return log('joined', n.code, p.name);
@@ -157,7 +157,29 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       } catch { ws.close(1007, 'Bad message'); }
     });
   });
-  const timer = setInterval(() => { const t = Date.now(); for (const p of peers) { if (p.room && p.playing && p.room.peers.filter((q) => q?.playing).length > 1 && t - p.lastIn > IDLE_MS) { tell(p, { t: 'err', m: 'Connection was idle too long.' }); drop(p); p.ws.close(1001, 'Idle'); } else if (p.room && !p.playing && t - p.joinAt > JOIN_MS) { tell(p, { t: 'err', m: 'Joining took too long.' }); drop(p);p.ws.close(1000,'Join expired'); } } }, 2000);
+  const timer = setInterval(() => {
+    const t = Date.now();
+    for (const r of rooms.values()) {
+      // A silent player can stall everyone's inputs at the rollback limit.
+      // Expire the furthest-behind seat first and let the others resume.
+      const active = crew(r).filter((p): p is Peer => !!p?.playing);
+      const stalled = active.length > 1 ? active
+        .filter(p => t - p.lastIn > IDLE_MS)
+        .sort((a, b) => r.last[a.slot] - r.last[b.slot] || a.lastIn - b.lastIn)[0] : undefined;
+      for (const p of r.peers) {
+        if (!p) continue;
+        if (p === stalled || (p.slot >= 4 && p.playing && t - p.lastIn > IDLE_MS)) {
+          tell(p, { t: 'err', m: 'Connection was idle too long.' });
+          drop(p);
+          p.ws.close(1001, 'Idle');
+        } else if (!p.playing && t - p.joinAt > JOIN_MS) {
+          tell(p, { t: 'err', m: 'Joining took too long.' });
+          drop(p);
+          p.ws.close(1000, 'Join expired');
+        }
+      }
+    }
+  }, IDLE_SWEEP_MS);
   return new Promise((ok, no) => {
     http.once('error', no);
     http.listen(o.port ?? PORT, o.host ?? '0.0.0.0', () => {

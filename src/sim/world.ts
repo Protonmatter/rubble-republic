@@ -99,7 +99,10 @@ export function destroyTile(s: State, tx: number, ty: number, owner = -1): void 
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
   markCut(s, tx, ty, owner);
-  if(s.job?.party==='derby'&&owner>=0&&owner<4&&s.players[owner].on&&s.timer<3600)s.players[owner].points++;
+  // Only Derby's destructible towers score. Tool-built concrete, grates and
+  // planks remain ineligible even if they collapse and land somewhere else.
+  if (s.job?.party === 'derby' && s.timer < 3600 && s.players[owner]?.on &&
+      (k === T.WOOD || k === T.BRICK || k === T.TNT)) s.players[owner].points++;
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
   if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, by: owner, t: 5 + Math.floor(rnd(s) * 5) });

@@ -89,8 +89,8 @@ Clear The Monolith to unlock Port Authority. Existing saves carry over. The seve
 ### Built to Break
 
 - **Special jobs → Challenges & NG+** stacks ten optional rules on any unlocked mission. Some combinations can make extraction very difficult or impossible. Once you have all 40 clears, New Game Plus carries your rules to the next site, remixes patrols and adds boss escorts. Each rule set and difficulty has independent records. See achievements under **Crew & gear**.
-- **Special jobs → Crew events** lets you compete for blocks in Demolition Derby or pad time in King of the Site. Rubble Relay requires each runner to pick up the baton and cross to the far flag. Take on two bosses in Double Trouble or extract from Endless Siege after 45 seconds. Siege waves keep coming until you leave. An online host can launch events from the hub's pause menu.
-- **Site workshop** stores one 28 × 12 site separately from the original Test Yard. Choose a brush and tap a cell. Mark one spawn and exit with solid ground and room overhead. Add up to 24 enemies and 48 objects. Targets change the objective from escape to demolition. **Play test** runs the site immediately. Return to the workshop from pause. Undo and redo cover 80 edits. Import and export use a versioned JSON blueprint up to 2 KiB. Export a separate copy before moving devices. File validation checks structure, not whether a level is beatable.
+- **Special jobs → Crew events** lets you compete to destroy the tower blocks in Demolition Derby or pad time in King of the Site. Player-built walls, grates and bridges never earn Derby points. Rubble Relay requires each runner to pick up the baton and cross to the far flag. The runner keeps the baton if a teammate leaves. If the runner leaves or dies, pick it up again at the starting flag for that leg. Take on two bosses in Double Trouble or extract from Endless Siege after 45 seconds. Siege waves keep coming until you leave. An online host can launch events from the hub's pause menu.
+- **Site workshop** stores one 28 × 12 site separately from the original Test Yard. Choose a brush and tap a cell. On a phone, swipe to move the grid. Painting and undo preserve your position. Mark one spawn and exit with solid ground and room overhead. Add up to 24 enemies and 48 objects. Targets change the objective from escape to demolition. **Play test** runs the site immediately. Return to the workshop from pause. Undo and redo cover 80 edits. Import and export use a versioned JSON blueprint up to 2 KiB. Export a separate copy before moving devices. File validation checks structure, not whether a level is beatable.
 
 ## Moving or recovering a save
 
@@ -102,7 +102,7 @@ If you see a warning about unsaved progress in **New Republic**, use **Export pr
 
 Choosing **Play without saving** leaves your existing on-device save untouched. Changes to settings, the yard and campaign progress stay in memory even if storage becomes available again. In **Save & recovery**, use **Export progress** to keep a separate file or **Enable saving → Save now** to replace the local save and resume autosaving. The previous readable campaign becomes your backup. Reloading without saving discards that temporary session.
 
-Play online with matching versions of the client and relay. This build uses protocol 7. Upgrade or roll back both together.
+Play online with matching versions of the client and relay. This build uses protocol 8. Upgrade or roll back both together.
 
 See the [five-update plan and verification record](docs/superpowers/plans/2026-12-30-docklands.md).
 
@@ -110,10 +110,10 @@ See the [five-update plan and verification record](docs/superpowers/plans/2026-1
 
 **Pause → Roster & voting** shows the room, latency, players and spectators. In the hub, choose a hero, site and difficulty. Select **Submit & ready** to confirm. Once everyone is ready, the host can launch the vote. The most votes win, with host preference on a tie. Unlocked kits and sites come from the room's campaign. You can still walk into a hub portal. The host can remove a participant.
 
-Up to four players and two spectators can connect. Spectators use **Spectate** with the code and any password. They can follow individual players from the roster and receive no progress. On an unexpected disconnect the guest client tries once to rejoin on a fresh seat using the current in-memory connection details. Recent server history is device-local. Room codes and passwords are excluded.
+Up to four players and two spectators can connect. Spectators use **Spectate** with the code and any password. They can follow individual players from the roster and receive no progress. After an unexpected disconnect, a guest tries to rejoin on a fresh seat. If the room is still full, the game retries every two seconds for up to six more attempts while the relay releases inactive seats. Opening another menu cancels recovery. A spectator alone cannot cause an idle host to lose the room. Recent server history is device-local. Room codes and passwords are excluded.
 
 
-Hosts, clients and relays must all use protocol 7. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
+Hosts, clients and relays must all use protocol 8. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. The game keeps running while an online menu is open. Passwords stay out of copied invites.
 
 1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For friends outside your network, forward TCP port 7777.
 2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.
@@ -140,6 +140,7 @@ npm run build           # bundle the standalone HTML and server before browser c
 node tools/playtest.ts  # audio, saves, views, input prompts, job selection and editor
 node tools/dock-check.ts # all illustrated profiles, Docklands, blueprints and events offline
 node tools/online.ts    # room voting, watching, late join, shared hashes and migration
+node tools/room-check.ts # roster focus, full-room recovery and cancellation
 node tools/frame-check.ts # 36 combinations of maps, quality and views
 node tools/soak.ts --hz=180 # 108000 ticks with four clients
 npm run art             # rebuild the sprite atlas and contact sheets

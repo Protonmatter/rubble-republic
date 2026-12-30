@@ -43,6 +43,7 @@ const tileSummary = (grid: string, what = 'tile') => {
 export class Ui {
   private previewHero = '';
   private printId = '';
+  private rosterMarkup = '';
   private crewStatus(){
     const n=this.h.room();if(!n)return '';
     return n.names.map((name,i)=>{
@@ -59,7 +60,12 @@ export class Ui {
   animate(frame:number) {
     if(this.screen==='lobby'&&frame%18===0){
       const node=this.root.querySelector('#crew-status'), markup=this.crewStatus();
-      if(node&&node.innerHTML!==markup){node.innerHTML=markup;paintSprites(node);}
+      // The browser normalizes quoted names when reading back innerHTML.
+      if (node && this.rosterMarkup !== markup) {
+        this.rosterMarkup = markup;
+        node.innerHTML = markup;
+        paintSprites(node);
+      }
       if(this.h.room()?.rb.s.phase!=='hub'&&this.root.querySelector('#vote-kit'))this.h.resume();
     }
     if(this.screen==='title') {
@@ -488,8 +494,9 @@ export class Ui {
         const room=h.room();if(!room)return this.back();
         const pick=room.lobby[room.slot],state=room.rb.s,hero=pick?.hero??state.players[room.slot]?.start;
         const option=(id:string|number,label:string,value:string|number)=>`<option value="${id}" ${id===value?'selected':''}>${esc(label)}</option>`;
+        this.rosterMarkup = this.crewStatus();
         x=`<section class="wide"><h1>Room ${esc(room.code)} / ${Math.round(room.rtt)} ms</h1>
-          <div id="crew-status">${this.crewStatus()}</div>
+          <div id="crew-status">${this.rosterMarkup}</div>
           ${room.watching?b('follow','Watch the crew','-1'):state.phase==='hub'?`
           <p>Every player votes. Ties favor the host. Confirm again after changing a vote.</p>
           <label>Hero<select id="vote-kit">${heroesFor(state.cleared).map(id=>option(id,HERO[id].name,hero)).join('')}</select></label>
@@ -525,9 +532,12 @@ export class Ui {
       case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${i.host&&!i.mission?b('go','Crew events','party'):''}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${!i.online&&i.playing?b('go','Site workshop','studio'):''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
     const keep = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.a + '|' + document.activeElement.dataset.v : '';
+    const viewport = this.screen === 'studio' ? this.root.querySelector('.site-viewport') : null;
+    const left = viewport?.scrollLeft, top = viewport?.scrollTop;
     this.root.innerHTML = x; this.root.className = 'on s-' + this.screen; if (this.screen === 'board') this.paint();
     paintPrints(this.root);paintSprites(this.root);
     if(this.screen==='crew'||this.screen==='title')this.animate(0);
+    if (viewport) this.root.querySelector('.site-viewport')?.scrollTo({ left, top });
     if (this.screen === 'yard') this.updateYard();
     if (!i.touch) (([...this.root.querySelectorAll<HTMLElement>('button')].find((q) => q.dataset.a + '|' + q.dataset.v === keep) ?? this.root.querySelector<HTMLElement>('.hot') ?? this.root.querySelector<HTMLElement>('button')))?.focus({ preventScroll: true });
   }

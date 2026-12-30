@@ -91,7 +91,8 @@ export class Studio {
       )
       .join('');
     const goals = [...this.grid].filter((k) => k === 'T').length;
-    return `<div class="materials">${colors}</div><div class="site-grid">${grid}</div>
-    <p>${this.warning} ${goals ? 'Break ' + goals + ' targets then extract' : 'Reach extraction'} · S and X need a floor and headroom.</p>`;
+    return `<div class="materials">${colors}</div><small class="pan-hint">Swipe to move · Tap to paint</small>
+    <div class="site-viewport"><div class="site-grid">${grid}</div></div>
+    <p>${this.warning} ${goals ? 'Break ' + goals + (goals === 1 ? ' target' : ' targets') + ' then extract' : 'Reach extraction'} · S and X need a floor and headroom.</p>`;
   }
 }

@@ -43,3 +43,11 @@ The room owns its shared campaign unlocks. A profile MUST only add the mission t
 The online client consumes the confirmed timeline and checks both seat and join tick before writing a result. A device records the run once and credits the hero of every human seat it controls. A later occupant of the same seat receives no credit for that win. Local play consumes the current state directly. When a host loses the relay, offline continuation starts from the confirmed state. A peer on an older protocol must update before joining.
 
 Leadership transfer requires a running relay. Leaving a desktop-hosted game also shuts down the built-in relay. Tell the host before they leave.
+
+## Protocol 8 and room recovery
+
+Protocol 8 distinguishes a full room from other join errors with the optional `reason: 'full'` field. The updated client and relay also enforce matching versions because Derby scoring, relay baton ownership and Giants melee hit detection affect deterministic state. Protocol 7 clients need to update before joining.
+
+A disconnected guest first waits 700 ms. If that handshake finds a full room, the client can repeat the same join on its unassigned connection every two seconds for up to six retries. This spans the nine-second idle timeout and a relay sweep. Manual joins and rejected credentials receive immediate feedback. A menu change cancels a pending recovery. A successful rejoin uses a fresh seat and a fresh join tick. Display names grant no ownership.
+
+Spectator pings keep their own connection alive. A paused solo host can remain connected with spectators. With multiple players, the relay removes at most one idle player per room per sweep, starting with the oldest input tick. This gives the remaining players time to send inputs again if they reached the rollback limit while waiting for the disconnected seat.

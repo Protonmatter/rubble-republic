@@ -5,7 +5,8 @@ import { TS } from './math.ts';
 import { maxSpec } from './combat.ts';
 function runner(s: State) {
   const team = s.players.filter((p) => p.on && !p.out && (p.alive || p.lives > 0));
-  return team[s.done % team.length];
+  // A roster change can affect the next pickup, never a leg in progress.
+  return team.find((p) => p.baton && p.alive) ?? team[s.done % team.length];
 }
 export function stepEvent(s: State) {
   const flags = s.job?.flags ?? 0,
@@ -34,6 +35,7 @@ export function stepEvent(s: State) {
   }
   if (id === 'relay' && s.done < 4) {
     const p = runner(s);
+    for (const q of s.players) if (q !== p || !q.alive) q.baton = false;
     if (!p?.alive) return;
     const source = s.done % 2 ? 57 : 8;
     if (!p.baton && Math.abs(p.x - (source * TS + 8)) < 28) {

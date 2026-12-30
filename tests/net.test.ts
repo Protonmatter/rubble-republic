@@ -163,3 +163,39 @@ test('a replacement replays the old occupant’s last input in the initial snaps
   n.receive(JSON.stringify({...snap,resync:true,cmds:[...snap.cmds,[28,join]]}));
   assert.equal(n.rb.input(1,1),B.FIRE);assert.equal(n.rb.input(1,3),0);
 });
+
+test('a spectator cannot expire a solo host, while stale viewers and inactive co-op seats still expire', async t => {
+  t.mock.timers.enable({apis:['setInterval']});
+  const srv=await startServer({port:0,quiet:true,host:'127.0.0.1'});
+  t.after(()=>srv.close());
+  async function connect() {
+    const pipe=lagged(srv.port,0,0), state=newGame(15);
+    applyCmd(state,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,state);
+    pipe.bind(n);
+    await pipe.open;
+    return n;
+  }
+  const host=await connect();
+  host.create('Host','Test',false,'');
+  await t.waitFor(()=>assert.ok(host.code));
+  const room=srv.rooms.get(host.code)!;
+  const viewer=await connect();
+  viewer.join('Observer',host.code,'','mags',0,true);
+  await t.waitFor(()=>assert.ok(room.peers[4]?.playing));
+  const solo=room.peers[0]!;
+  solo.lastIn=Date.now()-12000;
+  t.mock.timers.tick(2000);
+  assert.ok(room.peers[0]===solo);
+  assert.ok(room.peers[4]?.playing);
+  room.peers[4]!.lastIn=Date.now()-12000;
+  t.mock.timers.tick(2000);
+  assert.equal(room.peers[4],null);
+  assert.ok(room.peers[0]===solo);
+  const guest=await connect();
+  guest.join('Guest',host.code,'','ton',0);
+  await t.waitFor(()=>assert.ok(room.peers[1]?.playing));
+  t.mock.timers.tick(2000);
+  assert.equal(room.peers[0],null);
+  assert.equal(room.host,1);
+});

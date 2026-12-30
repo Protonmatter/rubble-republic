@@ -24,7 +24,7 @@ export class LocalSession implements Session {
 }
 
 export interface Link { send(d: string | Uint8Array<ArrayBuffer>): void; close(): void }
-export interface NetHooks { onState?(m: string): void; onChat?(slot: number, m: string): void; onErr?(m: string): void; onNames?(names: string[], host: number): void }
+export interface NetHooks { onState?(m: string): void; onChat?(slot: number, m: string): void; onErr?(m: string, reason?: 'full'): void; onNames?(names: string[], host: number): void }
 
 export class NetSession implements Session {
   follow=-1;
@@ -39,7 +39,7 @@ export class NetSession implements Session {
   constructor(link: Link, s: State, h: NetHooks = {}) { this.link = link; this.rb = new Rollback(s); this.h = h; }
   private say(m: ToServer): void { this.link.send(JSON.stringify(m)); }
   create(name: string, room: string, pub: boolean, pass: string): void { this.say({ t: 'create', v: PROTOCOL, name, room, pub, pass, tick: this.rb.s.tick, m: this.rb.s.mission }); }
-  join(name: string, code: string, pass: string, hero: string, hat: number,watch=false): void { this.say({ t: 'join', v: PROTOCOL, name, code, pass, hero, hat,watch }); }
+  join(name: string, code: string, pass: string, hero: string, hat: number,watch=false): void { this.lastErr = ''; this.say({ t: 'join', v: PROTOCOL, name, code, pass, hero, hat,watch }); }
   chat(m: string): void { this.say({ t: 'chat', m }); }
   command(c: Cmd): void { this.say({ t: 'cmd', cmd: c }); }
   close(): void { this.link.close(); }
@@ -73,7 +73,7 @@ export class NetSession implements Session {
         if (m.cmd.c === 'join' && m.cmd.slot === this.slot) { this.joinedTick = m.tick; this.slots = [this.slot]; this.sent = m.tick - 1; }
         break;
       case 'chat': this.h.onChat?.(m.slot, m.m); break;
-      case 'err': this.lastErr = m.m; this.status = m.m; this.h.onErr?.(m.m); break;
+      case 'err': this.lastErr = m.m; this.status = m.m; this.h.onErr?.(m.m, m.reason); break;
       case 'pong': this.rtt = this.rtt ? this.rtt * 0.8 + (now() - m.c) * 0.2 : now() - m.c; break;
       case 'rooms': break;
     }

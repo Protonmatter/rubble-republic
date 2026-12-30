@@ -17,6 +17,10 @@ export const MOD = {
   giant: 256,
   ammo: 512,
 };
+// Feet stay at the simulation origin. Only the visible body and attack target grow.
+export const enemyScale = (flags: number | undefined, boss?: boolean) =>
+  !boss && ((flags ?? 0) & MOD.giant) ? 1.6 : 1;
+
 export const LABELS = [
   'Low gravity',
   'Exploding enemies',
@@ -32,7 +36,7 @@ export const LABELS = [
 export const PARTIES = ['derby', 'king', 'relay', 'duo', 'siege'] as const;
 export type Party = (typeof PARTIES)[number];
 export const events: Record<Party, [string, string]> = {
-  derby: ['Demolition Derby', 'Break the most blocks in 60 seconds.'],
+  derby: ['Demolition Derby', 'Break the most tower blocks in 60 seconds. Built cover scores nothing.'],
   king: ['King of the Site', 'Own the striped pad alone for points over 60s.'],
   relay: ['Rubble Relay', 'Run to the flags in turn. Swap runners each leg.'],
   duo: ['Double Trouble', 'Destroy both machines in a shared arena.'],

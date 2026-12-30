@@ -1,4 +1,5 @@
 import { work,reserve,magnet,concrete } from './tools.ts';
+import { enemyScale } from '../content/break.ts';
 import { gameplayTick } from './state.ts';
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
@@ -248,10 +249,14 @@ function fire(s: State, p: Player, W: (typeof WEAPONS)[string]): void {
   if (p.gun && p.gun !== 'mech' && --p.ammo <= 0) { p.gun = ''; emit(s, 'empty', p.x, p.y - 20); }
 }
 
-const reach = (p: Player, e: Enemy, rx: number, ry: number): boolean => { const d = ENEMIES[e.k], dx = (e.x - p.x) * p.face; return e.hp > 0 && !e.held && dx > -8 - d.w / 2 && dx < rx + d.w / 2 && Math.abs(e.y - d.h / 2 - (p.y - 8)) < (ry + d.h) / 2; };
+function reach(s: State, p: Player, e: Enemy, rx: number, ry: number): boolean {
+  const d = ENEMIES[e.k], scale = enemyScale(s.job?.flags, d.boss);
+  const dx = (e.x - p.x) * p.face, hw = d.w * scale / 2, hh = d.h * scale / 2;
+  return e.hp > 0 && !e.held && dx > -8 - hw && dx < rx + hw && Math.abs(e.y - hh - (p.y - 8)) < ry / 2 + hh;
+}
 /** Someone small enough to lift, right in front. A raised shield prevents it. */
 function prey(s: State, p: Player): Enemy | undefined {
-  return s.ents.find((e) => { const d = ENEMIES[e.k]; return (d.light || e.froz > 0 && d.w < 14 && !d.mech) && e.toss <= 0 && reach(p, e, 18, 14); });
+  return s.ents.find((e) => { const d = ENEMIES[e.k]; return (d.light || e.froz > 0 && d.w < 14 && !d.mech) && e.toss <= 0 && reach(s, p, e, 18, 14); });
 }
 /** Sends somebody flying. The thrower gets the credit for whatever happens next. */
 function toss(e: Enemy, slot: number, vx: number, vy: number): void { e.held = 0; e.toss = 100; e.by = slot; e.vx = vx; e.vy = vy; e.ground = false; e.stun = 0; e.burst = 0; e.st = 0; e.fear = 0; e.al = Math.max(e.al, 1); }
@@ -274,7 +279,7 @@ function ram(s: State, p: Player): void {
   p.ram--; p.vx = p.face * 4.8;
   const x = Math.floor((p.x + p.face * 10) / TS);
   for (const y of [3, 12]) damageTile(s, x, Math.floor((p.y - y) / TS), 6, 'crush', p.slot);
-  for (const e of s.ents) if (reach(p, e, 14, 18) && e.toss <= 0 && e.hurt <= 0) { const d = ENEMIES[e.k]; hurtEnemy(s, e, d.light ? 2 : 6, 'melee', p.slot, p.face); if (e.hp > 0 && d.light) toss(e, p.slot, p.face * 6, -3); freeze(s, 2); }
+  for (const e of s.ents) if (reach(s, p, e, 14, 18) && e.toss <= 0 && e.hurt <= 0) { const d = ENEMIES[e.k]; hurtEnemy(s, e, d.light ? 2 : 6, 'melee', p.slot, p.face); if (e.hp > 0 && d.light) toss(e, p.slot, p.face * 6, -3); freeze(s, 2); }
 }
 
 function melee(s: State, p: Player): void {
@@ -293,7 +298,13 @@ function melee(s: State, p: Player): void {
   let left = act === 'yank' ? 1 : 99, hits = 0;
   for (const e of s.ents) {
     const d = ENEMIES[e.k];
-    if (left <= 0 || (side ? !reach(p, e, M.rx - 2, M.ry) || (M.rx > 40 && !solidFree(s, p, e)) : e.hp <= 0 || !!e.held || Math.abs(e.x - cx) > 10 + d.w / 2 || Math.abs(e.y - d.h / 2 - cy) > 13 + d.h / 2)) continue;
+    if (left <= 0) break;
+    if (side) {
+      if (!reach(s, p, e, M.rx - 2, M.ry) || (M.rx > 40 && !solidFree(s, p, e))) continue;
+    } else {
+      const scale = enemyScale(s.job?.flags, d.boss), hh = d.h * scale / 2;
+      if (e.hp <= 0 || e.held || Math.abs(e.x - cx) > 10 + d.w * scale / 2 || Math.abs(e.y - hh - cy) > 13 + hh) continue;
+    }
     left--; hits++;
     const far = Math.abs(e.x - p.x) > 26;
     hurtEnemy(s, e, act === 'dash' && e.al < 12 ? 20 : M.dmg, act === 'torch' ? 'fire' : act === 'chain' ? 'shock' : 'melee', p.slot, f);

@@ -32,6 +32,8 @@ jobs:
         run: node tools/dock-check.ts
       - name: Three browsers play online through the menus
         run: node tools/online.ts
+      - name: Check lobby focus and recovery after a full room loses a guest
+        run: node tools/room-check.ts
       - name: Server image builds and answers
         run: |
           docker build -t rr .
