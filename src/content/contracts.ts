@@ -70,7 +70,7 @@ export function markDrop(s: State, x0: number, x1: number, y0: number, y1: numbe
 }
 export function releaseLoad(s: State, o: Prop, owner: number) {
   if (!s.players[owner]?.on || !campaignRules(s)) return;
-  o.n = owner;
+  o.n = o.by = owner;
   if (s.mission === 10 && o.s === 'tnt') o.crewTnt = true;
   if (s.mission === 24 && o.s === 'sac') {
     s.feats |= o.x < 80 * 16 ? 1 : 2;

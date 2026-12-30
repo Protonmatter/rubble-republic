@@ -304,7 +304,7 @@ function melee(s: State, p: Player): void {
   if (hits) { emit(s, 'whack', cx, cy, { h: p.hero, d: f }); scare(s, p.x, p.y, 60, 60); }
   for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - cx) < 18 && Math.abs(q.y - cy) < 14) { q.own = p.slot; q.last = 0; q.vx = f * Math.max(4, Math.abs(q.vx) * 1.5); q.vy *= 0.3; q.mul = 2; q.life = Math.max(q.life, 40); emit(s, 'parry', q.x, q.y); }
   for (const o of s.props) if (o.hp > 0 && Math.abs(o.x - cx) < 18 && Math.abs(o.y - 8 - cy) < 20) {
-    if (o.k === 'barrel') { o.vx = f * 4.5; o.vy = -2.4; o.on = true; }
+    if (o.k === 'barrel') { o.vx = f * 4.5; o.vy = -2.4; o.on = true; o.by = p.slot; }
     else if (o.k === 'target' || o.k === 'crate') { o.hp -= 5; if (o.hp <= 0) o.n = p.slot; }
     else if (o.k === 'roller' || o.k === 'tank') hitProp(s, o, 9, p.slot, f);
   }

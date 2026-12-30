@@ -93,7 +93,7 @@ test('a no-retry contract stays conditional until extraction and survives reserv
   assert.equal(contractStatus(s), 'DONE');
 });
 
-import { damageTile, settle } from '../src/sim/world.ts';
+import { damageTile, ignite, settle, stepFires } from '../src/sim/world.ts';
 import { hitProp, explode, stepBlasts } from '../src/sim/combat.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { contractFor, evaluateContract } from '../src/content/contracts.ts';
@@ -323,4 +323,102 @@ test('pending cuts survive a snapshot and cannot credit a different crane in the
     assert.equal(loads[0].n, 1, 'the second player cut the arm');
   }
   assert.equal(hashState(s), hashState(snap));
+});
+
+const fireAt = (s: ReturnType<typeof run>, k: string, x: number, y: number) =>
+  s.shots.push({ id: s.nid++, k, x, y, vx: 5, vy: 0, life: 60, own: 0, mul: 1, hits: 0, last: 0, bn: 0, stuck: false, ang: 0 });
+
+test('burning the scaffold counts for whoever lit it, through spread and a snapshot', () => {
+  for (const [owner, chaser, earned] of [
+    [0, 20, true],
+    [-1, 20, false],
+    [0, 174, false],
+  ] as const) {
+    let s = run(5);
+    s.players[0].inv = 1e6;
+    s.ents = [];
+    for (const y of [14, 15, 16]) for (const x of [173, 177]) ignite(s, x, y, owner);
+    for (let i = 0; i < 400 && !s.contract; i++) {
+      s.chP = chaser * 16;
+      s.chV = 0;
+      step(s, [0]);
+      if (i === 20) s = unpackState(packState(s));
+    }
+    assert.ok(s.largest >= 5, 'the scaffold came down');
+    assert.equal(s.contract, earned, 'lit by ' + owner + ' with the Paver at ' + chaser);
+  }
+});
+test('spreading fire keeps the player who lit it and a second fire cannot take it over', () => {
+  const s = run(5);
+  applyCmd(s, { c: 'join', slot: 1 });
+  s.fires = [];
+  ignite(s, 173, 16, 0);
+  ignite(s, 173, 16, 1);
+  for (let i = 0; i < 110; i++) stepFires(s);
+  assert.ok(s.fires.length > 1, 'it spread');
+  assert.ok(s.fires.every((f) => f.by === 0));
+});
+test('a barrel set off by the crew earns the chimney, and one that goes off alone does not', () => {
+  for (const how of ['shot', 'burned', 'chain', 'alone', 'enemy'] as const) {
+    const s = run(13);
+    s.ents = [];
+    s.players[0].inv = 1e6;
+    for (let i = 0; i < 3; i++) step(s, [0]);
+    const barrel = s.props.find((o) => o.k === 'barrel' && Math.abs(o.x - 199 * 16 - 8) < 24)!;
+    assert.ok(barrel, 'the barrel beside the chimney');
+    if (how === 'shot') for (const gap of [24, 40]) fireAt(s, 'rivet', barrel.x - gap, barrel.y - 8);
+    if (how === 'burned') ignite(s, Math.floor(barrel.x / 16), Math.floor((barrel.y - 8) / 16), 0);
+    if (how === 'chain') s.blasts.push({ x: barrel.x - 20, y: barrel.y - 8, r: 30, d: 12, own: 8, by: 0, t: 1 });
+    if (how === 'alone') barrel.hp = 0;
+    if (how === 'enemy') hitProp(s, barrel, 99, -1);
+    for (let i = 0; i < 80; i++) step(s, [0]);
+    assert.ok(!s.props.includes(barrel) || barrel.hp <= 0);
+    assert.ok(s.largest >= 5, how + ': the chimney fell');
+    assert.equal(s.contract, how !== 'alone' && how !== 'enemy', how);
+  }
+});
+test('a barrel still hurts the player who shot it', () => {
+  const s = run(13),
+    p = s.players[0];
+  s.ents = [];
+  p.inv = 0;
+  const lives = p.lives;
+  explode(s, p.x + 10, p.y - 8, 48, 13, 8, false, 0);
+  assert.ok(!p.alive || p.lives < lives);
+});
+test('debris that disturbs a crane first cannot take the credit for a crew cut', () => {
+  for (const [id, x, y] of [
+    [10, 27, 20],
+    [29, 175, 16],
+  ] as const) {
+    for (const owner of [-1, 0]) {
+      const s = run(id);
+      s.done = s.need;
+      const load = s.props.find((o) => o.k === 'load')!;
+      const top = Math.floor((load.y - load.h - load.t - 4) / 16) * s.W + Math.floor(load.x / 16);
+      s.dq.push(top); // Rubble touched the crane on the previous tick.
+      damageTile(s, x, y, 100, 'bullet', owner);
+      settle(s);
+      stepProps(s);
+      assert.ok(load.on, 'the load came down');
+      assert.equal(id === 10 ? !!load.crewTnt : s.contract, owner === 0, 'M' + id + ' cut by ' + owner);
+    }
+  }
+});
+test('TNT that falls by itself passes no credit to what it breaks', () => {
+  for (const owner of [-1, 0]) {
+    const s = run(10),
+      load = s.props.find((o) => o.s === 'tnt')!;
+    s.ents = [];
+    const x = Math.floor(load.x / 16),
+      y = Math.floor((load.y - load.h - load.t - 4) / 16);
+    damageTile(s, x, y, 100, 'bullet', owner);
+    let blast;
+    for (let i = 0; i < 100 && !blast; i++) {
+      stepProps(s);
+      blast = s.blasts.find((b) => b.r === 62);
+    }
+    assert.ok(blast, 'the crate went off');
+    assert.equal(blast.by, owner);
+  }
 });

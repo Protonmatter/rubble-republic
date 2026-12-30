@@ -95,9 +95,9 @@ export function killPlayer(s: State, p: Player, type: Dmg, dir = 0): void {
   emit(s, 'pdie', p.x, p.y - 8, { slot: p.slot, h: p.hero, d: dir, ty: type });
 }
 
-export function explode(s: State, x: number, y: number, r: number, d: number, own: number, crewTnt=false): void {
+export function explode(s: State, x: number, y: number, r: number, d: number, own: number, crewTnt=false, by = own): void {
   emit(s, 'boom', x, y, { r, own });
-  blastTiles(s, x, y, r, d, own);
+  blastTiles(s, x, y, r, d, by);
   for (const e of s.ents) {
     const def = ENEMIES[e.k], cx = clamp(x, e.x - def.w / 2, e.x + def.w / 2), cy = clamp(y, e.y - def.h, e.y), q = len(cx - x, cy - y);
     if (q < r + 4) {
@@ -116,12 +116,12 @@ export function explode(s: State, x: number, y: number, r: number, d: number, ow
     if ((own >= 0 && own < 4 && s.rules.diff < 2) || own === 9 || has(p, 'blastproof')) { if (q > 1) { p.vx += ((p.x - x) / q) * 2.4; p.vy = Math.min(p.vy, -2.2); } continue; }
     if (q < r * 0.82) hitPlayer(s, p, 'blast', sign(p.x - x));
   }
-  for (const o of s.props) if (len(o.x - x, o.y - 8 - y) < r + 8) hitProp(s, o, Math.max(1, d), own, sign(o.x - x));
+  for (const o of s.props) if (len(o.x - x, o.y - 8 - y) < r + 8) hitProp(s, o, Math.max(1, d), own, sign(o.x - x), by);
   scare(s, x, y, r + 90, 100);
   if (r >= 40 && s.players.some((p) => p.on && p.alive && len(p.x - x, p.y - y) < 230)) freeze(s, 3);
 }
 
-export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1): void {
+export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1, by = own): void {
   if (o.hp <= 0) return;
   if (SHOOTABLE.has(o.k)) {
     // A porter's lit bottle is already in the blast that killed its carrier.
@@ -130,23 +130,23 @@ export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1): voi
     o.hp -= d;
     if (o.k === 'load' || o.k === 'tank' || o.k === 'roller') {
       if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 12); return; }
-      o.on = true; o.hp = 1; o.n = own;
-      if (o.k === 'load')releaseLoad(s,o,own);
+      o.on = true; o.hp = 1; o.n = own; o.by = by;
+      if (o.k === 'load')releaseLoad(s,o,by);
       if (o.k === 'load') emit(s, 'snap', o.x, o.y - o.h - 6);
       else if (o.k === 'tank') { o.t = 44; emit(s, 'hiss', o.x, o.y); }
       else { o.vx = (dir || 1) * 1.2; o.t = 260; emit(s, 'snap', o.x, o.y - 10); }
       return;
     }
-    if (o.k === 'gas' && !o.on) { o.on = true; o.t = 70; o.hp = 1; emit(s, 'hiss', o.x, o.y); return; }
+    if (o.k === 'gas' && !o.on) { o.on = true; o.t = 70; o.hp = 1; o.by = by; emit(s, 'hiss', o.x, o.y); return; }
     if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 8); return; }
-    o.n = own; // Consumed by stepProps, which spawns the effect.
+    o.n = own; o.by = by; // Consumed by stepProps, which spawns the effect.
   }
 }
 
 export function stepBlasts(s: State): void {
   const now = s.blasts.filter((b) => --b.t <= 0);
   s.blasts = s.blasts.filter((b) => b.t > 0);
-  for (const b of now) explode(s, b.x, b.y, b.r, b.d, b.own,b.crewTnt);
+  for (const b of now) explode(s, b.x, b.y, b.r, b.d, b.own,b.crewTnt,b.by);
 }
 
 export function stepShots(s: State): void {
@@ -168,7 +168,7 @@ export function stepShots(s: State): void {
         q.x += q.vx / n; q.y += q.vy / n;
         const tx = Math.floor(q.x / TS), ty = Math.floor(q.y / TS), k = tileAt(s, tx, ty);
         if (MATS[k].solid && !(q.own < 0 && d.type === 'bullet' && k === T.GRATE)) {
-          if (d.fire && MATS[k].flam) ignite(s, tx, ty);
+          if (d.fire && MATS[k].flam) ignite(s, tx, ty, q.own);
           if (d.stick) { q.stuck = true; q.x = ox; q.y = oy; q.vx = q.vy = 0; emit(s, 'stick', q.x, q.y); break; }
           if (d.fuse && d.bounce) { bounce(s, q, ox, oy, 0.62); break; }
           if (d.blast && !d.fuse) { dead = boom = true; q.x = ox; q.y = oy; break; }
@@ -224,7 +224,7 @@ export function stepShots(s: State): void {
           }
         }
         if (q.y > s.H * TS + 40 || q.x < 0 || q.x > s.W * TS || q.y < -400) { dead = true; if (d.blast) boom = true; }
-        if (!dead && d.fire && gameplayTick(s) % 5 === 0 && MATS[k].flam) ignite(s, tx, ty);
+        if (!dead && d.fire && gameplayTick(s) % 5 === 0 && MATS[k].flam) ignite(s, tx, ty, q.own);
       }
     }
     // Nothing explosive fizzles out. A lobbed one keeps falling until it lands, anything else bursts where it is.
@@ -232,7 +232,7 @@ export function stepShots(s: State): void {
     if (q.k === 'well' && !dead) pull(s, q.x, q.y, 70);
     if (dead && boom) {
       if (d.r) explode(s, q.x, q.y, d.r, (d.blast ?? 4) * (q.mul > 1 ? 1.5 : 1), q.own);
-      if (d.fire) for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) if (solidPx(s, q.x + i * TS, q.y + (j + 1) * TS) || MATS[tileAt(s, Math.floor(q.x / TS) + i, Math.floor(q.y / TS) + j)].flam) ignite(s, Math.floor(q.x / TS) + i, Math.floor(q.y / TS) + j);
+      if (d.fire) for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) if (solidPx(s, q.x + i * TS, q.y + (j + 1) * TS) || MATS[tileAt(s, Math.floor(q.x / TS) + i, Math.floor(q.y / TS) + j)].flam) ignite(s, Math.floor(q.x / TS) + i, Math.floor(q.y / TS) + j, q.own);
     }
     if (!dead) keep.push(q);
   }

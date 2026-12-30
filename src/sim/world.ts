@@ -99,7 +99,7 @@ export function destroyTile(s: State, tx: number, ty: number, owner = -1): void 
   if (!k || m.hp >= 255) return;
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
-  if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, t: 5 + Math.floor(rnd(s) * 5) });
+  if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, by: owner, t: 5 + Math.floor(rnd(s) * 5) });
   if (m.regrow) s.regrow.push(i, gameplayTick(s) + 420);
   wake(s, tx, ty, owner);
 }
@@ -111,7 +111,7 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   if (!k) return false;
   const m = MATS[k];
   if (m.hp === 0 || m.hp >= 255) return false;
-  if (type === 'fire' && m.flam) ignite(s, tx, ty);
+  if (type === 'fire' && m.flam) ignite(s, tx, ty, own);
   const d = type === 'acid' ? dmg : dmg - m.armor;
   if (d <= 0) return false;
   if (s.hp[i] <= d) { markCut(s, tx, ty, own); destroyTile(s, tx, ty, s.players[own]?.on ? own : -1); return true; }
@@ -120,10 +120,12 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   return false;
 }
 
-export function ignite(s: State, tx: number, ty: number): void {
+/** Fire belongs to whoever lit it first. An ownerless fire can still be claimed. */
+export function ignite(s: State, tx: number, ty: number, by = -1): void {
+  if (!s.players[by]?.on) by = -1;
   if (s.fires.length >= 140 || tx < 0 || ty < 0 || tx >= s.W || ty >= s.H) return;
-  for (const f of s.fires) if (f.x === tx && f.y === ty) { f.l = Math.max(f.l, 90); return; }
-  s.fires.push({ x: tx, y: ty, l: 150 });
+  for (const f of s.fires) if (f.x === tx && f.y === ty) { f.l = Math.max(f.l, 90); if (f.by < 0) f.by = by; return; }
+  s.fires.push({ x: tx, y: ty, l: 150, by });
 }
 
 export function stepFires(s: State): void {
@@ -133,10 +135,10 @@ export function stepFires(s: State): void {
     const k = tileAt(s, f.x, f.y);
     if (MATS[k].flam) {
       f.l = Math.max(f.l, 27);
-      damageTile(s, f.x, f.y, 1, 'crush', -1);
+      damageTile(s, f.x, f.y, 1, 'crush', f.by);
       for (let d = 0; d < 4; d++) {
         const nx = f.x + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = f.y + (d === 2 ? -1 : d === 3 ? 1 : 0);
-        if (MATS[tileAt(s, nx, ny)].flam && rnd(s) < (d === 2 ? 0.8 : 0.6)) ignite(s, nx, ny);
+        if (MATS[tileAt(s, nx, ny)].flam && rnd(s) < (d === 2 ? 0.8 : 0.6)) ignite(s, nx, ny, f.by);
       }
     }
   }
@@ -150,7 +152,9 @@ const fresh = (s: State): number => { if (walk.a.length < s.t.length) { walk.a =
 /** Checks tiles next to fresh holes. Unsupported components become falling groups. */
 export function settle(s: State): void {
   if (!s.dq.length) return;
-  const dq = s.dq; s.dq = [];
+  // A crew cut goes first. Debris may have queued a check on the same structure a moment earlier.
+  const crew = (q: State['dq'][number]) => typeof q !== 'number' && q.owner >= 0;
+  const dq = [...s.dq.filter(crew), ...s.dq.filter((q) => !crew(q))]; s.dq = [];
   if (mark.a.length < s.t.length) { mark.a = new Uint32Array(s.t.length); mark.g = 0; }
   const start = mark.g + 1;
   for (const check of dq) {
