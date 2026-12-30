@@ -17,7 +17,7 @@ import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts'
 import { workers, clock, recordKey } from './progress.ts';
 import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS, setPiece } from '../content/campaign.ts';
 import type { RoomInfo } from '../net/protocol.ts';
-export interface Opts { detail:number; particles:number; reduced:boolean; lighting:boolean; weather:boolean; flash:boolean; ambience: number; sfx: number; music: number; shake: number; fps: boolean; low: boolean }
+export interface Opts { speech:boolean; detail:number; particles:number; reduced:boolean; lighting:boolean; weather:boolean; flash:boolean; ambience: number; sfx: number; music: number; shake: number; fps: boolean; low: boolean }
 import type { Book } from './progress.ts';
 export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
 import type {NetSession} from '../net/session.ts';
@@ -121,9 +121,14 @@ export class Ui {
     root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector('[data-a]') as HTMLElement | null)?.click(); } });
     addEventListener('keydown', (e) => { if (!this.screen || this.wait || (e.target as HTMLElement).tagName==='SELECT') return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
   }
-  focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
+  focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,select,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
   adjust(delta:number):void {
     const el=document.activeElement;
+    if(el instanceof HTMLSelectElement){
+      el.selectedIndex=Math.max(0,Math.min(el.options.length-1,el.selectedIndex+delta));
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      this.root.querySelector<HTMLElement>('#'+el.id)?.focus();return;
+    }
     if(!(el instanceof HTMLInputElement) || el.type!=='range')return;
     if(delta>0)el.stepUp();else el.stepDown();
     el.dispatchEvent(new Event('input',{bubbles:true}));
@@ -148,7 +153,7 @@ export class Ui {
         if (heroesFor(s.cleared).includes(this.previewHero)) {s.hero=this.previewHero;h.persist();this.back();}
         return;
       case 'visual': {
-        const key=v as 'flash'|'reduced'|'lighting'|'weather';
+        const key=v as 'speech'|'flash'|'reduced'|'lighting'|'weather';
         s.opt[key]=!s.opt[key];h.apply();h.persist();return this.draw();
       }
       case 'preset': s.opt.detail=Number(v);s.opt.low=s.opt.detail===0;h.apply();h.persist();return this.draw();
@@ -323,7 +328,7 @@ export class Ui {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${line(0,n)}"/><polyline class="done" points="${line(0,reached)}"/></svg>
       ${list.map((m,k)=>{
         const open=m.id<=next||s.cleared.includes(m.id), lines=[false,true].map(ai=>s.book.runs[recordKey(m.id,s.rules.diff,ai)]?.medal??0), best=Math.max(...lines);
-        return `<button type="button" data-a="launch" data-v="${m.id}" ${open?'':'disabled'} style="left:${at(k)[0]}%;top:${at(k)[1]}%" class="node ${m.id===next?'hot':''} ${m.music==='boss'||m.id===32?'boss':''} medal${best}" aria-describedby="plan"><b>${m.id}</b><i>${m.name}</i></button>`;
+        return `<button type="button" data-a="launch" data-v="${m.id}" ${open?'':'disabled'} style="left:${at(k)[0]}%;top:${at(k)[1]}%" class="node ${m.id===next?'hot':''} ${m.music==='boss'||m.music==='final'?'boss':''} medal${best}" aria-describedby="plan"><b>${m.id}</b><i>${m.name}</i></button>`;
       }).join('')}</div><div id="plan" aria-live="polite">${this.plan(focus.id)}</div>`;
   }
   private plan(id:number):string { const m=MISSIONS[id-1], spec=contractFor(id); return `<h2>${m.id}. ${m.name}<span>${this.record(id)}</span></h2><p>${m.brief}</p><p class="dim">Set piece: ${setPiece(id)}<br>Contract: ${contractName(id)}${spec.revised?(this.h.save.book.stamps[spec.id]?' · Stamped':' · New challenge'):''}</p>`; }
@@ -484,7 +489,7 @@ export class Ui {
         ${msg}${back}</section>`;
         break;
       }
-      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('go','Picture & accessibility','video')}${b('soundcheck', 'Test sound effects')}${b('low', `Quick preset / ${presets[s.opt.detail]}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
+      case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('go','Picture & accessibility','video')}${b('visual','Local story voice / '+(s.opt.speech?'On':'Off'),'speech')}${s.opt.speech?'<p>Uses an installed English voice if available. Captions stay on.</p>':''}${b('soundcheck', 'Test sound effects')}${b('low', `Quick preset / ${presets[s.opt.detail]}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
       case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Tool belt</h2><p>Hold Taunt (T, / for P2, LB or !) + Melee to cycle. Special uses the tool. Winch a wall before cutting its base or pull twice. Remote plants then detonates. Concrete builds cover, Down builds a bridge. Magnet pulls, Down pushes.</p><p>Taunt + Fire for alternate shots. Aim up or down. Taunt + Jump to slide, mantle, boost a mate or donate a reserve life. Add Down midair to slam. Tap Taunt to ping, Up to go, Down for help.</p><p>1 / 3 / 6 / 10 clears grant faster shots, reserve special (Taunt + Up + Special), faster tools and faster moves. Disabled on weekly jobs.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
       case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${i.host&&!i.mission?b('go','Crew events','party'):''}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${!i.online&&i.playing?b('go','Site workshop','studio'):''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }

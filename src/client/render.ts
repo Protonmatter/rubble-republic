@@ -1,3 +1,4 @@
+import {harbor} from './harbor.ts';
 import { MOD } from '../content/break.ts';
 import { TOOLS } from '../sim/tools.ts';
 // World renderer. Reads state, never writes it.
@@ -104,6 +105,7 @@ export class Renderer {
     const panel = this.views.length > 2 ? 0.5 : 1;
     const ox = snapOrigin(Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), panel), oy = snapOrigin(Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale), panel);
     this.back(s, ox, oy);
+    if(s.mission>=33&&s.mission!==38)harbor(c,ox,oy,this.vw,this.vh,this.reduced?0:f);
     const hue:Record<string,string>={city:'#ffe8a9',jungle:'#b8e983',ice:'#e4faff',bio:'#c1ff52',desert:'#f9c67f',hq:'#ff877b',hub:'#ffe9a7'};
     c.fillStyle=hue[this.biome]??'#a3f2ff'; c.globalAlpha=.55;
     for(let j=0;j<this.budget.accents;j++){

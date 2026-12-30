@@ -23,9 +23,28 @@ const code = await G<string>(A, '__rr.sess.code'); ok(/^[A-Z0-9]{5}$/.test(code)
 await friends(B, 'Ben'); await B.click('[data-a=rooms]'); ok(await until(async () => (await B.locator('.room', { hasText: 'Test pit' }).count()) === 1), 'room shows in the list');
 await B.fill('#code', code); await B.fill('#jpass', 'wrong'); await B.click('form [data-a=join]'); await B.waitForTimeout(800); ok((await on(B)) === 0 || !(await G<boolean>(B, '!!__rr.sess?.live')), 'wrong password is refused: ' + (await B.locator('.msg').first().textContent()));
 if (!(await B.locator('#jpass').count())) await friends(B, 'Ben'); await B.fill('#code', code); await B.fill('#jpass', 'brick'); await B.click('form [data-a=join]'); ok(await until(async () => (await on(B)) === 2), 'second player joins by code');
-await G(A, `__rr.go(1)`); ok(await until(async () => (await G<number>(B, '(__rr.s.phase=="cut"?__rr.s.cutThen:__rr.s.mission)')) === 1), 'host starts mission 1 for everyone');
-for (const p of [A, B]) await p.keyboard.press('Tab');
+// A spectator receives the same room without adding a third active player.
+const viewer=await open();
+await friends(viewer,'Observer');await viewer.fill('#code',code);await viewer.fill('#jpass','brick');
+await viewer.click('[data-a=watch]');
+ok(await until(async()=>G<boolean>(viewer,'!!__rr.sess?.watching && __rr.sess.live')),'spectator connects');
+ok((await on(A))===2,'spectator does not occupy a crew seat');
+for(const p of [B,A]){
+  await p.keyboard.press('Escape');
+  await p.click('[data-v=lobby]');
+  await p.selectOption('#vote-kit',p===B?'sparks':'mags');
+  await p.click('[data-a=ballot][data-v=yes]');
+}
+ok(await until(async()=>G<boolean>(A,'__rr.sess.lobby.filter(x=>x?.ready).length===2')),'both seats submitted a vote');
+await A.click('[data-a=dispatch]');
+ ok(await until(async () => (await G<number>(B, '(__rr.s.phase=="cut"?__rr.s.cutThen:__rr.s.mission)')) === 1), 'host starts mission 1 for everyone');
+for (const p of [A, B]) {
+  await until(async()=>G<boolean>(p,'!__rr.ui.screen&&(__rr.s.cutT>3||__rr.s.phase==="play")'));
+  await p.keyboard.press('Tab');
+}
 await until(async () => (await G<string>(A, '__rr.s.phase')) === 'play', 15000);
+ok(await until(async()=>G<boolean>(viewer,'__rr.s.mission===1 && __rr.s.players[1].start==="sparks"')),'observer saw the voted hero and mission');
+await viewer.context().close();
 const keys = ['ArrowRight', 'ArrowLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'Space', 'KeyD', 'KeyA', 'KeyF', 'KeyG', 'KeyH', 'ArrowUp'];
 const mash = async (ps: Page[], ms: number) => { const t = Date.now(); let r = 7; while (Date.now() - t < ms) { await Promise.all(ps.map(async (p) => { r = (r * 1103515245 + 12345) & 0x7fffffff; const k = keys[(r >> 8) % keys.length]; await p.keyboard.down(k); await p.waitForTimeout(60 + (r >> 4) % 200); await p.keyboard.up(k); })); } };
 await mash([A, B], 8000);

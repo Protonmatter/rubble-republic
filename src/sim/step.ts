@@ -285,7 +285,7 @@ function stepGoal(s: State): void {
   }
   stepChaser(s);
   if (!s.goalDone) {
-    if (s.goal === 'boss') { if (s.bossOn && !s.ents.some((e) => ENEMIES[e.k].boss && e.hp > 0)) s.done = s.need; }
+    if (s.goal === 'boss') { if (!s.ents.some((e) => ENEMIES[e.k].boss && e.hp > 0)) s.done = s.need; }
     else if (s.goal === 'nests') s.done = s.need - s.ents.filter((e) => e.k === 'nest').length;
     else if (s.goal === 'hunt') s.done = s.need - s.ents.filter((e) => e.mark && e.hp > 0).length;
     else if (s.goal === 'survive') s.done = Math.min(s.need, Math.floor(s.timer / 60));
@@ -300,8 +300,11 @@ function stepGoal(s: State): void {
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
       s.result = {...statsOf(s),
-        ...(s.job?.party?{high:s.job.party==='siege'?Math.floor(s.timer/60):Math.max(0,...on.map(p=>s.job?.party==='duo'?p.score:p.points))}:{}), operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
-        crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills}) => ({slot, joined, hero, bot, rescues, deaths, kills}))};
+        operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
+        crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills,points,score}) => ({
+          slot, joined, hero, bot, rescues, deaths, kills,
+          ...(s.job?.party?{high:s.job.party==='siege'?Math.floor(s.timer/60):s.job.party==='duo'?score:points}:{})
+        }))};
       s.tally = on.reduce((a, p) => a + p.score, 0); for (const p of on) if (!p.alive || !p.out) p.out = true; emit(s, 'won', s.ex, s.ey); return; }
   }
   if (on.length && on.every((p) => !p.alive && p.deadT <= 0 && p.lives <= 0)) { s.phase = 'lost'; s.pt = 130; emit(s, 'lost', 0, 0); }
@@ -317,9 +320,10 @@ function stepChaser(s: State): void {
     const gap = up ? s.chP - lag : d > 0 ? lag - s.chP : s.chP - lag;
     s.chP += (up ? -1 : d) * s.chV * (gap > 380 ? 2.4 : gap > 230 ? 1.25 : gap < 90 ? 0.8 : 1) * (s.rules.diff === 0 ? 0.8 : 1);
   } else s.chP = up ? Math.max(s.chP, s.cpy + 210) : d > 0 ? Math.min(s.chP, s.cpx - 210) : Math.max(s.chP, s.cpx + 210); // Backs off while everyone is respawning.
-  if (up) s.chP = Math.max(s.chP, s.ey + 30); else s.chP = d > 0 ? Math.min(s.chP, s.ex - 70) : Math.max(s.chP, s.ex + 70);
+  if (up) s.chP = Math.max(s.chP, s.chK==='water'?s.ey-10:s.ey+30); else s.chP = d > 0 ? Math.min(s.chP, s.ex - 70) : Math.max(s.chP, s.ex + 70);
   const hit = (x: number, y: number) => (up ? y > s.chP + 6 : d > 0 ? x < s.chP - 4 : x > s.chP + 4);
   for (const p of live) if (hit(p.x, p.y)) {
+    if(s.chK==='water'&&(Math.abs(p.x-s.ex)<64||p.inv>0))continue;
     if(s.chK==='water' && p.hero==='redline'){p.vy=-5;p.y=s.chP;p.ground=false;continue;}
     p.inv = 0; killPlayer(s, p, s.chK === 'acid' ? 'acid' : s.chK === 'lava' ? 'fire' : 'crush'); }
   for (const e of s.ents) if (!ENEMIES[e.k].boss && hit(e.x, e.y)) e.hp = 0;

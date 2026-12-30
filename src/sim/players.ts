@@ -21,7 +21,7 @@ export function newPlayer(slot: number): Player {
     slot, rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
-    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0, points:0,tool:0,toolT:0,anchor:-1,chargeX:-1,chargeY:0,pingT:0,pingX:0,pingY:0,call:"",
+    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0, baton:false,points:0,tool:0,toolT:0,anchor:-1,chargeX:-1,chargeY:0,pingT:0,pingX:0,pingY:0,call:"",
   };
 }
 
@@ -61,6 +61,8 @@ const AIM = B.U | B.D | B.L | B.R;
 export function bufferActions(p: Player, inp: number): void {
   const press = inp & ~p.prev & ACTIONS;
   if (press & (B.SPEC | B.MELEE)) p.pending = (p.pending & ~AIM) | (inp & AIM);
+  // Preserve the tool chord (including rank) if its modifier was already held.
+  if((press&~B.TAUNT)&&(inp&B.TAUNT))p.pending= (p.pending & ACTIONS) | (inp & (AIM|B.TAUNT|0x1c00));
   p.pending |= press;
   p.prev = inp;
 }
@@ -84,7 +86,8 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
   if (press & B.TAUNT) { p.taunt = 70; emit(s, 'taunt', p.x, p.y - 24, { slot: p.slot, h: p.hero }); }
 
-  const consumed=work(s,p,inp,press,()=>special(s,p,inp,reserve(p.hero)));
+  const chord=(pending&B.TAUNT)?(inp&~(AIM|0x1c00))|pending:inp;
+  const consumed=work(s,p,chord,press,()=>special(s,p,inp,reserve(p.hero)));
   press&=~consumed;inp&=~consumed;
   // Horizontal movement.
   const under = p.ground ? MATS[tileAt(s, Math.floor(p.x / TS), Math.floor((p.y + 2) / TS))] : MATS[0];

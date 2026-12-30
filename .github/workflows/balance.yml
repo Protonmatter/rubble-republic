@@ -2,6 +2,14 @@ name: Campaign balance
 on:
   pull_request:
     paths:
+      - 'src/sim/**'
+      - 'src/bot/**'
+      - 'src/net/**'
+      - 'src/content/**'
+      - 'src/server/**'
+      - 'tools/bot-run.ts'
+      - 'tools/balance-report.ts'
+      - 'tools/trial.ts'
       - 'tools/soak.ts'
       - '.github/workflows/balance.yml'
   workflow_dispatch:

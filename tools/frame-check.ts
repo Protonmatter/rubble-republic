@@ -9,6 +9,7 @@ declare const __rr: {
   sess: LocalSession;
   R: { views: number[]; low: boolean; fx: { quality: number } };
   go(m: number): void;
+  ui:{h:{save:{opt:{detail:number}}}};
   costs: number[];
 };
 const browser = await chromium.launch({
@@ -45,7 +46,8 @@ try {
           ({ m, low }) => {
             __rr.go(m);
             __rr.R.low = low;
-            __rr.R.fx.quality = low ? 0.5 : 1;
+            // Set the real preset. The renderer re-evaluates its budget every frame.
+            __rr.ui.h.save.opt.detail=low?0:1;
           },
           { m, low },
         );

@@ -1,6 +1,6 @@
 import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
-import { headline } from './presentation.ts';
+import { headline,sceneMotion,siteTitle } from './presentation.ts';
 import { setPiece } from '../content/campaign.ts';
 import { bg, spr, sprTint, text, wrap, size } from './assets.ts';
 import { SLOT_COLOR } from './theme.ts';
@@ -27,6 +27,7 @@ export class Hud {
   private kits = new Map<number,{until:number;at:number;id:string;key:string;mel:string}>();
   private confirmed?:State;
   confirm(s:State):void { this.confirmed=s; }
+  allowFlash=true;
   skipIntro(){this.intro=0;}
   reset():void { this.confirmed=undefined; this.kits.clear(); this.last=-1; }
   showKit(slot:number,id:string,keys:Prompts,tick:number):void {
@@ -51,7 +52,7 @@ export class Hud {
   }
   draw(s: State, fx: Fx, h: HudInfo, f: number): void {
     const c = this.c; c.clearRect(0, 0, 640, 360);
-    if (s.phase === 'cut') { this.scene(s, f, h.keys); return; }
+    if (s.phase === 'cut') { this.scene(s, f, h.keys,fx.shakeScale); return; }
     if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 170 : 160; } if (this.intro > 0) this.intro--;
     this.panels(s, h, f);
     if (s.mission > 0 && s.phase !== 'won') { const t = this.objective(s); const w = t.length * 6 + 16; c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(320 - w / 2, 6, w, 15); c.fillStyle = s.goalDone ? '#7dff8a' : '#ff9d2e'; c.fillRect(320 - w / 2, 21, w, 2); text(c, t, 320, 10, '#fff3e0', 1, 0.5, ''); if(!h.views.length) this.arrow(s,h,f);
@@ -81,8 +82,8 @@ export class Hud {
         const progress=Math.min(1,(170-this.intro)/55);
         c.fillStyle='#71495c';c.fillRect(72,172,496,2);
         c.fillStyle='#ffc354';c.fillRect(72,172,Math.floor(496*progress),2);
-        text(c,s.job?'Crew dispatch / '+s.job.name:'ON SITE  '+setPiece(s.mission),320,159,'#7aedd4',1,.5);
-        text(c,h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : m ? `${REGIONS[m.region].name}  ${m.id}/32` : 'HOME TURF', 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
+        text(c,s.job?'Crew dispatch / '+s.job.name:s.mission?'ON SITE  '+setPiece(s.mission):'PAUSE / Mission board and crew kits',320,159,'#7aedd4',1,.5);
+        text(c,h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
     if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
       const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
         s.mission===26?'Take the flame crate and move above the acid':
@@ -138,7 +139,7 @@ export class Hud {
     text(c,'ED. '+String(s.mission).padStart(2,'0'),132,54,'#61263f',1,0,''); text(c, (s.job?.name??m.name).toUpperCase(), 320, 90, '#61263f', 1, 0.5,''); const t = (s.time+s.runTicks) / 60; text(c, `TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 320, 104, '#21182d', 1, 0.5,'');text(c,'DAMAGE $'+(s.rubble*120+s.largest*40),508,104,'#963c2a',1,1,'');
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); spr(c, `h/${p.hero}/13`, 146, y - 12); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 182, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
-    text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
+    if(!s.job?.party)text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
     if(s.job?.party)text(c,standings(s),320,230,'#ffe14a',1,.5);
     if(s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
       const clean=!r.wipes&&!r.deaths;
@@ -146,19 +147,20 @@ export class Hud {
       const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
-    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':s.job.mode==='yard'?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
+    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
     if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&s.mission<40)&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
-  private scene(s: State, f: number, keys: Prompts): void {
+  private scene(s: State, f: number, keys: Prompts, shake:number): void {
     const S = SCENES[s.cutId], c = this.c; if (!S) return; const n = Math.min(S.lines.length - 1, s.cutLine), L = S.lines[n], t = s.cutT;
-    const k = L.fx === 'shake' || L.fx === 'boom' ? Math.max(0, 7 - t * 0.12) : 0, ox = (Math.random() - 0.5) * k, oy = (Math.random() - 0.5) * k; c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 360); c.save(); c.translate(ox, oy);
+    const motion=sceneMotion(L.fx,t,this.allowFlash,shake);
+    const k=motion.shake, ox = (Math.random() - 0.5) * k, oy = (Math.random() - 0.5) * k; c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 360); c.save(); c.translate(ox, oy);
     for (let l = 0; l < 4; l++) { const im = bg(S.bg, l); if (im) { const x = -(((f * [0, 0.05, 0.1, 0.18][l]) % 640)); c.drawImage(im, x, -40); c.drawImage(im, x + 640, -40); } }
     c.fillStyle = '#17111f'; c.fillRect(0, 236, 640, 130); for (let x = 0; x < 40; x++) { spr(c, `t/${S.bg}/dirt/${(x * 7) & 3}`, x * 16, 236); spr(c, `t/${S.bg}/cap/${(x * 5) & 3}`, x * 16, 233); }
     // Replay entrances, exits and walks up to the current line.
     const cast = new Map<string, { x: number; f: number; mv: boolean }>(); for (const [id, x, d] of S.cast) { const e = n === 0 ? Math.min(1, t / 40) : 1; cast.set(id, { x: d > 0 ? x - (1 - e) * 200 : x + (1 - e) * 200, f: d, mv: e < 1 }); }
     for (let i = 0; i <= n; i++) { const q = S.lines[i], e = i === n ? Math.min(1, t / 36) : 1; if (q.add) cast.set(q.add[0], { x: q.add[1] + (1 - e) * 220, f: q.add[2], mv: e < 1 }); if (q.go) { const a = cast.get(q.go[0]); if (a) { a.mv = e < 1; a.x += (q.go[1] - a.x) * e; } } if (q.rem && (i < n || t > 8)) cast.delete(q.rem); }
     c.save(); c.imageSmoothingEnabled = false; for (const [id, a] of cast) { const talk = L.w === id, fr = a.mv ? 2 + ((f >> 2) % 6) : talk && (t >> 3) % 4 === 0 ? 13 : (f >> 4) & 1, z = 3; c.setTransform(z, 0, 0, z, Math.round(a.x + ox - 16 * z), Math.round(238 + oy - 31 * z)); if (id === 'slate' || size(`h/${id}/0`)[0]) spr(c, `h/${id}/${fr}`, 0, 0, a.f < 0); if (id === 'slate') { c.globalAlpha = 0.12; sprTint(c, `h/${id}/${fr}`, '#6fe3ff', 0, 0, a.f < 0, 0.18); } } c.setTransform(1, 0, 0, 1, 0, 0); c.restore();
-    if (L.fx === 'boom' && t < 50) for (let i = 0; i < 4; i++) { const g = Math.floor((t - i * 6) / 5); if (g >= 0 && g < 8) { c.save(); c.translate(120 + i * 130, 170 + (i % 2) * 40); c.scale(2, 2); spr(c, `fx/boom/${g}`, -36, -36); c.restore(); } } if (L.fx === 'flash' && t < 14) { c.fillStyle = `rgba(255,250,230,${1 - t / 14})`; c.fillRect(0, 0, 640, 360); } c.restore();
+    if (L.fx === 'boom' && t < 50) for (let i = 0; i < 4; i++) { const g = Math.floor((t - i * 6) / 5); if (g >= 0 && g < 8) { c.save(); c.translate(120 + i * 130, 170 + (i % 2) * 40); c.scale(2, 2); spr(c, `fx/boom/${g}`, -36, -36); c.restore(); } } if (motion.flash>0) { c.fillStyle = `rgba(255,250,230,${motion.flash})`; c.fillRect(0, 0, 640, 360); } c.restore();
     c.fillStyle = '#17111f'; c.fillRect(0, 0, 640, 26); if (S.title && n === 0) { c.globalAlpha = Math.min(1, t / 20) * Math.max(0, Math.min(1, (260 - t) / 40)); text(c, S.title, 320, 70, '#ffd23f', 4, 0.5); c.globalAlpha = 1; }
     c.fillStyle = '#17111f'; c.fillRect(0, 268, 640, 92); this.hazard(266, 0); const who = SPEAKERS[L.w] ?? '', px = who ? 92 : 40; if (who) { c.fillStyle = '#3a2c4a'; c.fillRect(20, 280, 60, 62); spr(c, `p/${L.w}`, 20, 282); text(c, who, px, 282, '#ff9d2e'); }
     const shown = Math.floor(t * 1.3); let left = shown; wrap(L.t, who ? 86 : 92).forEach((q, i) => { if (left > 0) text(c, q.slice(0, left), px, (who ? 298 : 292) + i * 14, who ? '#fff3e0' : '#ffe9c0'); left -= q.length; });

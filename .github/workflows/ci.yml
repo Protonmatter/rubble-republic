@@ -28,6 +28,8 @@ jobs:
       - run: npm run build
       - name: Check guest saves, split cameras and the mission board
         run: node tools/playtest.ts
+      - name: Check Docklands and workshop in the offline file
+        run: node tools/dock-check.ts
       - name: Three browsers play online through the menus
         run: node tools/online.ts
       - name: Server image builds and answers

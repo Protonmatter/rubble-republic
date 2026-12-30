@@ -71,7 +71,7 @@ export function award(
     key = recordKey(f.operation || f.mission, f.diff, f.assisted),
     old = book.runs[key];
   book.runs[key] = {
-    ...(f.high===undefined?{}:{high:Math.max(old?.high??0,f.high)}),
+    ...(crew[0].high===undefined?{}:{high:Math.max(old?.high??0,...crew.map(q=>q.high??0))}),
     best: Math.min(old?.best ?? Infinity, f.elapsed),
     rescued: Math.max(old?.rescued ?? 0, f.saved),
     medal: Math.max(old?.medal ?? 0, medal(f)),

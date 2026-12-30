@@ -44,7 +44,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
     for(const h of r.hashes.values())h.delete(p.slot);
     if (!r.peers.some(Boolean)) { rooms.delete(r.code); log('room closed', r.code); return; }
     if (p.playing&&p.slot<4) cmd(r, r.last[p.slot] + 1, { c: 'leave', slot: p.slot });
-    if (r.host === p.slot) { r.host = crew(r).findIndex((q) => q?.playing); if (r.host < 0) { for (const q of r.peers) { tell(q, { t: 'err', m: 'The host left before you joined.' }); if (q) q.room = null; } rooms.delete(r.code); return; } for (const q of r.peers) if (q && !q.playing) askSnap(r, q.slot); }
+    if (r.host === p.slot) { r.host = crew(r).findIndex((q) => q?.playing); if (r.host < 0) { for (const q of r.peers) { tell(q, { t: 'err', m: 'The last player left the room.' }); if (q) {q.room = null;q.ws.close(1000,'Room ended');} } rooms.delete(r.code); return; } for (const q of r.peers) if (q && !q.playing) askSnap(r, q.slot); }
     all(r, { t: 'names', names: names(r), host: r.host });
     lobby(r);log('left', r.code, p.name);
   }
@@ -111,7 +111,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
           const count=(v:number)=>votes.filter(n=>n===v).length;
           return [p.pick![key],...votes].sort((a,b)=>count(b)-count(a))[0];
         };
-        cmd(r,r.max+8,{c:'dispatch',m:choose('m'),diff:choose('diff'),heroes:crew(r).map(q=>q?.pick?.hero??'')});
+        cmd(r,Math.max(r.max+8,...r.last)+1,{c:'dispatch',m:choose('m'),diff:choose('diff'),heroes:crew(r).map(q=>q?.pick?.hero??'')});
         for(const q of team)q.pick={...q.pick!,ready:false};
         lobby(r);return;
       }
@@ -126,7 +126,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       case 'cmd': {
         if (!r || p.slot !== r.host || !p.playing) return;
         const c = m.cmd;
-        if(c?.c==='party'&&PARTIES.includes(c.id))return cmd(r,r.max+8,{c:'party',id:c.id});
+        if(c?.c==='party'&&PARTIES.includes(c.id))return cmd(r,Math.max(r.max+8,...r.last)+1,{c:'party',id:c.id});
         if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(40, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
       }
       case 'chat': { const t = clean(m.m, 80); if (r && t) all(r, { t: 'chat', slot: p.slot, m: t }); return; }
@@ -157,7 +157,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       } catch { ws.close(1007, 'Bad message'); }
     });
   });
-  const timer = setInterval(() => { const t = Date.now(); for (const p of peers) { if (p.room && p.playing && p.room.peers.filter((q) => q?.playing).length > 1 && t - p.lastIn > IDLE_MS) { tell(p, { t: 'err', m: 'Connection was idle too long.' }); drop(p); p.ws.close(1001, 'Idle'); } else if (p.room && !p.playing && t - p.joinAt > JOIN_MS) { tell(p, { t: 'err', m: 'Joining took too long.' }); drop(p); } } }, 2000);
+  const timer = setInterval(() => { const t = Date.now(); for (const p of peers) { if (p.room && p.playing && p.room.peers.filter((q) => q?.playing).length > 1 && t - p.lastIn > IDLE_MS) { tell(p, { t: 'err', m: 'Connection was idle too long.' }); drop(p); p.ws.close(1001, 'Idle'); } else if (p.room && !p.playing && t - p.joinAt > JOIN_MS) { tell(p, { t: 'err', m: 'Joining took too long.' }); drop(p);p.ws.close(1000,'Join expired'); } } }, 2000);
   return new Promise((ok, no) => {
     http.once('error', no);
     http.listen(o.port ?? PORT, o.host ?? '0.0.0.0', () => {

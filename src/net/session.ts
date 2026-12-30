@@ -60,9 +60,9 @@ export class NetSession implements Session {
       case 'needsnap': { const s = this.rb.confirmedState(); this.say({ t: 'snap', to: m.to, tick: s.tick, state: packState(s) }); break; }
       case 'snap': {
         const mine = this.slots.length > 0, keep = this.rb; const s = unpackState(m.state);
-        const own: [number, number][] = []; if (mine) for (let t = s.tick + 1; t <= this.sent; t++) own.push([t, keep.input(this.slot, t)]);
+        const own: [number, number][] = []; if (mine) for (let t = Math.max(s.tick + 1,this.joinedTick); t <= this.sent; t++) own.push([t, keep.input(this.slot, t)]);
         this.rb.reset(s); for (const [t, c] of m.cmds) if (t > s.tick) this.rb.command(t, c);
-        for (const [slot, t, b] of m.log) if (t > s.tick && slot !== this.slot) this.rb.put(slot, t, b);
+        for (const [slot, t, b] of m.log) if (t > s.tick && (!mine || slot !== this.slot || t<this.joinedTick)) this.rb.put(slot, t, b);
         for (const [t, b] of own) this.rb.put(this.slot, t, b);
         this.live = true; for (const w of this.waiting) if (w.t === 'cmd' && !m.cmds.some(([t, c]) => t === w.tick && JSON.stringify(c) === JSON.stringify(w.cmd))) this.control(w); this.waiting = []; for (const r of this.raw) this.input(r); this.raw = [];
         this.status = 'Online'; if (!m.resync) this.say({ t: 'ready' }); else this.h.onState?.('Resynced with host');

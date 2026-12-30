@@ -17,7 +17,7 @@ export interface Player extends Body {
   flip: number;
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
-  points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
+  baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
   pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
@@ -56,10 +56,10 @@ interface Stats {
   saved: number; revives: number; deaths: number; wipes: number; rubble: number; largest: number; contract: boolean; assisted: boolean;
 }
 export interface Finish extends Stats {
-  operation: string; high?:number;
+  operation: string;
   diff: number;
   tick: number; mission: number; elapsed: number;
-  crew: { slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
+  crew: { high?:number; slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
 }
 export interface State extends HasRng, Stats {
   rescuedIds: number[];

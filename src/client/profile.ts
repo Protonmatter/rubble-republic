@@ -32,6 +32,7 @@ export function readProfile(raw: unknown): Save {
     server: typeof s.server === 'string' ? s.server : '',
     rules: { diff, lock: s.rules?.lock === true, lives: [5, 3, 0][diff] },
     opt: {
+      speech:s.opt?.speech===true,
       detail: s.opt && [0,1,2,3].includes(s.opt.detail) ? s.opt.detail : s.opt?.low ? 0 : 1,
       particles: level(s.opt?.particles, 1),
       lighting: s.opt?.lighting !== false, weather: s.opt?.weather !== false,

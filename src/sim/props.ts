@@ -57,9 +57,9 @@ export function stepProps(s: State): void {
         if (p) { o.t += fast(p); if (o.t > 16) { o.hp = 0; rescue(s, p, o); } } else o.t = Math.max(0, o.t - 1);
         fall(s, o); break;
       }
-      case 'cp': // On a rising chase, height alone reaches a checkpoint.
+      case 'cp': // Only a vertical escape can use height instead of reaching the flag.
         fall(s, o);
-        if (!o.on && s.players.some((q) => near(q, o, 16, 40) || (s.chK && s.chD === 'up' && q.on && q.alive && q.y < o.y - 4))) { o.on = true; s.cp = o.n; s.cpx = o.x; s.cpy = o.y; for (const q of s.players) if (q.on && q.alive) q.spec = Math.max(q.spec, maxSpec(q)); emit(s, 'cp', o.x, o.y - 20); }
+        if (!o.on && s.players.some((q) => near(q, o, 16, 40) || (s.chK && s.chD === 'up' && (s.mission===23||s.mission===32) && q.on && q.alive && q.y < o.y - 4))) { o.on = true; s.cp = o.n; s.cpx = o.x; s.cpy = o.y; for (const q of s.players) if (q.on && q.alive) q.spec = Math.max(q.spec, maxSpec(q)); emit(s, 'cp', o.x, o.y - 20); }
         break;
       case 'spire': {
         fall(s, o);

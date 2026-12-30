@@ -22,7 +22,7 @@ export class Input {
   down = new Set<string>(); private hit = new Set<string>(); binds: Binds; touchBits = 0; touchSeen = false; private padPrev = new Map<number, number>(); onPause: () => void = () => {}; onKey: ((code: string) => void) | null = null; enabled = true;
   constructor(b: Binds) {
     this.binds = b;
-    addEventListener('keydown', (e) => { const el = e.target as HTMLElement; if (el?.tagName === 'INPUT') { if (e.code === 'Escape') el.blur(); return; } if (this.onKey) { e.preventDefault(); this.onKey(e.code); return; } if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) this.onPause(); return; } if (!this.enabled) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Quote', 'Slash', 'Enter'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.down.add(e.code); this.hit.add(e.code); } });
+    addEventListener('keydown', (e) => { const el = e.target as HTMLElement; if (el?.tagName === 'INPUT'||el?.tagName==='SELECT') { if (e.code === 'Escape') el.blur(); return; } if (this.onKey) { e.preventDefault(); this.onKey(e.code); return; } if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) this.onPause(); return; } if (!this.enabled) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Quote', 'Slash', 'Enter'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.down.add(e.code); this.hit.add(e.code); } });
     addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.touchBits = 0; });
     addEventListener('touchstart', () => { this.touchSeen = true; this.active = 'touch'; }, { passive: true });
   }

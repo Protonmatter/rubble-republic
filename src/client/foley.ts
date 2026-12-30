@@ -10,6 +10,7 @@ function mix(synth: number, ...layers: Layer[]): Effect { return { synth, layers
 // Layer loops at different speeds so the same details rarely coincide twice.
 export const beds: Record<string, Layer[]> = {
   jungle: [['jungle', 0.36], ['wind', 0.09, 0.83]],
+  dock:[['wind',.34,.82],['factory',.2,.66],['city',.09,.82]],
   city: [['city', 0.35], ['factory', 0.13, 1.12]],
   desert: [['wind', 0.36, 0.72], ['city', 0.07, 0.64]],
   ice: [['wind', 0.36, 1.14]],
@@ -19,6 +20,10 @@ export const beds: Record<string, Layer[]> = {
 };
 
 const guns: Record<string, Effect> = {
+  coil:mix(.5,['steel',.23,1.73],['rivet',.23,1.86,.022]),
+  grout:mix(.49,['slam',.42,.9],['grit',.34,1.14,.016]),
+  bow:mix(.62,['swish',.37,1.62],['snap',.31,1.57,.02]),
+  spray:mix(.25,['swing',.18,1.83],['swish',.13,1.22,.014]),
   rifle: mix(0.25, ['rivet', 0.62, 0.9], ['crack', 0.35, 0.8, 0.006]),
   nail: mix(0.15, ['rivet', 0.36, 1.3], ['click', 0.16, 1.6, 0.012]),
   zap: mix(0.8, ['rivet', 0.28, 1.75]),

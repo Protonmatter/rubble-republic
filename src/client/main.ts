@@ -1,3 +1,4 @@
+import {narrate} from './narration.ts';
 import type { Job } from '../content/operations.ts';
 import {recentServers} from './recent.ts';
 // Entry point: boot, main loop, session changes, saving.
@@ -111,7 +112,7 @@ const ui = new Ui($('#ui'), {
     challenge:sess?bonus(sess.rb.s.job,sess.rb.s.mission):'', kits:sess?.slots.map(slot=>({slot,id:sess!.rb.s.players[slot].hero,keys:R.labels(slot)}))??[],
     server:lan[0]||address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
 });
-ui.onOpen = (o) => { I.enabled = !o || !!sess?.online; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
+ui.onOpen = (o) => { I.enabled = !o; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
 const pause = () => { if (!sess) return; if (ui.screen) { paused = false; ui.close(); } else { paused = true; ui.open('pause', true); } }; I.onPause = pause; $('#pause').addEventListener('click', pause);
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlockAudio, { passive: true });
 addEventListener('touchstart', () => { fit(); if (sess && !ui.screen) touchEl.classList.add('on'); }, { passive: true });
@@ -176,9 +177,10 @@ function draw(a: number): void {
   const warning=(ui.screen==='title'||(sess&&s.phase==='won'&&!ui.screen))?store.warning:'';
   if(saveWarning.textContent!==warning){saveWarning.textContent=warning;saveWarning.hidden=!warning;}
   const active = sess && (s.phase === 'play' || s.phase === 'hub');
-  soundScene(active ? R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  narrate(s,sess&&save.opt.speech&&!ui.screen?save.opt.sfx:0);
+  soundScene(active ? s.mission>=33?'dock':R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
   if(frame%3===0) ui.animate(frame);
-  R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles;
+  R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles; H.allowFlash=R.budget.flash;
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
   if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, vw:R.vw, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
   else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { const f=save.opt.reduced?0:frame;
