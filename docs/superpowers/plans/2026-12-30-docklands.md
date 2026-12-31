@@ -34,7 +34,7 @@ The implementation is on `codex/docklands-and-beyond`, based on `81acadf`. The D
 | --- | --- | --- |
 | Presentation and feel | Profile migration, visual budgets, animated crew cards, HUD, newspaper, music layers, sounds, cutscene settings | `tests/presentation.test.ts`, `tests/audio.test.ts` and the Chromium audio and view checks |
 | Tools of the Trade | Rollback state, player input, terrain, winch direction, remote blast, quick cover, magnetic scrap, alternate fire, movement, mastery tiers | `tests/foreman.test.ts`, every-hero tests, four-player input stress and rollback checks |
-| Better Together | Protocol 8 relay, two spectator seats, host controls, votes, ready states, reconnect, pings, crew moves, split-view effects budgets | `tests/net.test.ts`, `tools/online.ts`, `tools/soak.ts` and split-camera checks |
+| Better Together | Protocol 9 relay, two spectator seats, host controls, votes, ready states, reconnect, pings, crew moves, split-view effects budgets | `tests/net.test.ts`, `tools/online.ts`, `tools/soak.ts` and split-camera checks |
 | The Docklands | Missions 33–40, seventh hub wing, six hero unlocks, freight, rising water, power relays, escaping the stern, eight enemies, two bosses, ranked contracts | `tests/content.test.ts`, `tests/docklands.test.ts`, offline smoke test and campaign matrix |
 | Built to Break | Plus campaign, ten stackable rules, five crew events, achievements, personal event records and a validated 28 × 12 workshop | `tests/break.test.ts`, save recovery tests and `tools/dock-check.ts` |
 

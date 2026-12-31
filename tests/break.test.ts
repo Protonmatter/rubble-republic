@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { B, cloneState, hashState } from '../src/sim/state.ts';
-import { newGame, applyCmd, startJob, step } from '../src/sim/step.ts';
+import { newGame, applyCmd, loadMission, startJob, step } from '../src/sim/step.ts';
 import { levelFor, operation } from '../src/content/operations.ts';
 import { workshop, blueprint, starter, W, H, party, remix, MOD, PARTIES } from '../src/content/break.ts';
 import { damageTile } from '../src/sim/world.ts';
@@ -59,6 +59,39 @@ test('new game plus remixes enemies and can continue to the next site', () => {
   assert.equal(s.job?.key, 'plus-2-0');
   assert.deepEqual(s.cleared, []);
 });
+
+function escortTicks(mission: number, mode: 'campaign' | 'remix' | 'plus', flags = 0) {
+  const s = newGame(37);
+  applyCmd(s, { c: 'join', slot: 0 });
+  if (mode === 'campaign') loadMission(s, mission);
+  else startJob(s, remix(mission, flags, mode === 'plus'));
+  // Keep the fight active across several waves without changing the boss AI.
+  s.bossOn = true;
+  s.players[0].inv = 2000;
+  const arrivals: number[] = [];
+  for (let i = 0; i < 1350; i++) {
+    const timer = s.timer, firstNewId = s.nid;
+    step(s, [0]);
+    for (const e of s.ents) if (e.id >= firstNewId && e.k === 'skimmer') arrivals.push(timer);
+  }
+  assert.ok(s.timer > 1260);
+  return arrivals;
+}
+
+test('NG+ Auditor keeps the first escort and skips every other reinforcement wave', () => {
+  assert.deepEqual(escortTicks(16, 'plus'), [220, 740, 1260]);
+  assert.deepEqual(escortTicks(16, 'plus', MOD.giant), [220, 740, 1260]);
+});
+test('campaign and ordinary remix Auditor fights stay free of NG+ escorts', () => {
+  assert.deepEqual(escortTicks(16, 'campaign'), []);
+  assert.deepEqual(escortTicks(16, 'remix'), []);
+});
+test('NG+ bosses on either side of the Auditor keep their full reinforcement schedule', () => {
+  for (const mission of [11, 21]) {
+    assert.deepEqual(escortTicks(mission, 'plus'), [220, 480, 740, 1000, 1260]);
+  }
+});
+
 test('five party events are deterministic in two-seat play with independent keys', () => {
   const keys = new Set<string>();
   for (const id of PARTIES) {

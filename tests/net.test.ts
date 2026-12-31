@@ -77,7 +77,7 @@ test('the previous client receives a clear version mismatch before opening a roo
  try{
   await new Promise<void>((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)});
   const reply=new Promise<string>(resolve=>ws.once('message',raw=>resolve(raw.toString())));
-  ws.send(JSON.stringify({t:'create',v:6,name:'Guest',room:'Testing',tick:0}));
+  ws.send(JSON.stringify({t:'create',v:8,name:'Guest',room:'Testing',tick:0}));
   assert.deepEqual(JSON.parse(await reply),{t:'err',m:'Version mismatch. Update the game.'});
  }finally{ws.terminate();await srv.close();}
 });

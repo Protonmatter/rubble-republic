@@ -26,8 +26,12 @@ export function stepBoss(s: State, e: Enemy, d: EnemyDef, p: Player): void {
   const ph = bossPhase(e, d), list = d.attacks![ph], act = list[e.st % list.length];
   if (e.burst !== ph) { e.burst = ph; e.st = 0; e.a = 0; e.t = 50; e.vx = 0; emit(s, 'phase', e.x, e.y - d.h / 2, { k: e.k, n: ph }); return; }
   const dx = p.x - e.x, dir = sign(dx) || 1, ground = d.move === 'ground', fast = 1 + ph * 0.25;
-  if(s.job?.mode==='plus'&&s.timer%260===220 && s.ents.length<18){
-    const guard=spawnEnemy(s,'skimmer',e.x,e.y-d.h,dir);guard.al=90;emit(s,'tele',guard.x,guard.y);
+  // Keep the opening check at tick 220, then give the Auditor twice the gap between escorts.
+  const escortInterval = s.mission === 16 ? 520 : 260;
+  if (s.job?.mode === 'plus' && s.timer % escortInterval === 220 && s.ents.length < 18) {
+    const guard = spawnEnemy(s, 'skimmer', e.x, e.y - d.h, dir);
+    guard.al = 90;
+    emit(s, 'tele', guard.x, guard.y);
   }
   e.t--;
   if (e.a !== 2 || !(act === 'charge' || act === 'burrow')) e.face = dir;

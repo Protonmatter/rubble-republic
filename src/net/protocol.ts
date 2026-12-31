@@ -1,6 +1,6 @@
 // Wire format shared by client and server. See RR-0002.
 import type { Cmd } from '../sim/step.ts';
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 export const IDLE_MS = 9000, IDLE_SWEEP_MS = 2000;
 /** How long a dropped guest keeps trying. The relay frees one stale seat per sweep, so a full crew needs about 15 seconds. */
 export const RECOVERY_MS = 30000;
