@@ -96,7 +96,8 @@ export function railway(id: number) {
       freight(61, 70, 79).barrels([64, 82], 24).foe('guard', 73, 24);
       b.cp(91, 24)
         .house(94, 24, 13, 3, { foe: ['shield', 'guard', 'lobber'] })
-        .columns([110, 114, 118], 24, 10)
+        // Leave the hook at column 120 and the full width of its load clear.
+        .columns([109, 113, 117], 24, 10)
         .foe('guard', 116, 24)
         .crane(123, 24, 13, -3, 8)
         .foe('temp', 120, 24);

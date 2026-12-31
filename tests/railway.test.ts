@@ -2,10 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { railway } from '../src/content/railway.ts';
 import { remix } from '../src/content/break.ts';
-import { newGame, startJob, step } from '../src/sim/step.ts';
+import { applyCmd, loadMission, newGame, startJob, step } from '../src/sim/step.ts';
 import { botInput, newBot } from '../src/bot/bot.ts';
 import { HEROES } from '../src/content/heroes.ts';
 import { MATS, T } from '../src/sim/tiles.ts';
+import { B, type Prop, type State } from '../src/sim/state.ts';
+import { contractStatus, progressLabel } from '../src/content/contracts.ts';
+import { damageTile } from '../src/sim/world.ts';
 
 const SURFACE = 24;
 const TRENCH_FLOOR = 31;
@@ -56,4 +59,69 @@ test('a teammate stuck on debris still notices when its passenger rides a train'
   startJob(s, remix(45, 0, true));
   while (s.tick < 9000 && s.phase !== 'won') step(s, [botInput(s, 0, mem), 0, 0, 0]);
   assert.equal(s.phase, 'won');
+});
+
+function railwayRun(id: number) {
+  const s = newGame(1, { diff: 1, lock: true, lives: 3 });
+  applyCmd(s, { c: 'join', slot: 0 });
+  loadMission(s, id);
+  s.players[0].inv = 9999;
+  return s;
+}
+
+// Follow the actual captive for the duration of the interaction, even on a moving carriage.
+function freeWorker(s: State, worker: Prop) {
+  for (let i = 0; i < 18 && worker.hp > 0; i++) {
+    Object.assign(s.players[0], { x: worker.x, y: worker.y, vx: 0, vy: 0, plat: 0 });
+    step(s, [0]);
+  }
+  assert.ok(s.rescuedIds.includes(worker.id));
+}
+
+test('42 awards the span bonus only for the signal operator rescued before release', () => {
+  for (const rescueOperator of [false, true]) {
+    const s = railwayRun(42);
+    const operator = s.props.find(o => o.k === 'cap' && o.x === 12 * 16 + 8)!;
+    const worker = s.props.find(o => o.k === 'cap' && o.y === TRENCH_FLOOR * 16)!;
+    freeWorker(s, rescueOperator ? operator : worker);
+    assert.equal(s.saved, 1);
+    assert.equal(s.route, 0);
+    Object.assign(s.players[0], { x: 17 * 16 + 8, y: SURFACE * 16, face: -1, vx: 0, vy: 0 });
+    step(s, [0]);
+    step(s, [B.TAUNT | B.SPEC]);
+    step(s, [0]);
+    assert.equal(s.route, 2);
+    assert.equal(s.contract, rescueOperator);
+    if (!rescueOperator) {
+      freeWorker(s, operator);
+      assert.equal(s.contract, false, 'too late for the bonus');
+    }
+  }
+});
+
+test('45 counts only train passengers toward the whole-shift bonus and progress label', () => {
+  const s = railwayRun(45);
+  const passengers = s.props.filter(o => o.k === 'cap' && o.s === 'vip');
+  freeWorker(s, s.props.find(o => o.k === 'cap' && o.y === TRENCH_FLOOR * 16)!);
+  for (const q of passengers.slice(0, 2)) freeWorker(s, q);
+  assert.equal(s.saved, 3);
+  assert.equal(s.done, 2);
+  assert.equal(s.goalDone, false);
+  assert.equal(contractStatus(s), 'BONUS');
+  assert.equal(progressLabel(s).trim(), '2/3');
+  freeWorker(s, passengers[2]);
+  assert.equal(s.saved, 4);
+  assert.equal(s.goalDone, true);
+  assert.equal(contractStatus(s), 'DONE');
+});
+
+test('42 cutting the final crane arm drops the load clear of the brick columns', () => {
+  const s = railwayRun(42);
+  const load = s.props.find(o => o.k === 'load')!;
+  const hook = Math.floor(load.x / 16);
+  assert.equal(s.t[11 * s.W + hook], T.GRATE);
+  damageTile(s, hook, 11, 99, 'crush', 0);
+  for (let i = 0; i < 50 && load.hp > 0; i++) step(s, [0]);
+  assert.ok(load.on, 'cutting the arm must release the rope');
+  assert.ok(load.y >= SURFACE * 16 - 2, 'the crate must reach the floor');
 });

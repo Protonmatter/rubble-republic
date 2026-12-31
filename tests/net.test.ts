@@ -266,7 +266,7 @@ test('incompatible railway builds cannot occupy a player or spectator seat', asy
     })));
     const { code } = await request(host, { t: 'create', v: PROTOCOL, name: 'Host', room: 'Rail', tick: 0 });
     assert.ok(code);
-    for (const v of [10]) {
+    for (const v of [10, 11]) {
       for (const watch of [false, true]) {
         const response = await request(guest, { t: 'join', code, v, watch, name: 'Preview' });
         assert.equal(response.t, 'err');
