@@ -1,3 +1,4 @@
+import {stepGear} from '../sim/specialists.ts';
 import {stepSpan,drill} from '../content/drills.ts';
 import { remix,party,type Party } from '../content/break.ts';
 import { stepEvent } from './party.ts';
@@ -206,6 +207,7 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
   if (s.slow > 0) s.slow--;
   stepPlats(s);
   for (const p of s.players) if (p.on) { if (p.work > 0) p.work--; stepPlayer(s, p, inputs[p.slot] | 0); }
+  stepGear(s);
   stepEnemies(s);
   stepShots(s);
   stepProps(s);

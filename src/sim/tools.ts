@@ -1,3 +1,4 @@
+import {materialShot} from '../sim/specialists.ts';
 import { B, emit, type Player, type State } from './state.ts';
 import { TS } from './math.ts';
 import { T, MATS } from './tiles.ts';
@@ -161,7 +162,7 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
       v = SHOTS[w.shot].spd;
     const aim = (inp & B.U ? -1 : inp & B.D ? 1 : 0) * v * 0.65;
     const focus = (w.count ?? 1) > 1 || w.rate >= 16;
-    for (const d of focus ? [0] : [-0.16, 0, 0.16])
+    if(!materialShot(s,p,id,true))for (const d of focus ? [0] : [-0.16, 0, 0.16])
       shoot(s, w.shot, p.x, p.y - 8, v * p.face, aim + d * v, p.slot, focus ? 2 : 1);
     p.cool = Math.max(18, w.rate * 2) - (rank >= 2 ? 3 : 0);
     p.shotT = 6;

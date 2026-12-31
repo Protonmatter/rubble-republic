@@ -167,6 +167,11 @@ export class Ui {
       case 'turn':
         if (collected(s,v)) {this.printId=v;this.draw();}
         return;
+      case 'variation': {
+        const id=this.previewHero;if(!(s.book.mastery[id]>=3))return;
+        const choices=new Set(s.book.variations);if(!choices.delete(id))choices.add(id);
+        s.book.variations=[...choices];h.persist();return this.draw()
+      }
       case 'uniform': {
         const id=this.previewHero;
         if (!HERO[id]||!collected(s,id)||!(s.book.mastery[id]>=UNIFORM_CLEARS)) return;

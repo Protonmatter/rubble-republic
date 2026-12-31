@@ -1,3 +1,4 @@
+import {specialist,materialShot} from '../sim/specialists.ts';
 import { work,reserve,magnet,concrete } from './tools.ts';
 import { enemyScale } from '../content/break.ts';
 import { gameplayTick } from './state.ts';
@@ -27,7 +28,7 @@ export function newPlayer(slot: number): Player {
 }
 
 const footing = (s: State, x: number, y: number): boolean => solidPx(s, x, y) || tileAt(s, Math.floor(x / TS), Math.floor(y / TS)) === T.PLANK;
-export function setHero(p: Player, hero: string): void { p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; p.flip = 0; }
+export function setHero(p: Player, hero: string): void { p.secondRush=0;p.tag=0;p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; p.flip = 0; }
 
 export function pickHero(s: State, p: Player): string {
   if (s.job?.hero) return s.job.hero;
@@ -70,6 +71,7 @@ export function bufferActions(p: Player, inp: number): void {
 }
 
 export function stepPlayer(s: State, p: Player, inp: number): void {
+  if(p.secondRush&&--p.secondRush===0&&p.alive){p.rush=65;p.inv=Math.max(20,p.inv)}
   const pending = p.pending;
   let press = (inp & ~p.prev) | (pending & ACTIONS);
   p.pending = 0;
@@ -239,7 +241,7 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
 function fire(s: State, p: Player, W: (typeof WEAPONS)[string]): void {
   const d = SHOTS[W.shot], boost = p.over > 0 || p.rush > 0;
   const y = p.y - (p.mech > 0 ? 17 : 7), x = p.x + p.face * (p.mech > 0 ? 12 : 7);
-  for (let i = 0; i < (W.count ?? 1); i++) {
+  if(!materialShot(s,p,p.gun||HERO[p.hero].weapon,false))for (let i = 0; i < (W.count ?? 1); i++) {
     const sp = (rnd(s) - 0.5) * (W.spread ?? 0) * 2;
     shoot(s, W.shot, x, y, p.face * d.spd * (W.count && W.count > 2 ? 0.8 + rnd(s) * 0.35 : 1), sp + (W.lift ?? 0), p.slot, p.over > 0 ? 2 : 1);
   }
@@ -331,10 +333,12 @@ function melee(s: State, p: Player): void {
 /** Long melees need a clear line. */
 const solidFree = (s: State, p: Player, e: Enemy): boolean => { for (let x = 10; x < Math.abs(e.x - p.x); x += 10) if (solidPx(s, p.x + p.face * x, p.y - 8)) return false; return true; };
 
-function special(s: State, p: Player, inp: number, spec=HERO[p.hero].spec): void {
+function special(s: State, p: Player, inp: number, override?:string): void {
   const h = HERO[p.hero];
   if (p.spec <= 0) { emit(s, 'nope', p.x, p.y - 20); return; }
   const x = p.x + p.face * 6, y = p.y - 9, up = !!(inp & B.U), f = p.face, own = p.slot;
+  if(!override&&s.job?.mode!=='weekly'&&inp&B.VARIANT&&((inp>>10)&7)>=3){specialist(s,p);p.spec--;return}
+  const spec=override??h.spec;
   const toss = (k: string, vx: number, vy: number) => shoot(s, k, x, y, f * vx + p.vx * 0.4, up ? vy - 2.2 : vy, own);
   switch (spec) {
     case 'polarity': magnet(s,p,true); break;

@@ -22,6 +22,10 @@ export const hasSprite = (n: string): boolean => n in idx;
 type Ctx = CanvasRenderingContext2D;
 /** Draws a sprite with its top left at x, y. */
 export function spr(c: Ctx, n: string, x: number, y: number, flip = false): void {
+  if(n==='w/seam'||n==='w/foam'||n==='w/flare'){
+    const base=n==='w/seam'?'buzz':n==='w/foam'?'frost':'well';
+    spr(c,'w/'+base,x,y,flip);c.save();c.fillStyle=n==='w/seam'?'#fc6':n==='w/foam'?'#69efdb':'#ff6960';c.fillRect(x+8,y+4,9,3);c.restore();return
+  }
   const r = idx[n]; if (!r) return;
   if (!flip) { c.drawImage(atlas, r[0], r[1], r[2], r[3], Math.round(x), Math.round(y), r[2], r[3]); return; }
   c.save(); c.translate(Math.round(x) + r[2], Math.round(y)); c.scale(-1, 1); c.drawImage(atlas, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); c.restore();

@@ -23,7 +23,7 @@ export interface Book {
   runs: Record<string, RecordLine>;
   mastery: Record<string, number>;
   badge: boolean;
-  uniforms?: string[];
+  variations?:string[];uniforms?: string[];
 }
 export function bookFrom(raw: unknown): Book {
   const data = raw as Partial<Book> | null,
@@ -31,6 +31,7 @@ export function bookFrom(raw: unknown): Book {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   for (const [id, n] of Object.entries(data?.mastery ?? {}))
     if (Object.hasOwn(HERO, id) && count(n)) book.mastery[id] = n;
+  if(Array.isArray(data?.variations))book.variations=Object.keys(book.mastery).filter(id=>book.mastery[id]>=3&&data.variations!.includes(id));
   if (Array.isArray(data?.uniforms)) {
     const unlocked = Object.keys(book.mastery).filter(id =>
       book.mastery[id] >= UNIFORM_CLEARS && data.uniforms!.includes(id));

@@ -40,6 +40,7 @@ export function nearest(s: State, x: number, y: number): Player | undefined {
 
 export function stepEnemies(s: State): void {
   const react = s.rules.diff === 0 ? 1.5 : s.rules.diff === 2 ? 0.7 : 1;
+  const fields=s.props.filter(o=>o.hp>0&&['pocket','flare','decoy'].includes(o.k));
   const slow = s.slow > 0 && gameplayTick(s) % 3 !== 0;
   for (const e of s.ents) {
     if (e.hp <= 0) continue;
@@ -57,7 +58,11 @@ export function stepEnemies(s: State): void {
       e.vx = e.vy = e.stun = e.froz = e.burn = e.plat = 0;
       e.by = -1;
     }
-    const p = nearest(s, e.x, e.y);
+    if(e.visible)e.visible--;
+    let p = nearest(s, e.x, e.y);
+    const field=!d.boss&&!e.mark&&fields.find(o=>Math.hypot(e.x-o.x,e.y-o.y)<(o.k==='pocket'?110:162));
+    if(field&&field.k==='pocket'){if(s.tick%3)continue}
+    else if(field&&p)p={...p,x:field.x,y:field.y,cloak:0};
     const wake = d.boss ? s.bossOn : !!p && Math.abs(p.x - e.x) < 440 && Math.abs(p.y - e.y) < 300;
     if (!wake && (e.ground || d.fly || d.ai === 'nest')) continue;
     if (slow) continue;

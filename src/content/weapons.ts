@@ -66,6 +66,9 @@ export const WEAPONS: Record<string, WeaponDef> = {
   rail: { name: 'Survey Railgun', shot: 'rail', rate: 38, recoil: 1.6, sfx: 'rail' },
   beam: { name: 'Polish Laser', shot: 'beam', rate: 3, sfx: 'beam' },
   bean: { name: 'Twin Bean SMGs', shot: 'bean', rate: 4, count: 2, spread: 0.9, sfx: 'smg' },
+  seam:{name:'Seam Saw',shot:'saw',rate:26,ammo:10,sfx:'saw'},
+  foam:{name:'Foam Cannon',shot:'frost',rate:24,ammo:8,sfx:'frost'},
+  flare:{name:'Signal Flare',shot:'flame',rate:35,ammo:6,sfx:'flame'},
   // Crate weapons: they replace the primary until the ammo runs out.
   flame: { name: 'Flamethrower', shot: 'flame', rate: 2, spread: 0.7, ammo: 160, sfx: 'flame' },
   chain: { name: 'Chain Gun', shot: 'slug', rate: 3, spread: 0.6, recoil: 0.1, ammo: 140, sfx: 'nail' },

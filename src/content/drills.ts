@@ -26,7 +26,7 @@ export function training(job:Job){
   b.cap(15,24).cap(40,24).tower(26,24,6).sign(7,'Stand beside a worker to rescue. Jump + belt donates a life.',24);
  }else{
   b.sign(7,'Try your special. Retry to restock.',24).prop('stand',12,24,{s:'mags'});
-  for(let i=0;i<3;i++)b.crate(16+i*11,['saw','foam','flare'][i],24).foe('guard',23+i*11,24)
+  for(let i=0;i<3;i++)b.crate(16+i*11,['seam','foam','flare'][i],24).foe('guard',23+i*11,24)
  }
  return b
 }

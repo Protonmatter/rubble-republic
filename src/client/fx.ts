@@ -126,6 +126,7 @@ export class Fx {
       case 'cp': this.say(e.x, e.y - 20, 'CHECKPOINT', '#ff9d2e'); break;
       case 'key': this.say(e.x, e.y - 10, 'KEYCARD', '#3fd6c0'); break;
       case 'guardbreak': this.say(e.x, e.y - 12, 'GUARD BROKEN', '#6fe3ff'); break;
+      case 'variant':this.say(e.x,e.y-10,String(e.s),'#9effda');break;
       case 'planted': this.say(e.x, e.y - 20, 'CHARGE SET', '#ff9d2e'); this.kick(5, d); break;
       case 'heal': this.say(e.x, e.y, '+', '#46c46a'); break;
       case 'taunt': { const h = HEROES.find((q) => q.id === e.h); if (h) this.say(e.x, e.y, h.quote, '#fff3e0'); break; }

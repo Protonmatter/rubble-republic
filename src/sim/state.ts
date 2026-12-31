@@ -18,10 +18,10 @@ export interface Player extends Body {
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
   baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
-  callAim?:number;tap?:number; order?:number; falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
+  callAim?:number;tap?:number; order?:number; tag?:number;secondRush?:number;falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
-  wave?: boolean;
+  visible?:number;wave?: boolean;
   id: number; k: string; hp: number; max: number; face: number; al: number; lost: number; cool: number; burst: number; t: number; st: number;
   froz: number; stun: number; burn: number; cloak: boolean; down: number; a: number; b: number; hurt: number; src: number;
   /** Panic ticks and direction, ticks left in the air after a throw, who threw it, and the carrier's slot plus one. */
@@ -31,12 +31,12 @@ export interface Enemy extends Body {
   /** Practice dummies return to the range after a throw. */
   rackX?: number; rackY?: number;
 }
-export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
+export interface Shot {linear?:boolean; id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }
 /** by is the player who set something off, for contracts. It is apart from own, which decides who a blast can hurt. */
 export interface Prop {
   // Tile index of the foot of a crane. A pending cut lasts until the stability pass.
-  mastBase?: number; cutBy?: number;
+  visible?:number;towX?:number;mastBase?: number; cutBy?: number;
   crewTnt?: boolean; by?: number; id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
 /** cells is a flat, immutable list: x, y, tile, hp, ... */
 export interface Group {

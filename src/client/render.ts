@@ -176,6 +176,8 @@ export class Renderer {
     this.chaser(s, ox, oy, f);
     if (s.mods.dark) this.night(s, ox, oy); else if (!this.low) this.lights(s, ox, oy);
     if(this.budget.weather)this.weather(s, f);
+    for(const o of s.props)if(o.visible)text(c,o.k.toUpperCase(),o.x-ox,o.y-oy-36,'#81ffda',1,.5);
+    for(const e of s.ents)if(e.visible){c.strokeStyle='#72f5da';c.strokeRect(e.x-ox-11,e.y-oy-25,22,25)}
     this.beyond(s, slots, ox, oy, f, !!focus);
     if (this.budget.flash && this.fx.flash > 0.03) { c.fillStyle = `rgba(255,250,230,${this.fx.flash})`; c.fillRect(0, 0, this.vw, this.vh); }
     if (s.slow > 0) { c.fillStyle = 'rgba(80,140,255,0.10)'; c.fillRect(0, 0, this.vw, this.vh); }
@@ -418,6 +420,11 @@ export class Renderer {
         const at = this.fallen.get(o.id) ?? this.frame; this.fallen.set(o.id, at); const k = Math.min(1, (this.frame - at) / 34), dir = o.s === 'L' ? -1 : 1, n = 'o/spire/0';
         sprFeet(c, n, X, Y + 1, false, 1, 1, dir * k * k * 1.55); if (k < 1 && f % 2) this.fx.puff(o.x + dir * k * 60, o.y - 60 * (1 - k), 2, 1.4); break;
       } put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
+      case 'tow':case 'foam':case 'decoy':case 'flare':case 'pocket':{
+        c.fillStyle=o.k==='flare'?'#ff9449':'#82f3d3';c.fillRect(X-28,Y,56,4);
+        if(o.k==='pocket'){c.strokeStyle='#86f6de';c.beginPath();c.arc(X,Y,110,0,7);c.stroke()}
+        if(o.k==='decoy')sprTint(c,'h/whisper/0','#62fff1',X-16,Y-32,false,.65);
+        text(c,o.k.toUpperCase()+' '+Math.ceil(o.t/60),X,Y-14,'#ffdfa0',1,.5);break}
       case 'counterweight': if(!o.on){c.fillStyle='#ffc441';c.fillRect(X-9,Y-33,18,28);text(c,'WINCH',X,Y-47,'#ffe14a',1,.5)}break;
       case 'span':if(!s.route){c.fillStyle='#ffd547';for(let i=0;i<3;i++)c.fillRect(X-7,Y-4-i*5,14,2);text(c,'CUT >',X,Y-30,'#ffe14a',1,.5)}break;
       case 'brace':c.strokeStyle='#6edfd1';c.strokeRect(X-9,Y-9,18,18);text(c,'HOLD '+Math.ceil(o.t/60),X,Y-22,'#81ffdc',1,.5);break;
@@ -472,6 +479,7 @@ export class Renderer {
     const hole = (x: number, y: number, r: number) => d.drawImage(this.glow, x - r, y - r, r * 2, r * 2);
     for (const p of s.players) if (p.on && p.alive) { hole(p.x - ox, p.y - oy - 8, p.hero==="inspector"?178:92); hole(p.x - ox + p.face * 70, p.y - oy - 8, 80); hole(p.x - ox + p.face * 130, p.y - oy - 8, 70); } for (const o of s.props) if (['cp', 'spire', 'ship', 'cap', 'crate'].includes(o.k)) hole(o.x - ox, o.y - oy - 20, o.k === 'crate' ? 34 : 64); else if (o.k === 'train' && o.on) { hole(o.x - ox, o.y - oy - 20, 170); hole(o.x + Math.sign(o.vx) * 190 - ox, o.y - oy - 20, 130); }
     for (const [x, y, r] of this.spots(s, ox, oy)) hole(x, y, r * 1.3); for (const e of s.ents) if (e.al > 0 || e.k === 'turret') hole(e.x - ox, e.y - oy - 9, 30);
+    for(const o of s.props)if(o.k==='flare'){d.fillStyle='#fff';d.beginPath();d.arc(o.x-ox,o.y-oy,121,0,7);d.fill()}
     this.c.drawImage(this.dark, 0, 0); this.lights(s, ox, oy);
   }
   private weather(s: State, f: number): void {

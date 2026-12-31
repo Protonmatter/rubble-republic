@@ -42,3 +42,22 @@ test('training is resettable, and a broken span leaves a route home',()=>{
  damageTile(s,20,23,99,'crush',0); step(s,[0]);assert.equal(s.route,1);
  applyCmd(s,{c:'retry'});assert.equal(s.route,0);assert.equal(s.wipes,0)
 });
+
+import {HEROES} from '../src/content/heroes.ts';
+import {setHero} from '../src/sim/players.ts';
+import {bookFrom} from '../src/client/progress.ts';
+test('every hero has a rank III variation with a single cost and deterministic snapshots',()=>{
+ for(const h of HEROES){
+  const s=arena(),p=s.players[0];setHero(p,h.id);p.spec=3;
+  step(s,[B.SPEC|B.VARIANT|(3<<10)]);assert.equal(p.spec,2,h.id);assert.ok(s.ev.some(e=>e.e==='variant'),h.id);
+  assert.equal(hashState(s),hashState(unpackState(packState(s))))
+ }
+});
+test('Seam Saw respects material boundaries, spends ammo and restores the starter',()=>{
+ const s=arena(),p=s.players[0];p.gun='seam';p.ammo=1;
+ for(let x=8;x<14;x++)set(s,x,24,x===11?T.STEEL:T.BRICK);
+ stepPlayer(s,p,B.FIRE);assert.equal(s.t[969],0);assert.equal(s.t[971],T.STEEL);assert.equal(s.t[972],T.BRICK);assert.equal(p.gun,'')
+});
+test('mastery choices migrate only when unlocked',()=>{
+ const a=bookFrom({mastery:{mags:3,ton:1},variations:['mags','ton']} as any);assert.deepEqual(a.variations,['mags'])
+});

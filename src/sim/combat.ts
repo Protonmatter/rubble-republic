@@ -164,7 +164,7 @@ export function stepShots(s: State): void {
       if (d.g) q.vy = Math.min(q.vy + d.g * s.mods.grav, 8);
       if (d.drag) { q.vx *= d.drag; q.vy *= d.drag; }
       if (s.mods.wind && d.g) q.vx += s.mods.wind * 0.02;
-      if (d.homing) steer(s, q, d.homing, d.spd);
+      if (d.homing&&!q.linear) steer(s, q, d.homing, d.spd);
       const n = Math.ceil(Math.max(Math.abs(q.vx), Math.abs(q.vy)) / 6) || 1;
       for (let i = 0; i < n && !dead && !q.stuck; i++) {
         const ox = q.x, oy = q.y;
