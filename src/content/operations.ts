@@ -1,16 +1,17 @@
 import {training} from '../content/drills.ts';
-import { customLevel, altered, eventLevel, type Party } from '../content/break.ts';
+import {circuits,rescueRoute,rounds,eveningKey,shockKey} from './series.ts';
+import { party,customLevel, altered, eventLevel, type Party } from '../content/break.ts';
 import { Builder } from '../sim/builder.ts';
 import { T } from '../sim/tiles.ts';
 import { LEVELS } from './missions.ts';
 import { META, contractName } from './campaign.ts';
 
-export const RUSH = [6, 11, 16, 21, 26, 30, 31, 32];
+export {RUSH} from './series.ts';
 export const MODES = ['weekly', 'survival', 'rush', 'dock', 'dig', 'yard'] as const;
 export type Mode = (typeof MODES)[number];
 export interface Job {
   mode: Mode|'remix'|'plus'|'party'|'studio'|'practice';
-  flags?:number;
+  flags?:number; practicePhase?:number; lane?:number;
   party?:Party;
   key: string;
   name: string;
@@ -49,6 +50,7 @@ export function operation(mode: Mode, utc: number, grid?: string): Job {
   };
 }
 export function bonus(job: Job | null, id: number): string {
+  if(job?.key.startsWith('practice-'))return 'Practice only';
   if(job?.mode==='practice'||job?.mode==='studio')return 'Practice only';
   if(job?.party||job?.flags!==undefined)return 'Finish without retrying';
   if (job?.mode === 'dock') return 'Rescue both before collapse';
@@ -61,7 +63,8 @@ export function levelFor(id: number, job: Job | null): Builder {
   if (!job) return LEVELS[id]();
   if(job.mode==='practice')return training(job);
   if(job.mode==='plus'||job.mode==='remix')return altered(id,job);
-  if(job.party)return eventLevel(job.party);
+  if(job.key===shockKey)return rescueSite(id);
+  if(job.party)return eventLevel(job.party,job.lane);
   if(job.mode==='studio')return customLevel(job.grid);
   if (job.mode === 'dock') {
     const b = new Builder(84, 36, job.seed);
@@ -125,4 +128,55 @@ export function levelFor(id: number, job: Job | null): Builder {
       b.wave(74 + 6 * i, ['jet', 'hound', 'shield', 'bomber'][i % 4], 3, i % 2 ? 18 : 101, i % 4 === 0 ? 14 : 32);
   }
   return b;
+}
+
+export function circuit(id:keyof typeof circuits):Job{
+ const c=circuits[id];
+ return {...operation('rush',0),name:c.name+' circuit',brief:c.sites.length+' encounters. Board after each fight.',key:c.key,mission:c.sites[0]}
+}
+export function rehearse(mission:number,phase:number):Job{
+ return {...operation('rush',0),key:'practice-boss-'+mission+'-'+phase,mission,practicePhase:phase,
+  name:'Phase '+(phase+1)+' rehearsal',brief:'Practice only. Retry to reset the phase.'}
+}
+export function evening(index=0,lane=0):Job{
+ const event=party(rounds[index]);
+ return {...event,name:'Round '+(index+1)+' / '+event.name,key:eveningKey,lane}
+}
+export function portWeek(utc:number,practice=false):Job{
+ const week=operation('weekly',utc),pool=[33,34,35,37,38,39];
+ const mission=pool[week.seed%pool.length];
+ if(!LEVELS[mission])return practice?{...week,key:'practice-'+week.key}:week;
+ return {...week,mission,name:'Port week / '+META[mission].name,brief:META[mission].brief,
+   key:(practice?'practice-':'')+'port-'+week.key.replace('-v2','-v3')}
+}
+export function aftershocks():Job{
+ return {...operation('rush',0),name:'Aftershocks',mission:rescueRoute[0],key:shockKey,brief:'Find the radio crew in the quarry, cable line and flooded port.'}
+}
+function rescueSite(id:number){
+ const b=new Builder(94,36,750+id);
+ b.rect(0,26,94,10,T.BEDROCK).begin(4,26).end(88,26).cp(46,26);
+ b.goal='rescue';b.need=3;
+ const rescue=(x:number,y=26)=>b.prop('cap',x,y,{s:'vip'});
+ if(id===2){
+  b.sign(7,'Radio 1 / Roof fell in. Cut through the quarry!',26).crate(10,'seam',26);
+  for(const x of [14,36,63])b.rect(x,19,4,7,T.BRICK).set(x,24,T.TNT).foe('miner',x+12,26);
+  rescue(22);rescue(53);rescue(75)
+ }else if(id===19){
+  b.mods.ice=true;b.mods.dark=true;b.mods.weather='snow';
+  b.sign(7,'Radio 2 / Power is out. Look above the cable.',26).crate(10,'flare',26);
+  for(const x of [19,40,65]){
+   b.plank(x,20,9).ladder(x,20,25).plat(x+3,24,4,x+3,20,1,'rail').foe('skier',x+12,26);
+   rescue(x+6,20)
+  }
+  b.plank(82,20,10).ladder(83,20,25).end(88,20)
+ }else{
+  b.mods.weather='rain';
+  b.sign(6,'Radio 3 / Docks flooded. Take the high walk!',26).crate(10,'foam',26);
+  for(const x of [16,39,62]){
+   b.rect(x,25,5,1,T.ACID).plank(x-1,21,8).ladder(x-1,21,25).foe('rigger',x+14,26);
+   rescue(x+9)
+  }
+  b.plank(82,19,10).ladder(82,19,25).end(88,19);
+ }
+ return b
 }

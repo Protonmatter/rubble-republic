@@ -17,7 +17,8 @@ import { play, previewSound } from './audio.ts';
 import { HERO } from '../content/heroes.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
-import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
+import { circuits } from '../content/series.ts';
+import { rehearse,portWeek,circuit,aftershocks,evening,operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
 import { workers, clock, recordKey } from './progress.ts';
 import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS, setPiece } from '../content/campaign.ts';
 import { PROTOCOL,type RoomInfo } from '../net/protocol.ts';
@@ -68,6 +69,7 @@ export class Ui {
   animate(frame:number) {
     if(this.screen==='lobby'&&frame%18===0){
       const room=this.h.room();
+      if(room?.rb.s.phase!=='hub'&&this.root.querySelector('#vote-kit'))return this.h.resume();
       if(room&&this.roomView!==room.slot+room.blueprint+room.rb.s.phase)return this.draw();
       const node=this.root.querySelector('#crew-status'), markup=this.crewStatus();
       // The browser normalizes quoted names when reading back innerHTML.
@@ -76,7 +78,7 @@ export class Ui {
         node.innerHTML = markup;
         paintSprites(node);
       }
-      if(this.h.room()?.rb.s.phase!=='hub'&&this.root.querySelector('#vote-kit'))this.h.resume();
+
     }
     if(this.screen==='title') {
       const cv=this.root.querySelector<HTMLCanvasElement>('#runner');
@@ -98,6 +100,7 @@ export class Ui {
   private redo: string[] = [];
   private draft!: Save['rules'];
   private studio=new Studio();
+  checkedSite(grid:string){this.studio.confirm(grid)}
   private mix=0;
   private site=1;
   private brush=1; private region=-1;
@@ -131,6 +134,7 @@ export class Ui {
         void this.studio.read(input.files[0]).then(()=>{if(this.screen==='studio'){this.draw();this.say('Site imported. Undo restores the previous design.');}}).catch(e=>this.say(e.message));
         input.value='';
       }
+      if(input.id==='studio-slot'){this.studio.selected=Number(input.value);this.draw()}
       if(input.id==='mix-site'){this.site=Number(input.value);this.draw();}
       if(input.id==='restore-file') void this.readFile(input);
     });
@@ -241,7 +245,27 @@ export class Ui {
       case 'drill':return h.play(drill(Number(v),s.hero));
       case 'deploy': return h.play(Number(v));
       case 'material':this.studio.brush=v;return this.draw();
-      case 'tile':this.msg='';this.studio.paint(Number(v));return this.draw();
+      case 'slot-save':this.studio.storeSlot(this.studio.selected,this.val('studio-label'));return this.draw();
+      case 'slot-load':this.studio.openSlot(this.studio.selected);return this.draw();
+      case 'slot-copy':try{this.studio.duplicate(this.studio.selected);return this.draw()}catch(e){return this.say((e as Error).message)}
+      case 'site-restore':this.studio.restore();return this.draw();
+      case 'test-here':this.studio.picking=!this.studio.picking;return this.draw();
+      case 'tile':
+        if(this.studio.picking){
+          try{
+            const job=workshop(this.studio.testAt(Number(v)));
+            this.studio.picking=false;return h.play({...job,key:'practice-here'})
+          }catch(e){return this.say((e as Error).message)}
+        }
+        this.msg='';this.studio.paint(Number(v));return this.draw();
+      case 'rehearse':{
+        const [id,phase]=v.split('/').map(Number);
+        return h.play(rehearse(id,phase))
+      }
+      case 'evening':return h.play(evening());
+      case 'circuit':return h.play(circuit(v as keyof typeof circuits));
+      case 'shock':return h.play(aftershocks());
+      case 'port-job':return h.play(portWeek(Date.now(),v==='practice'));
       case 'site-undo':this.studio.undo(v!=='redo');return this.draw();
       case 'starter':this.studio.set(starter());return this.draw();
       case 'test-site':
@@ -367,7 +391,7 @@ export class Ui {
     const lines=this.h.save.book.runs;
     const current=[false,true].map(ai=>{
       const line=lines[recordKey(id,diff,ai)];
-      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved'+(line.high===undefined?'':' / Best '+line.high):'';
+      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+(line.clean?' / Clean '+clock(line.clean):'')+' / '+line.rescued+' saved'+(line.high===undefined?'':' / Best '+line.high):'';
     }).filter(Boolean).join('<br>')||'Play';
     if(typeof id==='string' && id.endsWith('-v2')){
       const previous=this.record(id.slice(0,-3),diff);
@@ -468,6 +492,7 @@ export class Ui {
       }
       case 'party':{
         x=`<section class="wide"><h1>Crew events</h1><p>${i.online?'Host starts a round for the room.':'Practice solo, press F2 for two on keyboard or Start on another pad.'}</p>
+        ${b('evening','Crew evening · Derby → Relay → Double Trouble <small>Finish Derby on the left or right to choose the route. '+this.record(evening().key)+'</small>')}
         ${PARTIES.map(id=>b('party',`<strong>${events[id][0]}</strong><br>${events[id][1]}<br><small>${this.record(party(id).key)}</small>`,id,'card')).join('')}${back}</section>`;break;
       }
       case 'studio':{
@@ -479,7 +504,11 @@ export class Ui {
         const now=Date.now();
         x=`<section class="wide board"><h1>Special jobs</h1><h2>Home Turf / Training</h2><div class="row">${drills.map((name,i)=>b('drill',name,i+'')).join('')}</div><p class="dim">Practice freely. Retry resets the drill. Anchor with the winch, then Down + belt + Special to brace or release.</p><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
           <div class="duo">${b('go','Challenges & NG+','mix')}${b('go','Crew events','party')}</div>
-          ${MODES.filter(m=>m!=='yard').map(mode=>{
+          <h2>Aftershocks</h2>${b('shock',aftershocks().brief+'<small>'+this.record(aftershocks().key)+'</small>')}
+          <h2>Circuits / Board after each fight</h2><div class="duo">${Object.entries(circuits).map(([key,c])=>b(key==='classic'?'job':'circuit',c.name+' · '+c.sites.length+' fights <small>'+this.record(c.key)+'</small>',key==='classic'?'rush':key)).join('')}</div>
+          <h2>Port week · ${HERO[portWeek(now).hero].name}</h2><p>${portWeek(now).brief}</p>
+          <div class="duo">${b('port-job',portWeek(now).name+'<small>'+this.record(portWeek(now).key,1)+'</small>')}${b('port-job','Practice unscored','practice')}</div>
+          ${MODES.filter(m=>m!=='yard'&&m!=='rush').map(mode=>{
             const job=operation(mode,now);
             return (mode==='dock'?'<h2>Docklands / Guest specialists</h2>':'')+b('job',`<span>${this.record(job.key,mode==='weekly'?1:s.rules.diff)}</span>${job.name}<small>${job.brief} ${job.hero?HERO[job.hero].name:''}</small>`,mode);
           }).join('')}${back}</section>`;break;
@@ -487,6 +516,9 @@ export class Ui {
       case 'gear': {
         const total=workers(s.book);
         x=`<section class="wide"><h1>Crew & gear</h1><p>Complete a contract for a blue helmet lamp. Finish three campaign missions as a hero to earn their gold chevrons. A replay counts.</p>
+          <h2>Expert marks · zero deaths or retries</h2>
+          ${['2 · Crush the booth with a crew drop','13 · Clear the cart route before arrival','29 · Release the crane within 10s of the last anchor'].map((name,i)=>'<p>'+(s.book.expert?.includes([2,13,29][i])?'★ ':'○ ')+name+'</p>').join('')}
+          <h2>Company Line / Ticket case</h2><p>${MISSIONS.slice(40).map(m=>s.cleared.includes(m.id)?m.reward.slice(6):'—').join(' · ')}</p>
           ${b('badge','Show earned gear / '+(s.book.badge?'On':'Off'))}
           <div class="two">${heroesFor(s.cleared).map(id=>`<p>${HERO[id].name} &middot; ${s.book.mastery[id]??0} clears · ${(s.book.mastery[id]??0)>=3?'Chevrons earned':(3-(s.book.mastery[id]??0))+' to chevrons'}</p>`).join('')}</div>
           <h2>Achievements</h2><div class="two">${achievements(s.book).map(q=>`<p>${q.earned?'★':'☆'} ${q.name}<br><small>${q.goal}</small></p>`).join('')}</div>
@@ -526,7 +558,7 @@ export class Ui {
         const pick=room.lobby[room.slot],state=room.rb.s,hero=pick?.hero??state.players[room.slot]?.start;
         const option=(id:string|number,label:string,value:string|number)=>`<option value="${id}" ${id===value?'selected':''}>${esc(label)}</option>`;
         this.roomView=room.slot+room.blueprint+state.phase;
-        const jobs=[['campaign','Campaign'],['weekly','Weekly · fixed kit'],...(plusReady(state.cleared)?[['plus','NG+ · extra reinforcements']]:[]),
+        const jobs=[['campaign','Campaign'],['weekly','Weekly · fixed kit'],['port','Port week · fixed kit'],...(plusReady(state.cleared)?[['plus','NG+ · extra reinforcements']]:[]),
           ...PARTIES.map(id=>[id,events[id][0]]),['evening','Three-round crew evening'],...(room.blueprint?[['studio','Workshop · practice']]:[])];
         this.rosterMarkup = this.crewStatus();
         x=`<section class="wide"><h1>Room ${esc(room.code)} / ${Math.round(room.rtt)} ms</h1>

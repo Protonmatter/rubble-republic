@@ -1,3 +1,4 @@
+import {intermediate} from './series.ts';
 import {SITE_COUNT} from '../content/sites.ts';
 import type { State, Prop } from '../sim/state.ts';
 import { TS } from '../sim/math.ts';
@@ -59,7 +60,7 @@ export function contractStatus(s: State) {
   if (mode === 'yard'||mode==='studio') return '';
   if (s.job?.party||s.job?.flags!==undefined||mode === 'survival' || mode === 'rush' || (campaignRules(s) && contractFor(s.mission).rule === 'clean')) {
     if (s.wipes || s.phase === 'lost') return 'MISSED';
-    return s.phase === 'won' && (mode !== 'rush' || s.mission === 32) ? 'DONE' : 'ON TRACK';
+    return s.phase === 'won' && (!s.job||!intermediate(s.job.key,s.mission,s.job.party)) ? 'DONE' : 'ON TRACK';
   }
   return s.contract ? 'DONE' : 'BONUS';
 }
@@ -148,7 +149,10 @@ export function releaseLoad(s: State, o: Prop, owner: number) {
     s.feats |= o.x < 80 * 16 ? 1 : 2;
     if (s.feats === 3) s.contract = true;
   }
-  if (s.mission === 29 && s.done >= s.need) s.contract = true;
+  if (s.mission === 29 && s.done >= s.need){
+    s.contract=true;
+    if(s.cutTick>=0&&s.tick-s.cutTick<=600)s.feats|=2048;
+  }
 }
 function cables(s: State) {
   for (const p of s.players) {

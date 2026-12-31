@@ -13,7 +13,7 @@ import { ENEMIES } from '../content/enemies.ts';
 /** Owner of a panicked shot. It hurts anyone. */
 export const WILD = -3;
 /** Props that react to shots and blasts. */
-export const SHOOTABLE = new Set(['ticket','coupler','barrel', 'gas', 'target', 'crate', 'load', 'tank', 'roller']);
+export const SHOOTABLE = new Set(['clamp','ticket','coupler','barrel', 'gas', 'target', 'crate', 'load', 'tank', 'roller']);
 export const PW = 10, PH = 15, MW = 18, MH = 28;
 export const pw = (p: Player): number => (p.mech > 0 ? MW : PW);
 export const ph = (p: Player): number => (p.mech > 0 ? MH : PH);

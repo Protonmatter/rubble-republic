@@ -125,7 +125,11 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
   if (p.anchor >= 0 && !s.t[p.anchor]) p.anchor = -1;
   if (s.job?.mode==='weekly'||p.mech||p.hold){p.tap=p.order=0;return 0}
   const rank=Math.min(5,(inp>>>10)&7);
-  if(p.markId&&p.pingT&&!s.props.some(o=>o.id===p.markId&&o.hp>0))p.pingT=0;
+  if(p.markId&&p.pingT){
+    const mark=s.props.find(o=>o.id===p.markId&&o.hp>0)??s.ents.find(e=>e.id===p.markId&&e.hp>0);
+    if(!mark)p.pingT=0;
+    else {p.pingX=mark.x;p.pingY=mark.y}
+  }
   if(press&B.TAUNT)p.tap=1;
   if(inp&actions){p.tap=0;if(inp&B.TAUNT)p.taunt=0}
   if(p.tap&&inp&B.TAUNT)p.tap=p.tap>=16?0:p.tap+1;
@@ -134,15 +138,14 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
   if(tap)p.tap=0;
   if(inp&B.ORDER){p.order=(p.order||0)+1;p.callAim=inp&15}
   const order=!(inp&B.ORDER)&&p.order;
-  if(tap||order){
+  if((tap||order)&&p.pingT<=110){
     const aim=p.callAim??0;
     const foe = s.ents.find(
       (e) => e.hp > 0 && (e.x - p.x) * p.face > 0 && Math.abs(e.x - p.x) < 180 && Math.abs(e.y - p.y) < 60,
     );
-    const q =
-      foe ??
-      s.props.find((o) => ['cage', 'target', 'roller', 'load', 'exit'].includes(o.k) && Math.abs(o.x - p.x) < 130);
-    p.markId=q&&"on" in q?q.id:0;
+    const target=s.props.find(o=>['cap','target','roller','load','ship','coupler','span','clamp','lever'].includes(o.k)&&o.hp>0&&Math.abs(o.x-p.x)<130);
+    const q=aim&B.D?undefined:order&&order>10?target??foe:foe??target;
+    p.markId=q?.id??0;
     p.pingX = q?.x ?? p.x;
     p.pingY = q?.y ?? p.y;
     p.pingT = 130;
@@ -173,7 +176,9 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
     const mate = s.players.find(
       (q) => q !== p && q.on && !q.out && Math.abs(q.x - p.x) < 36 && Math.abs(q.y - p.y) < 30,
     );
-    if (mate && !mate.alive && !mate.lives && p.lives > 0) {
+    const trainee=s.props.find(o=>o.k==='trainee'&&Math.abs(o.x-p.x)<40&&!o.on);
+    if(!mate&&trainee&&p.lives>0){trainee.on=true;p.lives--;s.revives++;emit(s,'get',p.x,p.y-36,{s:'BACK IN THE FIGHT'})}
+    else if (mate && !mate.alive && !mate.lives && p.lives > 0) {
       p.lives--;
       mate.lives++;
       mate.deadT = 0;

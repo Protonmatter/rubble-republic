@@ -15,7 +15,8 @@ import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
 import { medal, presentedState } from './progress.ts';
 import { contractStatus,progressLabel } from '../content/contracts.ts';
-import { bonus, RUSH } from '../content/operations.ts';
+import {intermediate,eveningKey} from '../content/series.ts';
+import { bonus } from '../content/operations.ts';
 import { FINAL_CLIMB, META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
 import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
@@ -87,7 +88,7 @@ export class Hud {
         c.fillStyle='#71495c';c.fillRect(72,172,496,2);
         c.fillStyle='#ffc354';c.fillRect(72,172,Math.floor(496*progress),2);
         text(c,s.job?'Crew dispatch / '+s.job.name:s.mission?'ON SITE  '+setPiece(s.mission):'PAUSE / Mission board and crew kits',320,159,'#7aedd4',1,.5);
-        text(c,h.keys.skip==='SKIP'?'SKIP':h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
+        text(c,h.keys.skip==='SKIP'?'SKIP':h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?s.job.name.toUpperCase():s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
     if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
       const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
         s.mission===26?'Take the flame crate and move above the acid':
@@ -146,19 +147,19 @@ export class Hud {
     const r=s.result!;
     if(!s.job?.party&&s.players.some(p=>p.on&&p.falls))text(c,s.players.filter(p=>p.on).map(p=>'P'+(p.slot+1)+' '+(p.falls||0)+' FALLS / '+(p.assists||0)+' ASSISTS').join('  '),320,222,'#88edff',1,.5);
     if(!s.job?.party)text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
-    if(s.job?.party)text(c,standings(s),320,230,'#ffe14a',1,.5);
-    if(s.job?.mode!=='practice'&&s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
+    if(s.job?.party)text(c,(s.job.key===eveningKey&&s.job.party==='duo'?'TEAM '+['','BRONZE','SILVER','GOLD'][medal(r)]+' / ':'')+standings(s),320,230,'#ffe14a',1,.5);
+    if(!s.job?.key.startsWith('practice-')&&s.job?.mode!=='practice'&&s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job&&intermediate(s.job.key,s.mission,s.job.party))){
       const clean=!r.wipes&&!r.deaths;
       text(c,(r.assisted?'AI CREW / ':'')+(r.contract?'BONUS MET':'BONUS MISSED')+(clean?' / CLEAN':' / DEATH OR RETRY'),320,266,'#ffe9c0',1,.5);
       const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
-    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='practice'||s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
+    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(intermediate(s.job.key,s.mission,s.job.party)?'STAGE CLEAR / NEXT ROUND':(s.job.key.startsWith('practice-')||s.job.mode==='practice'||s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
     const voters=s.players.filter(p=>p.on&&!p.bot);
     if(s.pt>=100){
       text(c,h.keys.spec+' RETRY   '+voters.map(p=>'P'+(p.slot+1)+' '+(p.resultVote===64?'RETRY':p.resultVote===128?'HOME':p.resultVote?'NEXT':'...')).join('   '),320,306,'#8bebe1',1,.5)
     }
-    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&nextSite(s.mission))&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
+    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&nextSite(s.mission))&&!intermediate(s.job.key,s.mission,s.job.party)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   /** Replace only the final panel of an existing boss briefing. The caption,
    * skip controls and timing remain shared by every player. */
@@ -193,6 +194,19 @@ export class Hud {
       printArt(c,'region/'+META[s.cutThen].region,-32,-4,706,248);
     }else for (let l = 0; l < 4; l++) { const im = bg(S.bg, l); if (im) { const x = -(((f * [0, 0.05, 0.1, 0.18][l]) % 640)); c.drawImage(im, x, -40); c.drawImage(im, x + 640, -40); } }
     c.fillStyle='#17111f55';c.fillRect(0,26,640,210);
+    if(s.cutId==='post48'){
+      const offset=!shake?0:Math.round(f*.36)%160;
+      for(let x=offset-160;x<640;x+=160){
+        c.fillStyle='#161b2b';c.fillRect(x,104,158,112);
+        c.fillStyle='#217771';c.fillRect(x+4,109,150,90);
+        for(let i=0;i<4;i++){
+          const X=x+9+36*i;c.fillStyle='#ffdb87';c.fillRect(X,117,31,42);
+          spr(c,'o/cap/'+((f>>4)&1),X+1,132);
+        }
+        c.fillStyle='#ffbf51';c.fillRect(x+4,161,150,5);
+        text(c,'REPUBLIC RAIL',x+79,178,'#ffe9ba',1,.5)
+      }
+    }
     c.fillStyle = '#17111f'; c.fillRect(0, 236, 640, 130); for (let x = 0; x < 40; x++) { spr(c, `t/${S.bg}/dirt/${(x * 7) & 3}`, x * 16, 236); spr(c, `t/${S.bg}/cap/${(x * 5) & 3}`, x * 16, 233); }
     // Replay entrances, exits and walks up to the current line.
     const cast = new Map<string, { x: number; f: number; mv: boolean }>(); for (const [id, x, d] of S.cast) { const e = n === 0 ? Math.min(1, t / 40) : 1; cast.set(id, { x: d > 0 ? x - (1 - e) * 200 : x + (1 - e) * 200, f: d, mv: e < 1 }); }

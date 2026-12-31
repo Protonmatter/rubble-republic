@@ -57,6 +57,7 @@ interface Stats {
   saved: number; revives: number; deaths: number; wipes: number; rubble: number; largest: number; contract: boolean; assisted: boolean;
 }
 export interface Finish extends Stats {
+  round?:string;expert?:boolean;
   operation: string;
   diff: number;
   tick: number; mission: number; elapsed: number;

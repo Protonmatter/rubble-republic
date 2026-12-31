@@ -1,3 +1,4 @@
+import {following,rounds,eveningKey} from '../content/series.ts';
 import {nextSite,siteValid,plusReady} from '../content/sites.ts';
 import {stepGear} from '../sim/specialists.ts';
 import {stepSpan,drill} from '../content/drills.ts';
@@ -9,7 +10,7 @@ import { gameplayTick } from './state.ts';
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
 import { B, emit, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
-import { levelFor, operation,RUSH, type Job } from '../content/operations.ts';
+import { levelFor, operation,evening,portWeek, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
 import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
 import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
@@ -96,7 +97,14 @@ export function loadMission(s: State, id: number, cp = -1): void {
     s.props.push(o);
   }
   if (b.goal === 'escape') addShip(s);
-  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) o.t = 60; }
+  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) {
+      o.t=60;
+      const n=ENEMIES[e.k].attacks!.length;
+      if(s.job?.practicePhase){
+        o.burst=Math.min(s.job.practicePhase,n-1);
+        o.hp=Math.floor(o.max*(n-o.burst)/n);
+      }
+    } }
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
@@ -151,6 +159,8 @@ export function applyCmd(s: State, c: Cmd): void {
     let job:Job|undefined;
     if(c.op==='studio'){try{job=workshop(c.grid??'')}catch{return}}
     else if(c.op==='plus')job=remix(c.m,0,true);
+    else if(c.op==='evening')job=evening();
+    else if(c.op==='port')job=portWeek(c.week??0);
     else if(c.op==='weekly')job=operation('weekly',c.week??0);
     else if(PARTIES.includes(c.op as Party))job=party(c.op as Party);
     const heroes=heroesFor(s.cleared);
@@ -166,7 +176,7 @@ export function applyCmd(s: State, c: Cmd): void {
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
   const cp = s.rules.diff === 2 ? -1 : s.cp;
-  const { props, ents, done, goalDone, time, rescuedIds, feats } = s;
+  const { props, ents, done, goalDone, time, rescuedIds, feats,route } = s;
   const totals = statsOf(s);
   const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
   loadMission(s, s.mission, cp);
@@ -174,6 +184,7 @@ function restart(s: State): void {
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
   if (cp < 0) return;
   s.feats=feats;
+  if(s.mission===46)s.route=route;
   const remaining = new Map(props.map(o => [o.id, o]));
   s.props = s.props.filter(o => {
     const old = remaining.get(o.id);
@@ -181,7 +192,7 @@ function restart(s: State): void {
     if (o.k === 'gate' && !old) openGate(s, o);
     if (o.k === 'spire' && old?.on) o.on = true;
     if (o.k === 'cart' && old) { o.x = old.x; o.y = old.y; }
-    return !!old || !['cap','key','gate','target','booth','coupler','ticket'].includes(o.k);
+    return !!old || !['cap','key','gate','target','booth','coupler','ticket','clamp'].includes(o.k);
   });
   if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
   if (s.goal === 'hunt') s.ents = s.ents.filter(e => !e.mark || ents.some(old => old.id === e.id && old.hp > 0));
@@ -220,7 +231,7 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
       pressed=votes.filter(Boolean).sort((a,b)=>count(b)-count(a))[0]||0
     }
     if(pressed===B.SPEC){
-      if(s.job)startJob(s,s.job);else loadMission(s,s.mission);
+      if(s.job)startJob(s,s.job.key===eveningKey?evening():s.job);else loadMission(s,s.mission);
       return;
     }
     return stepWon(s, pressed);
@@ -267,6 +278,7 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
   if (g.off >= 13) for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', g.owner??-1, 0); }
   for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
+    if(s.mission===2&&g.owner!==undefined&&g.owner>=0)s.feats|=2048;
     s.contract = s.goal !== 'demolition' || s.saved===2;
     if(s.goal==='demolition') s.done++;
     o.hp = 0; o.on = true; emit(s,'planted',o.x,o.y);
@@ -292,6 +304,7 @@ const SMASHABLE = new Set(['barrel', 'gas', 'crate', 'tank', 'roller', 'target',
 function stepPlats(s: State): void {
   for (const p of s.plats) {
     p.vx = p.vy = 0;
+    if(p.k==='rail'&&s.props.some(o=>o.k==='clamp'&&o.n===p.id&&o.hp>0))continue;
     if(p.k==='rail'&&p.wait===5)emit(s,'whistle',p.x,p.y);
     if (p.k === 'rise') {
       // Rises while someone is aboard. An empty lift returns to its start.
@@ -338,6 +351,8 @@ function stepGoal(s: State): void {
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
       s.result = {...statsOf(s),
+        ...(!s.job&&s.contract&&!s.wipes&&!s.deaths&&((s.feats&2048)||s.mission===13)?{expert:true}:{}),
+        ...(s.job?.party?{round:s.job.party}:{}),
         operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
         crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills,points,score}) => ({
           slot, joined, hero, bot, rescues, deaths, kills,
@@ -388,11 +403,21 @@ function stepWon(s: State, pressed: number): void {
   if (!go && !hub && s.pt < 1500) return;
   if (s.job) {
     if(s.job.mode==='plus'&&!hub&&nextSite(s.mission))return startJob(s,remix(nextSite(s.mission),s.job.flags??0,true));
-    const nextBoss=RUSH[RUSH.indexOf(s.mission)+1];
-    if (hub || s.job.mode!=='rush' || !nextBoss) return loadMission(s,0);
+    if(hub)return loadMission(s,0);
+    if(s.job.key===eveningKey && s.job.party!=='duo'){
+      // The Derby winner's half of the arena picks the Relay obstacles.
+      const winner=s.players.filter(p=>p.on).sort((a,b)=>b.points-a.points)[0];
+      const lane=s.job.lane||(winner?.x<34*TS?1:2);
+      const total=statsOf(s),elapsed=s.time+s.runTicks;
+      s.job=evening(rounds.indexOf(s.job.party as typeof rounds[number])+1,lane);
+      loadMission(s,s.job.mission);
+      s.runTicks=elapsed;Object.assign(s,total);return;
+    }
+    const next=following(s.job.key,s.mission);
+    if(!next)return loadMission(s,0);
     const total=statsOf(s);
     s.runTicks+=s.time;
-    loadMission(s,nextBoss);
+    loadMission(s,next);
     Object.assign(s,total);
     return;
   }

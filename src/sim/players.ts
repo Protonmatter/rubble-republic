@@ -20,7 +20,7 @@ export const RULES = {
 
 export function newPlayer(slot: number): Player {
   return {
-    slot, rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
+    slot, resultVote:0,callAim:0,tap:0,order:0,falls:0,assists:0,markId:0,rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
     kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0, baton:false,points:0,tool:0,toolT:0,anchor:-1,chargeX:-1,chargeY:0,pingT:0,pingX:0,pingY:0,call:"",
@@ -54,6 +54,8 @@ function respawn(s: State, p: Player): void {
   if (lift && !mate) { x = lift.x; y = lift.y; } // Rejoin the lift where it is.
   setHero(p, pickHero(s, p));
   spawnPlayer(s, p, x, y);
+  // No teammate can draw the crossfire away from a solo return.
+  if(s.job?.mode==='plus'&&s.goal==='boss'&&!s.players.some(q=>q!==p&&q.on))p.inv+=s.wipes>=2?120:60;
 }
 
 const ACTIONS = B.JUMP | B.FIRE | B.SPEC | B.MELEE | B.TAUNT | B.RESERVE | B.ORDER;

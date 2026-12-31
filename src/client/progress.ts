@@ -1,3 +1,4 @@
+import {intermediate} from '../content/series.ts';
 import {SITE_COUNT} from '../content/sites.ts';
 import type { Finish, State } from '../sim/state.ts';
 import { contractFor } from '../content/contracts.ts';
@@ -5,7 +6,7 @@ import { UNIFORM_CLEARS } from './field-guide.ts';
 import { HERO } from '../content/heroes.ts';
 
 interface RecordLine {
-  high?:number;
+  high?:number;clean?:number;
   best: number;
   rescued: number;
   medal: number;
@@ -24,7 +25,7 @@ export interface Book {
   runs: Record<string, RecordLine>;
   mastery: Record<string, number>;
   badge: boolean;
-  variations?:string[];uniforms?: string[];
+  expert?:number[];variations?:string[];uniforms?: string[];
 }
 export function bookFrom(raw: unknown): Book {
   const data = raw as Partial<Book> | null,
@@ -32,6 +33,7 @@ export function bookFrom(raw: unknown): Book {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   for (const [id, n] of Object.entries(data?.mastery ?? {}))
     if (Object.hasOwn(HERO, id) && count(n)) book.mastery[id] = n;
+  if(Array.isArray(data?.expert))book.expert=[2,13,29].filter(m=>data.expert!.includes(m));
   if(Array.isArray(data?.variations))book.variations=Object.keys(book.mastery).filter(id=>book.mastery[id]>=3&&data.variations!.includes(id));
   if (Array.isArray(data?.uniforms)) {
     const unlocked = Object.keys(book.mastery).filter(id =>
@@ -48,7 +50,7 @@ export function bookFrom(raw: unknown): Book {
       ![1, 2, 3].includes(r.medal)
     )
       continue;
-    book.runs[key] = { ...(r.high!==undefined&&count(r.high)?{high:r.high}:{}), best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
+    book.runs[key] = { ...(r.clean&&count(r.clean)?{clean:r.clean}:{}),...(r.high!==undefined&&count(r.high)?{high:r.high}:{}), best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
   }
   for (let m = 1; m <= SITE_COUNT; m++) {
     const { id, revised } = contractFor(m);
@@ -75,18 +77,20 @@ export function award(
   seats: { slot: number; joined: number }[],
 ): boolean {
   const crew = f.crew.filter((p) => !p.bot && seats.some((q) => q.slot === p.slot && q.joined === p.joined));
-  if (!crew.length || f.operation.startsWith('practice-') || f.operation === 'yard' || f.operation==='studio'|| (f.operation === 'rush' && f.mission !== 32)) return false;
+  if (!crew.length || f.operation.startsWith('practice-') || f.operation === 'yard' || f.operation==='studio'|| intermediate(f.operation,f.mission,f.round)) return false;
   const { book, cleared } = profile,
     key = recordKey(f.operation || f.mission, f.diff, f.assisted),
     old = book.runs[key];
   book.runs[key] = {
     ...(crew[0].high===undefined?{}:{high:Math.max(old?.high??0,...crew.map(q=>q.high??0))}),
+    ...(!f.deaths&&!f.wipes?{clean:Math.min(old?.clean??Infinity,f.elapsed)}:old?.clean?{clean:old.clean}:{}),
     best: Math.min(old?.best ?? Infinity, f.elapsed),
     rescued: Math.max(old?.rescued ?? 0, f.saved),
     medal: Math.max(old?.medal ?? 0, medal(f)),
     contract: f.contract || !!old?.contract,
   };
   if (f.operation) return true;
+  if(f.expert&&[2,13,29].includes(f.mission))book.expert=[...new Set([...(book.expert??[]),f.mission])];
   const spec = contractFor(f.mission);
   if (f.contract && spec.revised) book.stamps[spec.id] = true;
   if (!cleared.includes(f.mission)) profile.cleared = [...cleared, f.mission].sort((a, b) => a - b);

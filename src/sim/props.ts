@@ -95,7 +95,7 @@ export function stepProps(s: State): void {
       }break;
       case 'target': {
         const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
-        if (o.hp <= 0) { s.done++; if(s.mission===35)s.chP+=64;
+        if (o.hp <= 0) { s.done++; if(s.mission===29&&s.done===s.need)s.cutTick=s.tick; if(s.mission===35)s.chP+=64;
           if(s.mission>=41){
             for(const car of s.plats)if(car.k==='rail'){
               car.dir=car.dir===1?-1:1;car.by=o.y<24*16?14*16:21*16;car.spd=1.75;car.wait=0

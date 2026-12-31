@@ -22,7 +22,7 @@ export async function checkArt(page: Page) {
       'rubble-republic.save',
       JSON.stringify({
         v: 1,
-        cleared: Array.from({ length: 40 }, (_, i) => i + 1),
+        cleared: Array.from({ length: 48 }, (_, i) => i + 1),
         book: { mastery: { mags: 3 } },
         opt: { reduced: true },
       }),
@@ -39,7 +39,7 @@ export async function checkArt(page: Page) {
     ['bosses', bosses.map((b) => b.id)],
   ] as const) {
     await click('tab', tab);
-    // Dispatch the taps together so all 29 entries can be exercised on CI.
+    // Dispatch the taps together so all 31 entries can be exercised on CI.
     const checked = await page.evaluate(() => {
       const ids = Array.from(document.querySelectorAll<HTMLElement>('[data-a=view-kit]')).map(
         (el) => el.dataset.v!,
@@ -64,7 +64,7 @@ export async function checkArt(page: Page) {
     assert.deepEqual(checked, ids);
   }
   await click('gallery');
-  assert.match(await page.locator('.album span').innerText(), /\/ 29$/);
+  assert.match(await page.locator('.album span').innerText(), /\/ 31$/);
   await click('back');
   await click('back');
   await page.setViewportSize({ width: 960, height: 540 });
@@ -80,6 +80,6 @@ export async function checkArt(page: Page) {
   await page.waitForFunction('__rr.s.phase==="play" && __rr.s.mission===36 && __rr.s.time>20');
   assert.deepEqual(await page.evaluate('__rr.R.uniforms'), ['mags']);
   console.log(
-    'All 29 offline profiles and animations, prints, twin pins, mastery outfit and skippable reveal passed',
+    'All 31 offline profiles and animations, prints, twin pins, mastery outfit and skippable reveal passed',
   );
 }

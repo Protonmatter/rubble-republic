@@ -242,6 +242,7 @@ function tick(): void {
     const f = stable.result, seats = localParticipants(c,stable);
     if (f && seats.length && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
       settledTick = f.tick;
+      if(!c.online&&f.operation==='studio'&&s.job)ui.checkedSite(s.job.grid);
       if (award(save, f, seats)) persist();
     }
   }

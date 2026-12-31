@@ -83,7 +83,7 @@ export function altered(id: number, job: Job): Builder {
   if (flags & MOD.lava) b.chaser = { k: 'lava', d: 'up', at: b.H + 4, v: 0.19 };
   return b;
 }
-export function eventLevel(id: Party): Builder {
+export function eventLevel(id: Party,lane?:number): Builder {
   const b = new Builder(68, 34, 962);
   b.rect(0, 24, 68, 10, T.BEDROCK).begin(5, 24).end(63, 24);
   b.goal = 'survive';
@@ -98,7 +98,8 @@ export function eventLevel(id: Party): Builder {
   } else if (id === 'relay') {
     b.goal = 'relay';
     b.need = 4;
-    for (const x of [19, 32, 44]) b.rect(x, 22, 2, 2, T.WOOD);
+    for (const x of lane===1?[12,30,48]:lane===2?[21,39,51]:[19,32,44]) b.rect(x, 22, 2, 2, T.WOOD);
+    if(lane)b.sign(5,lane===1?'West towers cleared':'East towers cleared',24);
     b.sign(8, 'Turn').sign(57, 'Turn');
   } else if (id === 'duo') {
     b.boss('hrone', 30, 24).boss('hrtwo', 47, 20).crate(11, 'chain', 24).crate(55, 'bazooka', 24);
@@ -130,6 +131,8 @@ export const PALETTE: Record<string, [string, string]> = {
   B: ['Barrel', '#e44f2d'],
   F: ['Worker', '#3eb0b6'],
   C: ['Weapon', '#cb8551'],
+  V: ['Rescue goal','#45a3e6'],
+  K: ['Checkpoint','#edb4e5'],
   T: ['Target', '#ffa842'],
   S: ['Spawn', '#5ad890'],
   X: ['Extract', '#ffdc67'],
@@ -159,7 +162,12 @@ export function blueprint(raw: string): string {
     if (i < W || g[i - W] !== '0' || (i + W < g.length && !/[1245789]/.test(g[i + W])))
       throw Error('Start and exit need headroom and solid ground');
   }
-  if ((g.match(/[GR]/g)?.length ?? 0) > 24 || (g.match(/[BCFT]/g)?.length ?? 0) > 48)
+  if(g.includes('V')&&g.includes('T'))throw Error('Choose targets or rescue goals, not both');
+  if(g.includes('K')){
+    const i=g.indexOf('K');
+    if(i!==g.lastIndexOf('K') || i<W || g[i-W]!=='0' || (i+W<g.length&&!/[1245789]/.test(g[i+W])))throw Error('One checkpoint with headroom and a floor');
+  }
+  if ((g.match(/[GR]/g)?.length ?? 0) > 24 || (g.match(/[BCFTKV]/g)?.length ?? 0) > 48)
     throw Error('Limit 24 enemies and 48 objects');
   return g;
 }
@@ -169,7 +177,7 @@ export function workshop(grid: string): Job {
     ...base(
       'studio',
       'Site workshop',
-      grid.includes('T') ? 'Destroy targets and leave.' : 'Reach extraction.',
+      grid.includes('V')?'Rescue marked workers and leave.':grid.includes('T') ? 'Destroy targets and leave.' : 'Reach extraction.',
       9,
       'studio',
     ),
@@ -188,6 +196,8 @@ export function customLevel(grid: string): Builder {
       k = grid[i];
     if (k === 'S') b.begin(x, y);
     else if (k === 'X') b.end(x, y);
+    else if(k==='K')b.cp(x,y);
+    else if(k==='V'){b.prop('cap',x,y,{s:'vip'});b.need++;b.goal='rescue'}
     else if (k === 'T') {
       b.prop('target', x, y);
       b.need++;

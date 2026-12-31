@@ -123,7 +123,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         const {m:id,diff,hero,ready}=m.pick;
         if(!Number.isInteger(id)||id<1||id>SITE_COUNT||![0,1,2].includes(diff))return;
         const op=m.pick.op??'campaign';
-        if(!['campaign','weekly','plus',...PARTIES,'evening',...(r.grid?['studio']:[])].includes(op))return;
+        if(!['campaign','weekly','port','plus',...PARTIES,'evening',...(r.grid?['studio']:[])].includes(op))return;
         if(p.slot===r.host && p.pick && (p.pick.op!==op||p.pick.m!==id||p.pick.diff!==diff)){
           for(const q of crew(r))if(q?.pick)q.pick.ready=false;
         }

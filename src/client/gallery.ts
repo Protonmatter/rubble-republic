@@ -50,7 +50,7 @@ export function gallery(save: Save, id: string) {
       <dt>${hero.pasName}</dt><dd>${hero.pasDesc}</dd></dl>
     <button data-a="variation" aria-pressed="${!!save.book.variations?.includes(id)}" ${count<3?'disabled':''}>${count<3?'Rank III':save.book.variations?.includes(id)?'Equipped':'Equip'} · ${choices[id]}</button>
     <small>Rank ${tier(count)}/5 · Reserve at III · ${reserve(id).toUpperCase()}</small>`
-    : `<p>${intel[id]}</p><dl>${boss.attacks!.map((cycle, n) => `<dt>Phase ${n + 1}</dt><dd>${cycle.join(' / ')}</dd>`).join('')}</dl>`;
+    : `<p>${intel[id]}</p><dl>${boss.attacks!.map((cycle, n) => `<dt>Phase ${n + 1}</dt><dd>${cycle.join(' / ')} <button class="tiny" data-a="rehearse" data-v="${mission!.id}/${n}">Practice</button></dd>`).join('')}</dl>`;
   return `<section class="wide roster">
     <header><h1>Field guide</h1>${tab(true, 'Crew')}${tab(false, 'Boss intel')}
       <button data-a="gallery" title="Collected posters">Prints ${collection(save).length}/31</button></header>

@@ -7,7 +7,8 @@ export interface EnemyDef {
   fear?: number; light?: boolean; attacks?: string[][]; move?: string; intro?: string;
 }
 export const ENEMIES: Record<string, EnemyDef> = {
-  pointsman:{name:'Switch operator',hp:5,w:12,h:17,ai:'sniper',spd:0,shot:'epellet',rate:165,range:126,react:54,score:32},
+  fare:{name:'Fare Inspector',hp:5,w:12,h:17,ai:'shield',spd:.65,shot:'epellet',rate:145,range:100,react:50,score:34},
+  pointsman:{name:'Switchman',hp:5,w:12,h:17,ai:'sniper',spd:0,shot:'epellet',rate:165,range:126,react:54,score:32},
   patcher:{name:'Maintenance unit',hp:6,w:12,h:17,ai:'medic',spd:1,range:166,react:25,score:38},
   turnstile:{name:'THE TURNSTILE',hp:176,w:65,h:62,ai:'boss',spd:.75,boss:true,mech:true,score:1800,contact:true,move:'ground',
     attacks:[['sweep','volley'],['sweep','charge','sweep','stomp']],intro:'Jump low beams / pull the lever'},

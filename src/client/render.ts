@@ -151,13 +151,18 @@ export class Renderer {
       if(p.anchor>=0){c.strokeStyle=col;c.beginPath();c.moveTo(x,y-8);c.lineTo((p.anchor%s.W)*16+8-ox,Math.floor(p.anchor/s.W)*16+8-oy);c.stroke();}
       if(p.chargeX>=0){c.fillStyle='#ff5643';c.fillRect(p.chargeX-ox-4,p.chargeY-oy-4,8,5);}
       if(p.pingT)text(c,'P'+(p.slot+1)+' '+p.call,Math.max(38,Math.min(this.vw-38,p.pingX-ox)),Math.max(35,Math.min(this.vh-22,p.pingY-oy-54)),col,1,.5);
-      if(slots.includes(p.slot)&&p.alive&&s.job?.mode!=='weekly') belt(c,p,x,y);
+      if(slots.includes(p.slot)&&p.alive&&s.job?.mode!=='weekly') belt(c,p,x,y,this.labels(p.slot),this.vw);
     }
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
     for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if(p.k==='rail'){
        const l=x-ox-p.w/2,u=y-oy;c.fillStyle='#171629';c.fillRect(l,u,p.w,24);
        c.fillStyle='#24827b';c.fillRect(l+2,u+2,p.w-4,17);
        for(let j=6;j<p.w-8;j+=15){c.fillStyle='#ffd491';c.fillRect(l+j,u+5,10,7);c.fillStyle='#542f38';c.fillRect(l+j,u+20,10,6)}
+       if(p.wait>0&&p.wait<=45){
+         const x=l+(p.dir===1?p.w:0);c.fillStyle='#ffd159';c.fillRect(x,u-31,3,31);
+         for(let i=0;i<6;i++){c.fillStyle=i%2?'#fff2b8':'#db4f3a';c.fillRect(x+i*5*p.dir,u-31,5,4)}
+         text(c,'CROSSING',x,u-45,'#ffd26b',1,.5)
+       }
        c.fillStyle='#ffbb48';c.fillRect(l,u,p.w,2);text(c,p.dir===1?'>>':'<<',l+45,u+12,'#fff5b2')
     }else if (p.k==='cargo'){
       const left=Math.round(x-ox-p.w/2),top=Math.round(y-oy);
@@ -375,14 +380,18 @@ export class Renderer {
     const hum = HUMAN.has(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
     if (e.burst > 0 || (e.k === 'sniper' && e.st > 0) || (e.k === 'bomber' && e.st > 0 && (f >> 2) % 2)) fr = 5; else if (Math.abs(e.vx) > 0.15 || e.k === 'drone' || e.k === 'crawler' || e.k === 'nest') fr = 1 + ((s.tick >> (Math.abs(e.vx) > 1.4 ? 2 : 3)) & 3);
     const loose = hum && (e.toss > 0 || !!e.held), out = hum && !loose && e.stun > 14 && e.ground, wildly = hum && e.fear > 0; if (loose || wildly) fr = 6 + ((s.tick >> 2) & 1); else if (out) fr = 6;
-    const n = `e/${e.k==='pointsman'?'watchman':e.k==='patcher'?'welder':e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
+    const n = `e/${e.k==='fare'?'shield':e.k==='pointsman'?'watchman':e.k==='patcher'?'welder':e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
     const scale=enemyScale(s.job?.flags,d.boss);
     if(scale!==1){c.save();c.translate(X,Y);c.scale(scale,scale);c.translate(-X,-Y);}
-    if (e.cloak) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);
+    if (e.cloak&&!e.visible) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);
     if (loose || out) sprPart(c, n, [0, 0, 32, 32], X, Y - (out ? 5 : 9), e.held ? Math.PI / 2 : out ? (fl ? 1 : -1) * Math.PI / 2 : (sign(e.vx) || 1) * s.tick * 0.32, fl);
     else if (e.down > 0) { c.save(); c.translate(Math.round(X), Math.round(Y - 4)); c.rotate((fl ? -1 : 1) * Math.PI / 2); spr(c, n, -16, -16); c.restore(); }
     else if (e.k === 'crawler' && e.a & 3) { c.save(); c.translate(Math.round(X), Math.round(Y - d.h / 2)); c.rotate([0, -Math.PI / 2, Math.PI, Math.PI / 2][e.a & 3]); spr(c, n, -24, -38 + d.h / 2, fl); c.restore(); }
     else spr(c, n, X - w / 2, Y - fy, fl);
+    if(e.k==='fare'&&!e.stun&&!e.froz){
+      c.fillStyle='#ffd252';c.fillRect(X+e.face*11-1,Y-24,3,24);
+      c.fillRect(X+e.face*11-4,Y-25,9,3)
+    }
     if(scale!==1)c.restore();
     c.globalAlpha = 1;
     if (out && (f >> 3) & 1) text(c, '*', X + Math.sin(f * 0.15) * 7, Y - 22, '#ffe14a', 1, 0.5);
@@ -416,6 +425,8 @@ export class Renderer {
           c.fillStyle='#ffd23f';for(let j=0;j<10;j++) c.fillRect(X+dx-7+j,Y-4-j,6,2);
         }
         break;
+      case 'trainee':
+        spr(c,'h/ton/13',X-16,Y-29);text(c,o.on?'READY':'BELT + JUMP',X,Y-39,'#8fffe5',1,.5);break;
       case 'cap': put(`o/cap/${(f >> 4) & 1}`); if (o.t>0 || (f >> 5) % 3 === 0) text(c, o.t>0?'HOLD':'HELP', X, Y - 36, '#fff3e0', 1, 0.5); if (o.t > 0) this.bar(X, Y - 30, o.t / 16, '#7dff8a'); if (o.s === 'vip') text(c, 'v', X, Y - 46 + Math.sin(f * 0.1) * 2, '#ffe14a', 1, 0.5); break;
       case 'cp': put(`o/cp/${o.on ? 1 : 0}`); break;
       case 'load': { const v = LOAD[o.s] ?? 0, sway = o.on ? 0 : Math.round(Math.sin(f * 0.03 + o.id) * 1.4); if (!o.on) { c.fillStyle = '#17111f'; c.fillRect(X - 1, Y - o.h - o.t, 3, o.t + 2); c.fillStyle = '#c8b48a'; c.fillRect(X, Y - o.h - o.t, 1, o.t + 2); } spr(c, `o/load/${v}`, X - 16 + sway, Y - 25);
@@ -437,10 +448,10 @@ export class Renderer {
         if(o.k==='pocket'){c.strokeStyle='#86f6de';c.beginPath();c.arc(X,Y,110,0,7);c.stroke()}
         if(o.k==='decoy')sprTint(c,'h/whisper/0','#62fff1',X-16,Y-32,false,.65);
         text(c,o.k.toUpperCase()+' '+Math.ceil(o.t/60),X,Y-14,'#ffdfa0',1,.5);break}
-      case 'lever':case 'box':case 'ticket':case 'live':case 'leak':case 'coupler':{
+      case 'clamp':case 'lever':case 'box':case 'ticket':case 'live':case 'leak':case 'coupler':{
         const rail=o.k==='live',hot=rail&&o.on&&s.time%105<33;
         c.fillStyle='#161828';c.fillRect(X-13,Y-(rail?6:25),26,rail?6:25);
-        c.fillStyle=hot?'#ff593f':o.k==='coupler'?'#ffc850':o.k==='leak'?'#54dfff':'#399489';
+        c.fillStyle=hot?'#ff593f':o.k==='coupler'||o.k==='clamp'?'#ffc850':o.k==='leak'?'#54dfff':'#399489';
         c.fillRect(X-11,Y-(rail?4:23),22,rail?4:19);
         if(o.k==='lever'){c.fillStyle='#ffcc57';c.fillRect(X-2,Y-34,5,22)}
         const label=rail?(o.on?hot?'! LIVE !':'PULSE':'SAFE'):o.k==='lever'?'UP':o.k==='ticket'?'SAVE':o.k.toUpperCase();
@@ -460,7 +471,15 @@ export class Renderer {
       case 'icicle': spr(c, 'o/icicle/0', X - 6 + (o.on && o.t > 0 ? (f & 1) * 2 - 1 : 0), Y - 18); break;
       case 'vent': put(`o/vent/${o.on ? 1 : 0}`); break;
       case 'cart': put(`o/cart/${(Math.floor(o.x / 4)) & 1}`); if (!s.goalDone) { if (!o.on) text(c, 'WAITING', X, Y - 40, '#ffb13d', 1, 0.5); this.bar(X, Y - 32, o.x / o.n, '#7dff8a', 30); } break;
-      case 'ship': { const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, s.outT?'CREW ABOARD':'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
+      case 'ship': {
+        if(s.mission===48){
+          c.fillStyle='#1c2230';c.fillRect(X-50,Y-49,100,49);
+          c.fillStyle='#278681';c.fillRect(X-47,Y-46,94,40);
+          for(let j=0;j<5;j++){c.fillStyle='#ffdd85';c.fillRect(X-42+18*j,Y-40,13,18)}
+          c.fillStyle='#422734';c.fillRect(X-8,Y-35,16,35);
+          text(c,s.outT?'ALL ABOARD':'LAST TRAIN',X,Y-63,'#7dff8a',1,.5);break
+        }
+        const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, s.outT?'CREW ABOARD':'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
       case 'laser': { c.fillStyle = '#4a5268'; c.fillRect(X - 5, Y - o.h, 10, 5); c.fillRect(X - 5, Y - 5, 10, 5); const n = hazardPhase(s, o); if (o.on) { c.fillStyle = 'rgba(255,64,96,0.4)'; c.fillRect(X - 4, Y - o.h + 5, 8, o.h - 10); c.fillStyle = '#ffd1dc'; c.fillRect(X - 1, Y - o.h + 5, 2, o.h - 10); } else if (n > o.n - 24 && (f >> 1) % 2) { c.fillStyle = 'rgba(255,64,96,0.5)'; c.fillRect(X, Y - o.h + 5, 1, o.h - 10); } break; }
       case 'ray': if (o.on) { const w = o.w * (0.7 + 0.3 * Math.sin(f)); c.fillStyle = 'rgba(255,90,60,0.5)'; c.fillRect(X - w, 0, w * 2, this.vh); c.fillStyle = '#ffd08a'; c.fillRect(X - w / 2, 0, w, this.vh); c.fillStyle = '#fff'; c.fillRect(X - 2, 0, 4, this.vh); } else { c.fillStyle = `rgba(255,64,96,${(f >> 2) % 2 ? 0.55 : 0.2})`; c.fillRect(X - 1, 0, 2, this.vh); c.fillStyle = 'rgba(255,64,96,0.12)'; c.fillRect(X - o.w / 2, 0, o.w, this.vh); } break;
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;

@@ -9,11 +9,11 @@ export const DEFAULT_BINDS: Binds = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD
 const LEFT: Binds = { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], jump: ['Space'], fire: ['KeyF'], spec: ['KeyG'], melee: ['KeyH'], taunt: ['KeyT'], reserve:['KeyR'],order:['KeyQ'] };
 const RIGHT: Binds = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['Enter', 'Numpad0'], fire: ['Quote', 'Numpad1'], spec: ['Semicolon', 'Numpad2'], melee: ['KeyL', 'Numpad3'], taunt: ['Slash'],reserve:['Period'],order:['Comma'] };
 export function prompts(kind:Device['kind'], binds:Binds) {
-  if(kind==='pad') return {move:'Stick',jump:'A',fire:'X / RT',spec:'Y / RB',melee:'B',up:'Stick up',skip:'Back'};
-  if(kind==='touch') return {move:'Stick',jump:'JUMP',fire:'FIRE',spec:'SPEC',melee:'DIG',up:'Stick up',skip:'SKIP'};
+  if(kind==='pad') return {belt:'LB',reserve:'LT',order:'LS',move:'Stick',jump:'A',fire:'X / RT',spec:'Y / RB',melee:'B',up:'Stick up',skip:'Back'};
+  if(kind==='touch') return {belt:'!',reserve:'ALT',order:'PING',move:'Stick',jump:'JUMP',fire:'FIRE',spec:'SPEC',melee:'DIG',up:'Stick up',skip:'SKIP'};
   const b=kind==='left'?LEFT:kind==='right'?RIGHT:binds;
   const label=(a:Action)=>(b[a][0]||'Unbound').replace(/^Key|^Digit|^Arrow/,'');
-  return {move:label('left')+' / '+label('right'),jump:label('jump'),fire:label('fire'),spec:label('spec'),melee:label('melee'),up:label('up'),skip:'Tab'};
+  return {belt:label('taunt'),reserve:label('reserve'),order:label('order'),move:label('left')+' / '+label('right'),jump:label('jump'),fire:label('fire'),spec:label('spec'),melee:label('melee'),up:label('up'),skip:'Tab'};
 }
 export type Prompts = ReturnType<typeof prompts>;
 export class Input {
