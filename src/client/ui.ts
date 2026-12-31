@@ -1,3 +1,4 @@
+import {drill,drills} from '../content/drills.ts';
 import {achievements} from './progress.ts';
 import {Studio} from './studio.ts';
 import {events,PARTIES,party,remix,workshop,starter,type Party,LABELS} from '../content/break.ts';
@@ -222,6 +223,7 @@ export class Ui {
       case 'launch':
         if (!h.info().touch) return h.play(Number(v));
         return this.previewMission(Number(v));
+      case 'drill':return h.play(drill(Number(v),s.hero));
       case 'deploy': return h.play(Number(v));
       case 'material':this.studio.brush=v;return this.draw();
       case 'tile':this.msg='';this.studio.paint(Number(v));return this.draw();
@@ -446,7 +448,7 @@ export class Ui {
       }
       case 'jobs': {
         const now=Date.now();
-        x=`<section class="wide board"><h1>Special jobs</h1><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
+        x=`<section class="wide board"><h1>Special jobs</h1><h2>Home Turf / Training</h2><div class="row">${drills.map((name,i)=>b('drill',name,i+'')).join('')}</div><p class="dim">Practice freely. Retry resets the drill. Anchor with the winch, then Down + belt + Special to brace or release.</p><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
           <div class="duo">${b('go','Challenges & NG+','mix')}${b('go','Crew events','party')}</div>
           ${MODES.filter(m=>m!=='yard').map(mode=>{
             const job=operation(mode,now);

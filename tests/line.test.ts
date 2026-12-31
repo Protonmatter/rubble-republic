@@ -26,3 +26,19 @@ test('port machines emit their own result instead of a planting event',()=>{
  const s=arena();loadMission(s,id);s.props.find(o=>o.k==='target')!.hp=0;step(s,[0]);assert.ok(s.ev.some(e=>e.e==='get'&&String(e.s).includes(name))); assert.ok(!s.ev.some(e=>e.e==='planted'))
  }
 });
+
+import {settle,damageTile} from '../src/sim/world.ts';
+import {equip} from '../src/sim/tools.ts';
+import {drill} from '../src/content/drills.ts';
+test('a brace holds the anchored section until released and credits its cutter',()=>{
+ const s=arena(),p=s.players[0];for(let y=19;y<25;y++)set(s,10,y,T.WOOD);
+ p.anchor=21*s.W+10;equip(s,p,B.D);
+ assert.equal(s.t[21*s.W+10],T.WOOD);
+ damageTile(s,10,24,100,'crush',0);settle(s);assert.equal(s.groups.length,0);
+ equip(s,p,B.D);step(s,[0]);assert.ok(s.groups.length);assert.equal(s.groups[0].owner,0)
+});
+test('training is resettable, and a broken span leaves a route home',()=>{
+ const s=arena();startJob(s,drill(0));assert.equal(s.job?.key,'practice-tools');
+ damageTile(s,20,23,99,'crush',0); step(s,[0]);assert.equal(s.route,1);
+ applyCmd(s,{c:'retry'});assert.equal(s.route,0);assert.equal(s.wipes,0)
+});

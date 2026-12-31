@@ -61,6 +61,7 @@ export function crewCause(s: State, by: number) {
   return by === FORMER_CREW || !!s.players[by]?.on;
 }
 export function retireCause(s: State, slot: number) {
+  for(const g of s.groups)if(g.owner===slot)g.owner=FORMER_CREW;
   for (const fire of s.fires) if (fire.by === slot) fire.by = FORMER_CREW;
   // A projectile can fly or burn down its fuse long after its owner leaves.
   for (const shot of s.shots) if (shot.own === slot) shot.own = FORMER_CREW;

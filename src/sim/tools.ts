@@ -70,6 +70,15 @@ export function equip(s: State, p: Player, inp: number): void {
   const down = !!(inp & B.D);
   switch (p.tool) {
     case 0: {
+      const brace=s.props.find(o=>o.k==='brace'&&o.by===p.slot&&o.hp>0);
+      if(down&&brace){brace.t=1;emit(s,'creak',brace.x,brace.y,{n:10});break}
+      if(p.anchor>=0&&down){
+        const n=p.anchor;p.anchor=-1;
+        s.props.push({id:s.nid++,k:'brace',n,t:360,by:p.slot,x:(n%s.W)*16+8,y:Math.floor(n/s.W)*16+8,h:16,w:16,hp:1,vx:0,vy:0,ground:true,plat:0,s:'',on:true});
+        emit(s,'clang',p.x,p.y);break
+      }
+      const weight=s.props.find(o=>o.k==='counterweight'&&!o.on&&(o.x-p.x)*p.face>=0&&Math.abs(o.x-p.x)<160&&Math.abs(o.y-p.y)<60)
+      if(weight&&p.anchor<0&&!down&&!(inp&B.U)){weight.on=true;p.falls=(p.falls??0)+1;break}
       if (p.anchor >= 0) {
         const i = p.anchor;
         p.anchor = -1;

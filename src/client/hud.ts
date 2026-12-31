@@ -143,15 +143,16 @@ export class Hud {
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); printArt(c,p.hero,146,y-2,20);
       spr(c, `${h.slots.includes(p.slot)&&this.uniforms.includes(p.hero)?'night':'h'}/${p.hero}/13`, 161, y - 11); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 192, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
+    if(!s.job?.party&&s.players.some(p=>p.on&&p.falls))text(c,s.players.filter(p=>p.on).map(p=>'P'+(p.slot+1)+' '+(p.falls||0)+' FALLS / '+(p.assists||0)+' ASSISTS').join('  '),320,222,'#88edff',1,.5);
     if(!s.job?.party)text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
     if(s.job?.party)text(c,standings(s),320,230,'#ffe14a',1,.5);
-    if(s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
+    if(s.job?.mode!=='practice'&&s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
       const clean=!r.wipes&&!r.deaths;
       text(c,(r.assisted?'AI CREW / ':'')+(r.contract?'BONUS MET':'BONUS MISSED')+(clean?' / CLEAN':' / DEATH OR RETRY'),320,266,'#ffe9c0',1,.5);
       const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
-    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
+    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='practice'||s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
     if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&s.mission<40)&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   /** Replace only the final panel of an existing boss briefing. The caption,

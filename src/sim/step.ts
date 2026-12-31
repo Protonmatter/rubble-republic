@@ -1,3 +1,4 @@
+import {stepSpan,drill} from '../content/drills.ts';
 import { remix,party,type Party } from '../content/break.ts';
 import { stepEvent } from './party.ts';
 import { evaluateContract, retireCause } from '../content/contracts.ts';
@@ -66,7 +67,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
     if(s.job) for(const p of s.players) p.perk=p.homePerk;
     s.jobStart=0; s.seed=s.homeSeed; s.job=null; s.rules=s.homeRules; s.runTicks=0; }
   const b = levelFor(id,s.job);
-  Object.assign(s, emptyStats);s.feats=0;s.cutTick=-1;
+  Object.assign(s, emptyStats);s.feats=0;s.route=0;s.cutTick=-1;
   s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
   s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
   s.hp = new Uint8Array(b.t.length); for (let i = 0; i < b.t.length; i++) s.hp[i] = MATS[b.t[i]].hp;
@@ -147,6 +148,7 @@ export function applyCmd(s: State, c: Cmd): void {
     launch(s,c.m);
   }
   else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 40 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 40 : 0)) launch(s, c.m); }
+  else if(c.c==='retry'&&s.job?.mode==='practice')startJob(s,s.job);
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }
 
@@ -210,7 +212,11 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
   stepPicks(s);
   stepBlasts(s);
   stepFires(s);
+  for(const o of s.props)if(o.k==='brace'&&(!s.t[o.n]||--o.t<=0)){
+    o.hp=0; s.dq.push({cell:o.n,owner:o.cutBy??o.by??-1});
+  }
   settle(s);
+  if(s.mission===42||s.job?.key==='practice-tools')stepSpan(s);
   stepGroups(s, (g, vy) => crush(s, g, vy));
   if (s.regrow.length) stepRegrow(s);
   if (s.phase === 'play') stepGoal(s);
@@ -230,7 +236,7 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
   if (vy < 1.6 || g.cells.length < 12) return; // One or two loose tiles bounce off.
   // A ceiling that has only just let go does not kill the hero touching it. There is a moment to get out.
   if (g.off >= 13) for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
-  for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', -1, 0); }
+  for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', g.owner??-1, 0); }
   for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
     s.contract = s.goal !== 'demolition' || s.saved===2;
     if(s.goal==='demolition') s.done++;
@@ -248,6 +254,7 @@ function sweep(s: State, g: Group): void {
   for (const p of s.players) if (p.on && p.alive && p.inv <= 0 && under(p.x, p.y, pw(p) - 3, ph(p))) hitPlayer(s, p, 'crush', g.tip);
   let by = -1, near = 400;
   for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - g.px) < near) { near = Math.abs(p.x - g.px); by = p.slot; }
+  by=g.owner??by;
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && e.toss <= 0 && !e.held && e.hurt <= 0 && under(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 9 : 12, 'crush', by, g.tip); }
   for (const o of s.props) if (SMASHABLE.has(o.k) && o.hp > 0 && under(o.x, o.y, o.w, Math.min(o.h, 30))) hitProp(s, o, 40, by, g.tip);
 }
@@ -332,6 +339,10 @@ function stepChaser(s: State): void {
 }
 
 function stepHub(s: State): void {
+  for(const p of s.players)if(p.on&&p.alive&&(p.prev&B.D)&&(p.prev&B.SKIP)){
+    const i=Math.round((p.x-908)/98);
+    if(i>=0&&i<3)return startJob(s,drill(i))
+  }
   if (!s.vote) return;
   s.voteT++;
   const on = s.players.filter((p) => p.on);

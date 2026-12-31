@@ -73,7 +73,7 @@ export function award(
   seats: { slot: number; joined: number }[],
 ): boolean {
   const crew = f.crew.filter((p) => !p.bot && seats.some((q) => q.slot === p.slot && q.joined === p.joined));
-  if (!crew.length || f.operation === 'yard' || f.operation==='studio'|| (f.operation === 'rush' && f.mission !== 32)) return false;
+  if (!crew.length || f.operation.startsWith('practice-') || f.operation === 'yard' || f.operation==='studio'|| (f.operation === 'rush' && f.mission !== 32)) return false;
   const { book, cleared } = profile,
     key = recordKey(f.operation || f.mission, f.diff, f.assisted),
     old = book.runs[key];

@@ -117,7 +117,7 @@ export class Renderer {
     }
     c.globalAlpha=1;
     this.tiles(s, ox, oy);
-    const marks=SUPPORTS[s.mission];
+    const marks=s.job?.mode==='practice'?null:SUPPORTS[s.mission];
     if(marks) for(const [tx,ty,label] of marks){
       const x=tx*16+8-ox,y=ty*16-oy;
       if(x<0||x>this.vw||!s.t[ty*s.W+tx])continue;
@@ -418,9 +418,12 @@ export class Renderer {
         const at = this.fallen.get(o.id) ?? this.frame; this.fallen.set(o.id, at); const k = Math.min(1, (this.frame - at) / 34), dir = o.s === 'L' ? -1 : 1, n = 'o/spire/0';
         sprFeet(c, n, X, Y + 1, false, 1, 1, dir * k * k * 1.55); if (k < 1 && f % 2) this.fx.puff(o.x + dir * k * 60, o.y - 60 * (1 - k), 2, 1.4); break;
       } put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
+      case 'counterweight': if(!o.on){c.fillStyle='#ffc441';c.fillRect(X-9,Y-33,18,28);text(c,'WINCH',X,Y-47,'#ffe14a',1,.5)}break;
+      case 'span':if(!s.route){c.fillStyle='#ffd547';for(let i=0;i<3;i++)c.fillRect(X-7,Y-4-i*5,14,2);text(c,'CUT >',X,Y-30,'#ffe14a',1,.5)}break;
+      case 'brace':c.strokeStyle='#6edfd1';c.strokeRect(X-9,Y-9,18,18);text(c,'HOLD '+Math.ceil(o.t/60),X,Y-22,'#81ffdc',1,.5);break;
       case 'target': if(machine(c,s.mission,X,Y,this.reduced?0:f))break; put(`o/${o.s || 'target'}/${(f >> 4) & 1}`); if (o.h && size(`o/${o.s}/0`)[0]) { text(c, 'v', X, Y - size(`o/${o.s}/0`)[1] - 14 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); break; } text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
       case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) {
-        if(s.mission===1 && o.x<12*16 && (p.shotT>0||!p.ground||!s.t[21*s.W+27]))break;
+        if(!s.job&&s.mission===1 && o.x<12*16 && (p.shotT>0||!p.ground||!s.t[21*s.W+27]))break;
         const labels=this.labels(p.slot);
         this.bubble(o.s.replace(/\{(\w+)\}/g,(_,a:keyof Prompts)=>labels[a]??a), X, Y - 30);
       } } break;

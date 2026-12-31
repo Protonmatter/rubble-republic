@@ -18,7 +18,7 @@ export interface Player extends Body {
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
   baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
-  callAim?:number;tap?:number; order?:number; markId?:number; pingT:number; pingX:number; pingY:number; call:string;
+  callAim?:number;tap?:number; order?:number; falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
   wave?: boolean;
@@ -40,6 +40,7 @@ export interface Prop {
   crewTnt?: boolean; by?: number; id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
 /** cells is a flat, immutable list: x, y, tile, hp, ... */
 export interface Group {
+  owner?:number;
   id: number; cells: number[]; off: number; vy: number; x0: number; x1: number; y0: number; y1: number;
   /** A toppling group turns towards tip (-1 or 1) by ang (1024 per turn) around the pixel px, py. tip 0 falls straight down. */
   tip: number; ang: number; av: number; px: number; py: number;
@@ -62,7 +63,7 @@ export interface Finish extends Stats {
   crew: { high?:number; slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
 }
 export interface State extends HasRng, Stats {
-  rescuedIds: number[];
+  route?:number;rescuedIds: number[];
   // Completed results are replaced as a whole so rollback snapshots can share them.
   result: Finish | null;
   feats:number; cutTick:number; jobStart: number; job: import('../content/operations.ts').Job | null; homeRules: Rules; homeSeed:number; runTicks: number;
