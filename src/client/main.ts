@@ -135,7 +135,7 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
   // Only a recovering guest tries again. Manual joins get the answer at once.
   const later = (attempt: () => void, status: string): number | undefined => {
     if (!recovery || recovery.signal.aborted || performance.now() + IDLE_SWEEP_MS > recovery.until) return;
-    ui.say(status);
+    ui.say(status+' '+Math.ceil((recovery.until-performance.now())/1000)+'s remaining. Select any menu to cancel.');
     return window.setTimeout(() => { if (!recovery.signal.aborted) attempt(); }, IDLE_SWEEP_MS);
   };
   const unreachable = (message: string) => {
@@ -157,7 +157,9 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
         if (!n.code && reason === 'full' && (timer = later(request, 'Waiting for a seat to reopen...'))) return;
         rejected = true;
         if (!n.code) cancel();
-        ui.say(message);
+        if(reason==='full' && recovery){
+          ui.offerWatch(code,()=>join(code,pass,true));
+        }else ui.say(message);
       },
     });
     recovery?.signal.addEventListener('abort', cancel, { once: true });
@@ -176,7 +178,7 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
           recovery ? 'Rejoined on a fresh seat.' : 'Room menu / Vote for the next site');
       },
       refused: (m) => rejected ? ui.say(m) : unreachable(m),
-      recover: (r) => join(code, pass, watch, r),
+      recover: (r) => join(code, pass, n.watching, r),
     });
     request();
   }, unreachable);
@@ -250,6 +252,7 @@ function tick(): void {
     const p=s.players[sess.slots[0]], kit=p&&HERO[p.hero];
     const card=$('#briefing');
     card.hidden=!kit||s.phase==='cut'||!!ui.screen;
+    if(c instanceof NetSession)c.syncCrew(save.book.uniforms??[],c.rb.confirmedState().mission);
     const display=presentedState(s,c.online?c.rb.confirmedState():s);
     if(kit && !card.hidden) card.textContent=!display?'Confirming extraction':H.objective(display)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName+
       (display.mission?' / '+p.lives+' reserves / '+contractStatus(display)+' '+bonus(display.job,display.mission):'');

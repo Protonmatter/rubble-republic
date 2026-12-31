@@ -1,7 +1,7 @@
-import {nextSite,siteValid} from '../content/sites.ts';
+import {nextSite,siteValid,plusReady} from '../content/sites.ts';
 import {stepGear} from '../sim/specialists.ts';
 import {stepSpan,drill} from '../content/drills.ts';
-import { remix,party,type Party } from '../content/break.ts';
+import { remix,party,type Party,PARTIES,workshop } from '../content/break.ts';
 import { stepEvent } from './party.ts';
 import { evaluateContract, retireCause } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
@@ -9,7 +9,7 @@ import { gameplayTick } from './state.ts';
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
 import { B, emit, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
-import { levelFor, RUSH, type Job } from '../content/operations.ts';
+import { levelFor, operation,RUSH, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
 import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
 import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
@@ -24,9 +24,10 @@ import { SCENES } from '../content/story.ts';
 
 export type Cmd =
   | { c: 'join'; slot: number; hero?: string; hat?: number; bot?: boolean }
+  | {c:'outfit';slot:number;ids:string}
   | { c: 'leave'; slot: number }
   | { c: 'go'; m: number }
-  | { c:'dispatch'; m:number; diff:number; heroes:string[] }
+  | { c:'dispatch'; m:number;diff:number;heroes:string[];op?:string;grid?:string;week?:number }
   | { c:'party';id:Party }
   | { c: 'retry' };
 
@@ -99,8 +100,8 @@ export function loadMission(s: State, id: number, cp = -1): void {
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
-    const {slot, joined, bot, start, perk, homePerk, hat, score} = p;
-    Object.assign(p,newPlayer(slot),{joined,bot,start,perk,homePerk,hat,score,on:true});
+    const {slot, joined, bot, start, perk, homePerk, hat, score,uniforms} = p;
+    Object.assign(p,newPlayer(slot),{joined,bot,start,perk,homePerk,hat,score,uniforms:uniforms??"",on:true});
     setHero(p, s.job?.hero || p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
     p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 || s.job?.party ? 0 : p.score; p.prev = 0xffff;
     spawnPlayer(s, p, s.cpx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11, s.cpy); i++;
@@ -134,6 +135,8 @@ export function applyCmd(s: State, c: Cmd): void {
     const m = s.players.find((q) => q.on && q.alive && q !== p && !q.out);
     if (s.phase !== 'cut') spawnPlayer(s, p, m ? m.x : s.cpx, m ? m.y : s.cpy);
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
+  } else if(c.c==='outfit'){
+    if(s.players[c.slot]?.on)s.players[c.slot].uniforms=c.ids
   } else if (c.c === 'leave') {
     const p = s.players[c.slot];
     if (p.on) {
@@ -143,11 +146,17 @@ export function applyCmd(s: State, c: Cmd): void {
     s.players[c.slot] = newPlayer(c.slot);
   }
   else if(c.c==='party'&&s.phase==='hub')startJob(s,party(c.id));
-  else if(c.c==='dispatch' && s.phase==='hub' && c.m>=1 && c.m<=unlockedTo(s.cleared)){
+  else if(c.c==='dispatch' && s.phase==='hub' && siteValid(c.m) && c.m<=unlockedTo(s.cleared)){
+    if(c.op==='plus'&&!plusReady(s.cleared))return;
+    let job:Job|undefined;
+    if(c.op==='studio'){try{job=workshop(c.grid??'')}catch{return}}
+    else if(c.op==='plus')job=remix(c.m,0,true);
+    else if(c.op==='weekly')job=operation('weekly',c.week??0);
+    else if(PARTIES.includes(c.op as Party))job=party(c.op as Party);
     const heroes=heroesFor(s.cleared);
     for(const p of s.players) if(p.on&&heroes.includes(c.heroes[p.slot]))p.start=c.heroes[p.slot];
     s.rules=s.homeRules={...s.rules,diff:c.diff,lives:[5,3,0][c.diff]};
-    launch(s,c.m);
+    if(job)startJob(s,job);else launch(s,c.m);
   }
   else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && siteValid(c.m)&&(c.m<=unlockedTo(s.cleared)||s.cleared.includes(c.m))) launch(s, c.m); }
   else if(c.c==='retry'&&s.job?.mode==='practice')startJob(s,s.job);
@@ -196,7 +205,23 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
     let pressed = 0;
     for (const p of s.players) if (p.on) {
       const bits = inputs[p.slot] | 0;
-      pressed |= bits & ~p.prev; p.prev = bits;
+      const edge=bits&~p.prev;
+      if(s.pt>=99&&!p.bot){
+        if(edge&B.SPEC)p.resultVote=B.SPEC;
+        else if(edge&B.MELEE)p.resultVote=B.MELEE;
+        else if(edge&(B.JUMP|B.FIRE))p.resultVote=B.JUMP
+      }
+      p.prev = bits;
+    }
+    const humans=s.players.filter(p=>p.on&&!p.bot);
+    const votes=humans.map(p=>p.resultVote||0);
+    if(votes.every(Boolean)||s.pt>=1499) {
+      const count=(v:number)=>votes.filter(n=>n===v).length;
+      pressed=votes.filter(Boolean).sort((a,b)=>count(b)-count(a))[0]||0
+    }
+    if(pressed===B.SPEC){
+      if(s.job)startJob(s,s.job);else loadMission(s,s.mission);
+      return;
     }
     return stepWon(s, pressed);
   }

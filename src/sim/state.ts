@@ -18,7 +18,7 @@ export interface Player extends Body {
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
   baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
-  callAim?:number;tap?:number; order?:number; tag?:number;secondRush?:number;falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
+  uniforms?:string;resultVote?:number;callAim?:number;tap?:number; order?:number; tag?:number;secondRush?:number;falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
   visible?:number;wave?: boolean;

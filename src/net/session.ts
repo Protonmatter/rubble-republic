@@ -29,6 +29,21 @@ export interface NetHooks { onState?(m: string): void; onChat?(slot: number, m: 
 export class NetSession implements Session {
   follow=-1;
   lobby:(Ballot|null)[]=[];
+  blueprint='';
+  promote(){this.say({t:'promote'})}
+  share(grid:string){this.say({t:'share',grid})}
+  uniforms(ids:string[]){this.say({t:'uniform',ids})}
+  private lastMission=-1;
+  private lastUniforms='';
+  syncCrew(ids:string[],m:number){
+    if(!this.live||this.watching||!this.slots.length)return;
+    if(this.host===this.slot && this.lastMission!==m){
+      this.lastMission=m;this.say({t:'info',m});
+    }
+    if(this.lastUniforms!==ids.join(',')){
+      this.lastUniforms=ids.join(',');this.uniforms(ids);
+    }
+  }
   get watching(){return this.slot>=4;}
   ballot(pick:Ballot){this.say({t:'ballot',pick});}
   remove(slot:number){this.say({t:'remove',slot});}
@@ -55,7 +70,7 @@ export class NetSession implements Session {
     switch (m.t) {
       case 'joined': this.code = m.code; this.slot = m.slot; this.host = m.host; this.names = m.names; this.status = m.fresh ? 'Hosting' : 'Receiving the world'; this.h.onNames?.(m.names, m.host);
         if (m.fresh) { this.joinedTick = this.rb.s.players[m.slot].joined; this.live = true; this.slots = [m.slot]; this.sent = this.rb.s.tick; } break;
-      case 'lobby':this.lobby=m.picks;break;
+      case 'lobby':this.lobby=m.picks;this.blueprint=m.grid??'';break;
       case 'names': this.names = m.names; this.host = m.host; this.h.onNames?.(m.names, m.host); break;
       case 'needsnap': { const s = this.rb.confirmedState(); this.say({ t: 'snap', to: m.to, tick: s.tick, state: packState(s) }); break; }
       case 'snap': {
@@ -70,7 +85,7 @@ export class NetSession implements Session {
       }
       case 'cmd':
         this.rb.command(m.tick, m.cmd);
-        if (m.cmd.c === 'join' && m.cmd.slot === this.slot) { this.joinedTick = m.tick; this.slots = [this.slot]; this.sent = m.tick - 1; }
+        if (m.cmd.c === 'join' && m.cmd.slot === this.slot) { this.follow=-1;this.joinedTick = m.tick; this.slots = [this.slot]; this.sent = m.tick - 1; }
         break;
       case 'chat': this.h.onChat?.(m.slot, m.m); break;
       case 'err': this.lastErr = m.m; this.status = m.m; this.h.onErr?.(m.m, m.reason); break;

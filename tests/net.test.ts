@@ -199,3 +199,46 @@ test('a spectator cannot expire a solo host, while stale viewers and inactive co
   assert.equal(room.peers[0],null);
   assert.equal(room.host,1);
 });
+
+import {starter} from '../src/content/break.ts';
+test('shared practice validates the map, cancels readiness and promotes a watcher with fresh credit',async t=>{
+  const srv=await startServer({port:0,quiet:true});
+  const clients:NetSession[]=[];
+  t.after(async()=>{for(const c of clients)c.close();await srv.close();});
+  const connect=async()=>{
+    const pipe=lagged(srv.port,1,0), s=newGame(1);
+    applyCmd(s,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,s);pipe.bind(n);await pipe.open;clients.push(n);return n;
+  };
+  // Let network events (including the 24 tick seat delay) drive assertions under CI load.
+  const advance=async(predicate:()=>boolean)=>{
+    for(let i=0;i<350&&!predicate();i++){
+      for(const n of clients)n.update([0]);
+      await wait(10);
+    }
+    assert.ok(predicate());
+  };
+  const host=await connect();host.create('A','dock',false,'key');await advance(()=>!!host.code);
+  const guest=await connect();guest.join('B',host.code,'key','mags',0);
+  const viewer=await connect();viewer.join('V',host.code,'key','ton',0,true);
+  await advance(()=>clients.every(n=>n.live&&n.rb.s.players[1].on));
+  assert.ok(viewer.live&&viewer.watching);assert.deepEqual(viewer.slots,[]);
+  assert.equal(host.rb.s.players.filter(p=>p.on).length,2);
+  const pick={ready:true,m:1,diff:1,hero:'mags'};
+  host.ballot(pick);guest.ballot(pick);
+  await advance(()=>host.lobby.filter(b=>b?.ready).length===2);
+  guest.share(starter());host.share('x'.repeat(336));
+  await advance(()=>!!host.lastErr);assert.equal(guest.blueprint,'');
+  host.share(starter());
+  await advance(()=>clients.every(n=>n.blueprint===starter()&&!n.lobby.some(b=>b?.ready)));
+  viewer.promote();
+  await advance(()=>clients.every(n=>n.rb.s.players[2].on));
+  assert.equal(viewer.slot,2);assert.deepEqual(viewer.slots,[2]);
+  viewer.uniforms(['mags','invalid']);
+  await advance(()=>clients.every(n=>n.rb.s.players[2].uniforms==='mags'));
+  for(const n of clients)n.ballot({...pick,op:'studio'});
+  await advance(()=>host.lobby.filter(b=>b?.ready).length===3);
+  host.dispatch();
+  await advance(()=>clients.every(n=>n.rb.s.job?.grid===starter()));
+  assert.equal(viewer.rb.s.players[2].kills,0);
+});

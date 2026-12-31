@@ -76,3 +76,22 @@ test('the original finale returns home, opening the separate rail chapter',()=>{
   assert.equal(s.mission,m);assert.ok(s.need||s.goal==='escape');
  }
 });
+
+import {parseInvite} from '../src/client/recent.ts';
+import {starter} from '../src/content/break.ts';
+test('parse copied invitations without accepting credentials or embedded paths',()=>{
+ assert.deepEqual(parseInvite('Rubble Republic  192.168.0.3:7777  Room abcde'),{server:'192.168.0.3:7777',code:'ABCDE'});
+ for(const bad of ['wss://a:b@foo','ws://test/a','ws://bad?key=1'])assert.equal(parseInvite('Rubble Republic  '+bad+'  Room ABCDE'),null);
+});
+test('dispatch supports practice blueprints and protects the original plus gate',()=>{
+ const s=arena();loadMission(s,0);
+ applyCmd(s,{c:'dispatch',m:1,diff:1,heroes:['mags'],op:'plus'});assert.equal(s.phase,'hub');
+ applyCmd(s,{c:'dispatch',m:1,diff:1,heroes:['mags'],op:'studio',grid:starter()});
+ assert.equal(s.job?.mode,'studio');assert.equal(s.job?.grid,starter());
+});
+test('a single vote cannot take a crew off the result page, withdrawing a voter clears the seat',()=>{
+ const s=arena();applyCmd(s,{c:'join',slot:1});s.phase='won';s.pt=110;
+ step(s,[B.JUMP,0]);assert.equal(s.phase,'won');
+ step(s,[0,B.JUMP]);assert.notEqual(s.phase,'won')
+});
+

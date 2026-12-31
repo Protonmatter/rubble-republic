@@ -2,9 +2,9 @@ import {plusReady,SITE_COUNT} from '../content/sites.ts';
 import {drill,drills} from '../content/drills.ts';
 import {achievements} from './progress.ts';
 import {Studio} from './studio.ts';
-import {events,PARTIES,party,remix,workshop,starter,type Party,LABELS} from '../content/break.ts';
+import {PALETTE,events,PARTIES,party,remix,workshop,starter,type Party,LABELS} from '../content/break.ts';
 import type { Job } from '../content/operations.ts';
-import {recentServers} from './recent.ts';
+import {recentServers,parseInvite} from './recent.ts';
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
 import {exportSave, hasCampaign, LIMIT, parseSave, type ProfileStore} from './storage.ts';
 import {contractFor} from '../content/contracts.ts';
@@ -20,7 +20,7 @@ import type { Prompts } from './input.ts';
 import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
 import { workers, clock, recordKey } from './progress.ts';
 import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS, setPiece } from '../content/campaign.ts';
-import type { RoomInfo } from '../net/protocol.ts';
+import { PROTOCOL,type RoomInfo } from '../net/protocol.ts';
 export interface Opts { speech:boolean; detail:number; particles:number; reduced:boolean; lighting:boolean; weather:boolean; flash:boolean; ambience: number; sfx: number; music: number; shake: number; fps: boolean; low: boolean }
 import type { Book } from './progress.ts';
 export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
@@ -45,6 +45,12 @@ const tileSummary = (grid: string, what = 'tile') => {
 export class Ui {
   private previewHero = '';
   private printId = '';
+  offerWatch(code:string,watch:()=>void){
+    this.say('Crew full. A spectator seat may be available.');
+    const el=document.createElement('button');el.textContent='Watch room '+code;
+    el.onclick=watch;this.root.querySelector('section')?.append(el)
+  }
+  private roomView='';
   private rosterMarkup = '';
   private crewStatus(){
     const n=this.h.room();if(!n)return '';
@@ -52,7 +58,7 @@ export class Ui {
       if(!name)return '';
       const pick=n.lobby[i],self=i===n.slot;
       const seat=i>=4?'Spectator':'P'+(i+1)+(i===n.host?' HOST':'');
-      const choice=pick?' · '+(HERO[pick.hero]?.name??'Starter')+' / '+pick.m+' / '+DIFF[pick.diff][0]+(pick.ready?' · READY':' · waiting'):'';
+      const choice=pick?' · '+(HERO[pick.hero]?.name??'Starter')+' / '+(HERO[pick.hero]?.specName??'')+' / '+(pick.op??'campaign')+' '+pick.m+' / '+DIFF[pick.diff][0]+(pick.ready?' · READY':' · waiting'):'';
       const hero=pick?.hero??n.rb.s.players[i]?.hero;
       return `<p>${i<4&&hero&&Object.hasOwn(HERO,hero)?sprite('p/'+hero):''}${seat} ${esc(name)}${self?' (you)':''}${esc(choice)}
         ${!self&&n.host===n.slot?`<button class="tiny" data-a="remove-peer" data-v="${i}">Remove</button>`:''}
@@ -61,6 +67,8 @@ export class Ui {
   }
   animate(frame:number) {
     if(this.screen==='lobby'&&frame%18===0){
+      const room=this.h.room();
+      if(room&&this.roomView!==room.slot+room.blueprint+room.rb.s.phase)return this.draw();
       const node=this.root.querySelector('#crew-status'), markup=this.crewStatus();
       // The browser normalizes quoted names when reading back innerHTML.
       if (node && this.rosterMarkup !== markup) {
@@ -118,6 +126,7 @@ export class Ui {
     root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null; if (b) { play(b.dataset.a === 'back' ? 'uiback' : 'ui'); this.act(b.dataset.a!, b.dataset.v ?? ''); } });
     root.addEventListener('change',e=>{
       const input=e.target as HTMLInputElement;
+      if(input.id.startsWith('vote-'))this.act('ballot','no');
       if(input.id==='blueprint'&&input.files?.[0]){
         void this.studio.read(input.files[0]).then(()=>{if(this.screen==='studio'){this.draw();this.say('Site imported. Undo restores the previous design.');}}).catch(e=>this.say(e.message));
         input.value='';
@@ -282,10 +291,24 @@ export class Ui {
       }
       case 'diff': this.draft.diff=Number(v); this.draft.lives=[5,3,0][this.draft.diff]; return this.draw();
       case 'lock': this.draft.lock=!this.draft.lock; return this.draw();
+      case 'parse-invite':{
+        const info=parseInvite(this.val('invitation'));
+        if(!info)return this.say('Paste the full invitation, including the room code.');
+        s.server=info.server;
+        for(const [id,value] of [['server',s.server],['code',info.code],['jpass','']]){
+          const input=this.root.querySelector<HTMLInputElement>('#'+id);if(input)input.value=value
+        }
+        this.setRooms([]);h.rooms();
+        return this.say(info.server+' · Room '+info.code+' · Client v'+PROTOCOL+'. Private rooms are hidden. Check the address before joining.')
+      }
+      case 'promote':h.room()?.promote();return;
+      case 'propose':try{
+        workshop(this.studio.grid);h.room()?.share(this.studio.grid);return this.say('Shared. Everyone must ready up again.')
+      }catch(e){return this.say((e as Error).message)}
       case 'recent':s.server=recentServers()[Number(v)]??s.server;h.persist();this.draw();h.rooms();return;
       case 'follow': {const n=h.room();if(n)n.follow=Number(v);return h.resume();}
       case 'remove-peer':h.room()?.remove(Number(v));return;
-      case 'ballot':h.room()?.ballot({hero:this.val('vote-kit'),diff:Number(this.val('vote-diff')),m:Number(this.val('vote-site')),ready:v==='yes'});return;
+      case 'ballot':h.room()?.ballot({op:this.val('vote-job'),hero:this.val('vote-kit'),diff:Number(this.val('vote-diff')),m:Number(this.val('vote-site')),ready:v==='yes'});return;
       case 'dispatch':h.room()?.dispatch();return;
       case 'watch':return h.join(this.val('code'),this.val('jpass'),true);
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
@@ -395,7 +418,7 @@ export class Ui {
     el.addEventListener('focusin',show); el.addEventListener('pointerover',show);
   }
   private val(id: string): string { return (this.root.querySelector('#' + id) as HTMLInputElement | null)?.value.trim() ?? ''; }
-  private roomList(): string { return this.rooms.length ? this.rooms.map((r) => `<button type="button" class="room" data-a="join" data-v="${esc(r.code)}" ${r.n > 3 ? 'disabled' : ''}><b>${esc(r.name)}</b><span>${r.m ? esc(MISSIONS[r.m - 1]?.name ?? '') : 'Home turf'}</span><span>${r.n}/4${r.lock ? ' locked' : ''}</span></button>`).join('') : '<p class="dim">No open rooms on this server yet.</p>'; }
+  private roomList(): string { return this.rooms.length ? this.rooms.map((r) => `<button type="button" class="room" data-a="join" data-v="${esc(r.code)}" ${r.n > 3 || !!r.v&&r.v!==PROTOCOL ? 'disabled' : ''}><b>${esc(r.name)}</b><span>${r.m ? esc(MISSIONS[r.m - 1]?.name ?? '') : 'Home turf'}</span><span>${esc(r.code)} · ${r.n}/4 players · ${r.viewers??0}/2 watching · v${r.v??'?'}${r.lock ? ' locked' : ''}</span></button>`).join('') : '<p class="dim">No open rooms on this server yet.</p>'; }
   draw(): void {
     const h = this.h, s = h.save, i = h.info(), b = (a: string, t: string, v = '', c = '') => `<button type="button" data-a="${a}" data-v="${v}" class="${c}">${t}</button>`, msg = `<p class="msg" role="status">${esc(this.msg)}</p>`, back = b('back', 'Back', '', 'quiet'); let x = '';
     switch (this.screen) {
@@ -502,18 +525,24 @@ export class Ui {
         const room=h.room();if(!room)return this.back();
         const pick=room.lobby[room.slot],state=room.rb.s,hero=pick?.hero??state.players[room.slot]?.start;
         const option=(id:string|number,label:string,value:string|number)=>`<option value="${id}" ${id===value?'selected':''}>${esc(label)}</option>`;
+        this.roomView=room.slot+room.blueprint+state.phase;
+        const jobs=[['campaign','Campaign'],['weekly','Weekly · fixed kit'],...(plusReady(state.cleared)?[['plus','NG+ · extra reinforcements']]:[]),
+          ...PARTIES.map(id=>[id,events[id][0]]),['evening','Three-round crew evening'],...(room.blueprint?[['studio','Workshop · practice']]:[])];
         this.rosterMarkup = this.crewStatus();
         x=`<section class="wide"><h1>Room ${esc(room.code)} / ${Math.round(room.rtt)} ms</h1>
           <div id="crew-status">${this.rosterMarkup}</div>
-          ${room.watching?b('follow','Watch the crew','-1'):state.phase==='hub'?`
+          ${room.blueprint?`<p>Workshop v1 · 1–4 players · Practice only</p><div style="display:grid;grid-template-columns:repeat(28,6px)">${[...room.blueprint].map(k=>'<i style="height:6px;background:'+(PALETTE[k]?.[1]??'#000')+'"></i>').join('')}</div>`:''}
+          ${room.watching?b('follow','Watch the crew','-1')+(state.phase==='hub'?b('promote','Take a free seat'):''):state.phase==='hub'?`
           <p>Every player votes. Ties favor the host. Confirm again after changing a vote.</p>
+          ${i.host?b('propose','Share my Workshop map'):''}
+          <label>Job<select id="vote-job">${jobs.map(([id,title])=>option(id,title,pick?.op??'campaign')).join('')}</select></label>
           <label>Hero<select id="vote-kit">${heroesFor(state.cleared).map(id=>option(id,HERO[id].name,hero)).join('')}</select></label>
           <label>Site<select id="vote-site">${MISSIONS.slice(0,unlockedTo(state.cleared)).map(q=>option(q.id,q.id+'. '+q.name,pick?.m??unlockedTo(state.cleared))).join('')}</select></label>
           <label>Difficulty<select id="vote-diff">${DIFF.map((d,i)=>option(i,d[0],pick?.diff??state.rules.diff)).join('')}</select></label>
           <div class="row">${b('ballot','Submit & ready','yes','hot')}${b('ballot','Wait','no')}${i.host?b('dispatch','Launch vote'):''}</div>`:'<p>Vote for the next site back at the hub.</p>'}
           ${msg}<div class="row">${back}</div></section>`;break;
       }
-      case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" type="password" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" type="password" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}${b('watch','Spectate')}${recentServers().map((v,i)=>b('recent',esc(v),String(i),'tiny')).join('')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
+      case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" type="password" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Paste invite<input id="invitation" maxlength="256" autocomplete="off"></label>${b('parse-invite','Use invite','','tiny')}<small>Local addresses need the same network. Desktop rooms close when the relay quits.</small><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" type="password" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}${b('watch','Spectate')}${recentServers().map((v,i)=>b('recent',esc(v),String(i),'tiny')).join('')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
       case 'recovery': {
         const incoming = this.preview;
         const undo = h.store.damaged ? 'The damaged copy will be set aside. Your previous backup stays.' : 'Any previous progress will be kept as a backup.';

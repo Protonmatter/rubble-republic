@@ -154,6 +154,10 @@ export class Hud {
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
     if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='practice'||s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
+    const voters=s.players.filter(p=>p.on&&!p.bot);
+    if(s.pt>=100){
+      text(c,h.keys.spec+' RETRY   '+voters.map(p=>'P'+(p.slot+1)+' '+(p.resultVote===64?'RETRY':p.resultVote===128?'HOME':p.resultVote?'NEXT':'...')).join('   '),320,306,'#8bebe1',1,.5)
+    }
     if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&nextSite(s.mission))&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   /** Replace only the final panel of an existing boss briefing. The caption,

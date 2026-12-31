@@ -96,8 +96,15 @@ export class Renderer {
       text(c,'P'+(slot+1),x+12,y+h-17,SLOT_COLOR[slot]);
     });
     if(this.views.length===3) {
-      text(c,'CREW SPLIT',480,253,'#ffb13d',2,0.5);
-      text(c,'Move closer to share a view',480,280,'#fff3e0',1,0.5);
+      c.fillStyle='#132733';c.fillRect(322,182,316,176);
+      text(c,'CREW / '+(s.goalDone?'EXTRACT':'REGROUP'),480,197,'#ffcf60',1,.5);
+      const X=(x:number)=>345+Math.floor(270*x/(s.W*16)),Y=(y:number)=>218+Math.floor(108*y/(s.H*16));
+      for(const o of s.props)if(['ship','cp','spire','target','cap'].includes(o.k)&&!o.on||o.k==='ship')text(c,o.k==='ship'?'OUT':o.k==='cp'?'F':'*',X(o.x),Y(o.y),'#ffdd82');
+      for(const p of s.players)if(p.on){
+        c.fillStyle=SLOT_COLOR[p.slot];c.fillRect(X(p.x)-3,Y(p.y)-3,6,6);
+        text(c,(p.alive?'P':'X')+(p.slot+1),X(p.x),Y(p.y)-14,SLOT_COLOR[p.slot],1,.5)
+      }
+      text(c,'F FLAG   * JOB   X DOWN   OUT EXIT',480,339,'#b4c8d7',1,.5);
     }
   }
   private view(s:State,slots:number[],alpha:number,focus?:Player):void {
@@ -305,7 +312,7 @@ export class Renderer {
         const t = 1 - p.flip / RULES.flip, u = t * t * (3 - 2 * t); if (t > 0.12 && t < 0.86 && p.melT <= 5) { fr = 18; sx = sy = 1; }
         c.translate(X, Y - 11); c.rotate(-(this.flips.get(p.slot) ?? 1) * u * Math.PI * 2); c.translate(-X, -(Y - 11));
       }
-      if (p.cloak > 0) c.globalAlpha = 0.35; const outfit=slots.includes(p.slot)&&this.uniforms.includes(p.hero)?'night':'h';
+      if (p.cloak > 0) c.globalAlpha = 0.35; const outfit=(slots.includes(p.slot)?this.uniforms.includes(p.hero):p.uniforms?.split(',').includes(p.hero))?'night':'h';
       const n = `${outfit}/${p.hero}/${fr}`; sprFeet(c, n, X + (fl ? -0 : 0), Y + 2, fl, sx, sy, p.ram > 0 || p.dashT > 0 ? p.face * 0.3 : 0);
       if (p.over > 0 || (p.rush > 0 && p.hero === 'intern')) sprTint(c, n, '#ffe14a', X - 16, Y - 30, fl, 0.25 + 0.2 * Math.sin(f * 0.4));
       const h = HATS[p.hat]; if (p.hat && h) spr(c, `hat/${h}`, X - 8 + (fl ? 1 : -1), Y - 33 - rise + (fr === 1 || fr === 3 ? 1 : 0), fl);
