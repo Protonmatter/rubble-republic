@@ -9,7 +9,8 @@ import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
-import { B, emit, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
+import { B, emit, type Enemy, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
+import { bossPhase } from './bosses.ts';
 import { levelFor, operation,evening,portWeek, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
 import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
@@ -66,6 +67,13 @@ export function startJob(s:State,job:Job):void {
   loadMission(s,job.mission);
 }
 
+/** Puts a fresh boss at the start of one of its phases. */
+function startAt(e:Enemy,phase:number):void {
+  const n=ENEMIES[e.k].attacks!.length;
+  e.burst=Math.min(phase,n-1);
+  e.hp=Math.floor(e.max*(n-e.burst)/n);
+}
+
 export function loadMission(s: State, id: number, cp = -1): void {
   if (!id) {
     if(s.job) for(const p of s.players) p.perk=p.homePerk;
@@ -99,11 +107,7 @@ export function loadMission(s: State, id: number, cp = -1): void {
   if (b.goal === 'escape') addShip(s);
   for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) {
       o.t=60;
-      const n=ENEMIES[e.k].attacks!.length;
-      if(s.job?.practicePhase){
-        o.burst=Math.min(s.job.practicePhase,n-1);
-        o.hp=Math.floor(o.max*(n-o.burst)/n);
-      }
+      if(s.job?.practicePhase)startAt(o,s.job.practicePhase);
     } }
   setChaser(s, b.chaser);
   let i = 0;
@@ -177,16 +181,37 @@ export function applyCmd(s: State, c: Cmd): void {
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }
 
+/** Restores a finished goal: the boss stays beaten and the way out is open. */
+function reopenExit(s: State, done: number): void {
+  s.done = done;
+  s.goalDone = true;
+  if (s.goal === 'boss') s.ents = s.ents.filter(e => !ENEMIES[e.k].boss);
+  addShip(s);
+}
+
+// Bosses a lone NG+ player does not have to beat again from the start after a wipe.
+const KEPT_BOSS = [16, 32];
+
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
   const cp = s.rules.diff === 2 ? -1 : s.cp;
   const { props, ents, done, goalDone, time, rescuedIds, feats,route } = s;
   const totals = statsOf(s);
   const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
+  const keep = KEPT_BOSS.includes(s.mission) && s.job?.mode === 'plus' && s.rules.diff !== 2 && s.players.filter(p => p.on).length === 1;
+  const foe = ents.find(e => ENEMIES[e.k].boss && e.hp > 0);
   loadMission(s, s.mission, cp);
+  if (keep && foe && !goalDone) {
+    const fresh = s.ents.find(e => e.k === foe.k);
+    if (fresh) startAt(fresh, bossPhase(foe, ENEMIES[foe.k]));
+  }
   Object.assign(s,totals); s.wipes++; s.rescuedIds = rescuedIds; s.time = time;
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
-  if (cp < 0) return;
+  if (cp < 0) {
+    // Site 16 has no flag, so a fall on the way to the ship used to bring the boss back.
+    if (keep && goalDone) reopenExit(s, done);
+    return;
+  }
   s.feats=feats;
   if(s.mission===46)s.route=route;
   if(s.mission===42&&route)stepSpan(s,route);
@@ -203,9 +228,7 @@ function restart(s: State): void {
   if (s.goal === 'hunt') s.ents = s.ents.filter(e => !e.mark || ents.some(old => old.id === e.id && old.hp > 0));
   s.done = done;
   if (!goalDone) return;
-  s.goalDone = true;
-  if (s.goal === 'boss') s.ents = s.ents.filter(e => !ENEMIES[e.k].boss);
-  addShip(s);
+  reopenExit(s, done);
   setChaser(s, levelFor(s.mission,s.job).after);
 }
 

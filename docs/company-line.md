@@ -29,10 +29,14 @@ Each case uses the real simulation with three reserves, up to four attempts and 
 | --- | --- | ---: | ---: | ---: |
 | Normal | 1–40 | 400/400 | 391 | 239 |
 | Normal | 41–48 | 80/80 | 80 | 73 |
-| NG+ | 1–40 | 398/400 | 370 | 223 |
+| NG+ | 1–40 | 400/400 | 375 | 223 |
 | NG+ | 41–48 | 80/80 | 80 | 67 |
 
-The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed on that build. After the Grout Pump fix, site 16 at seed 37 and site 32 at seed 73 run out of attempts. On 60 fresh solo seeds per site, first-attempt wins moved from 16 to 14 on site 16 and from 36 to 41 on site 32, which is within chance. A bot wins about a quarter of its solo attempts on site 16, so four attempts are often too few. Normal sites 1–40 retained 391 first-attempt wins. Their wipe-free first attempts fell from 243 on the reviewed build to 239. Check repeated deaths and reserve pressure during playtesting.
+The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed on that build, but sites 16 and 32 stayed close to the limit and ran out of attempts after an unrelated weapon fix.
+
+On site 16 a solo bot often beat the Auditor and then died on the way to the ship, usually under its own falling crane. The site has no checkpoint, so the boss came back at full health. On sites 16 and 32, a lone NG+ player now keeps the boss phase they reached and a finished fight after a wipe. The hardest setting still starts over. Damage, health and escort timing are unchanged. On 40 seeds that were not used for tuning, solo first-attempt wins are 31 on site 16 and 40 on site 32. Before the rule, 40 other seeds gave 8 and 28. Solo bots also win only about half of their first attempts on 6, 11, 26 and 31, which keep the old rule.
+
+Normal sites 1–40 retained 391 first-attempt wins. Their wipe-free first attempts fell from 243 on the reviewed build to 239. Check repeated deaths and reserve pressure during playtesting.
 
 To repeat the matrix, run the **Campaign balance** workflow or use Bash with Node 22.18 or newer.
 

@@ -496,3 +496,70 @@ test('every bonus counter is separated from its title', () => {
     assert.ok(!label || label.startsWith(' '), 'site ' + m + ' shows "' + label + '"');
   }
 });
+
+import { bossPhase } from '../src/sim/bosses.ts';
+import type { State } from '../src/sim/state.ts';
+
+test('a solo NG+ wipe on sites 16 and 32 keeps the boss phase and a finished fight', () => {
+  const boss = (s: State) => s.ents.find((e) => ENEMIES[e.k].boss);
+  const phase = (s: State) => bossPhase(boss(s)!, ENEMIES[boss(s)!.k]);
+  const start = (site: number, plus = true, crew = 1, diff = 1) => {
+    const s = newGame(7, { diff, lock: false, lives: 3 });
+    for (let i = 0; i < crew; i++) applyCmd(s, { c: 'join', slot: i });
+    startJob(s, remix(site, 0, plus));
+    return s;
+  };
+  const retry = (s: State) => applyCmd(s, { c: 'retry' });
+  for (const [site, last] of [
+    [16, 1],
+    [32, 2],
+  ]) {
+    for (let ph = 0; ph <= last; ph++) {
+      const s = start(site),
+        b = boss(s)!;
+      // Just inside the phase, so the refill to its start is visible.
+      b.hp = (b.max * (last + 1 - ph)) / (last + 1) - 5;
+      retry(s);
+      assert.equal(phase(s), ph, 'site ' + site);
+      assert.ok(boss(s)!.hp >= Math.floor((b.max * (last + 1 - ph)) / (last + 1)));
+      assert.equal(boss(s)!.burst, ph);
+    }
+    const weaken = (s: State) => {
+      boss(s)!.hp = 5;
+      retry(s);
+      return phase(s);
+    };
+    assert.equal(weaken(start(site)), last);
+    assert.equal(weaken(start(site, false)), 0, 'an ordinary remix starts over');
+    assert.equal(weaken(start(site, true, 2)), 0, 'a pair starts over');
+    assert.equal(weaken(start(site, true, 1, 2)), 0, 'the hardest setting starts over');
+  }
+  assert.equal(
+    (() => {
+      const s = start(11);
+      boss(s)!.hp = 5;
+      retry(s);
+      return phase(s);
+    })(),
+    0,
+    'other bosses are unchanged',
+  );
+
+  // Site 16 has no checkpoint. A wipe on the way to the ship must not bring the Auditor back.
+  const finish = (crew: number) => {
+    const s = start(16, true, crew);
+    boss(s)!.hp = 0;
+    for (let i = 0; i < 5 && !s.goalDone; i++) step(s, [0, 0]);
+    assert.ok(s.goalDone);
+    assert.equal(s.cp, -1);
+    retry(s);
+    return s;
+  };
+  const won = finish(1);
+  assert.ok(won.goalDone && !boss(won));
+  assert.equal(won.props.filter((o) => o.k === 'ship').length, 1);
+  assert.equal(won.wipes, 1);
+  assert.equal(hashState(unpackState(packState(won))), hashState(won));
+  const pair = finish(2);
+  assert.ok(!pair.goalDone && boss(pair));
+});
