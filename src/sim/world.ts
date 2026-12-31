@@ -1,3 +1,4 @@
+import { MOD } from '../content/break.ts';
 import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
@@ -98,6 +99,10 @@ export function destroyTile(s: State, tx: number, ty: number, owner = -1): void 
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
   markCut(s, tx, ty, owner);
+  // Only Derby's destructible towers score. Tool-built concrete, grates and
+  // planks remain ineligible even if they collapse and land somewhere else.
+  if (s.job?.party === 'derby' && s.timer < 3600 && s.players[owner]?.on &&
+      (k === T.WOOD || k === T.BRICK || k === T.TNT)) s.players[owner].points++;
   s.rubble++; s.t[i] = 0; s.hp[i] = 0;
   emit(s, 'brk', tx * TS + 8, ty * TS + 8, { m: k });
   if (m.boom) s.blasts.push({ x: tx * TS + 8, y: ty * TS + 8, r: m.boom, d: 12, own: 8, by: owner, t: 5 + Math.floor(rnd(s) * 5) });
@@ -113,7 +118,9 @@ export function damageTile(s: State, tx: number, ty: number, dmg: number, type: 
   const m = MATS[k];
   if (m.hp === 0 || m.hp >= 255) return false;
   if (type === 'fire' && m.flam) ignite(s, tx, ty, own);
-  const d = type === 'acid' ? dmg : dmg - m.armor;
+  const flags=s.job?.flags??0;
+  if(flags&MOD.double)dmg*=2;
+  const d = flags&MOD.one ? 255 : type === 'acid' ? dmg : dmg - m.armor;
   if (d <= 0) return false;
   if (s.hp[i] <= d) { destroyTile(s, tx, ty, crewCause(s, own) ? own : -1); return true; }
   s.hp[i] -= Math.floor(d);
@@ -350,6 +357,11 @@ function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0,
     cells.push(x, y, s.t[i], s.hp[i]);
     s.t[i] = 0; s.hp[i] = 0;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if(idx.length>1 && y1>y0)for(const p of s.players){
+    if(!p.on||!p.alive||p.anchor<0||!idx.includes(p.anchor))continue;
+    tip=p.x<(p.anchor%s.W+.5)*TS?-1:1;
+    [px,py]=corner(s,idx,tip,y1);p.anchor=-1;owner=p.slot;break;
   }
   if (idx.length === 1) wake(s, x0, y0);
   if (tip) for (let n = 0; n < cells.length; n += 4) wake(s, cells[n], cells[n + 1]);

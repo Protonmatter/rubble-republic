@@ -1,15 +1,20 @@
 // Loads the atlas and backdrops, from files or from data embedded by the single-file build.
+import { plates, portraits } from './field-guide.ts';
 import { glyphCols } from './font.ts';
 export type Img = HTMLImageElement | HTMLCanvasElement;
 declare global { interface Window { RR_ASSETS?: Record<string, string>; rr?: { host(port: number): Promise<{ port: number; lan: string[] }>; stop(): Promise<void>; quit(): void; fullscreen(on: boolean): void; platform: string } } }
 let atlas: HTMLImageElement, idx: Record<string, [number, number, number, number]> = {};
+const prints = new Map<string, HTMLImageElement>();
+const miniatures = new Map<string, HTMLCanvasElement>();
 const bgs = new Map<string, HTMLImageElement>(), tints = new Map<string, HTMLCanvasElement>();
 const url = (n: string): string => window.RR_ASSETS?.[n] ?? `assets/${n}`;
 const img = (n: string): Promise<HTMLImageElement> => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(`Missing asset ${n}`)); i.src = url(n); });
 export async function loadAssets(progress: (p: number) => void): Promise<void> {
-  const biomes = ['jungle', 'city', 'desert', 'ice', 'bio', 'hq', 'hub']; let n = 0; const total = biomes.length * 4 + 2, tick = () => progress(++n / total);
+  miniatures.clear();
+  const sheets = [...plates.map((_,i) => 'sheet'+i), 'land0','land1'];
+  const biomes = ['jungle', 'city', 'desert', 'ice', 'bio', 'hq', 'hub']; let n = 0; const total = biomes.length * 4 + 2 + sheets.length, tick = () => progress(++n / total);
   const inline = window.RR_ASSETS?.['atlas.json']; idx = inline ? JSON.parse(atob(inline.split(',')[1])) : await (await fetch(url('atlas.json'))).json(); tick(); atlas = await img('atlas.png'); tick();
-  await Promise.all(biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); })));
+  await Promise.all([...sheets.map(async name => { prints.set(name, await img(name + '.webp')); tick(); }), ...biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); }))]);
 }
 export const bg = (b: string, l: number): HTMLImageElement | undefined => bgs.get(`${b}${l}`);
 export const size = (n: string): [number, number] => { const r = idx[n]; return r ? [r[2], r[3]] : [0, 0]; };
@@ -41,3 +46,44 @@ export function text(c: Ctx, s: string, x: number, y: number, color = '#fff3e0',
   for (let i = 0; i < s.length; i++) { const k = s.charCodeAt(i) - 32; if (k > 0 && k < 95) c.drawImage(f, k * 6, 0, 6, 8, x + i * 6 * z, y, 6 * z, 8 * z); }
 }
 export function wrap(s: string, n: number): string[] { const o: string[] = []; let l = ''; for (const w of s.split(' ')) { if ((l + ' ' + w).trim().length > n) { o.push(l); l = w; } else l = (l + ' ' + w).trim(); } if (l) o.push(l); return o; }
+
+// High resolution art is kept separate from the nearest-neighbour gameplay atlas.
+// Inset the sampling window so linear filtering cannot pull in an adjacent cell.
+export function printArt(c:Ctx,id:string,x:number,y:number,w:number,h=w) {
+  const i=portraits.get(id);
+  const landscape=id.startsWith('region/');
+  const tile=landscape?Number(id.slice(7)):i;
+  if(tile===undefined) return false;
+  const cols=landscape?1:3, rows=landscape?4:2;
+  const source=prints.get((landscape?'land':'sheet')+Math.floor(tile/(cols*rows)));
+  if(!source) return false;
+  const sw=source.width/cols, sh=source.height/rows;
+  const sx=(tile%cols)*sw+4, sy=(Math.floor(tile/cols)%rows)*sh+4;
+  // The HUD reuses the same small faces every frame, even in split screen.
+  if (!landscape && w===h && w<=60) {
+    const key=id+'/'+w;
+    let face=miniatures.get(key);
+    if (!face) {
+      face=document.createElement('canvas');
+      face.width=face.height=w;
+      const ctx=face.getContext('2d')!;
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(source,sx,sy,sw-8,sh-8,0,0,w,h);
+      miniatures.set(key,face);
+    }
+    c.drawImage(face,x,y);
+    return true;
+  }
+  c.save();
+  c.imageSmoothingEnabled=true;
+  c.drawImage(source,sx,sy,sw-8,sh-8,x,y,w,h);
+  c.restore();
+  return true;
+}
+
+export function paintPrints(root:Element) {
+  for(const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-print]')){
+    const c=cv.getContext('2d')!;
+    printArt(c,cv.dataset.print!,0,0,cv.width,cv.height);
+  }
+}

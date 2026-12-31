@@ -43,3 +43,15 @@ The room owns its shared campaign unlocks. A profile MUST only add the mission t
 The online client consumes the confirmed timeline and checks both seat and join tick before writing a result. A device records the run once and credits the hero of every human seat it controls. A later occupant of the same seat receives no credit for that win. Local play consumes the current state directly. When a host loses the relay, offline continuation starts from the confirmed state. A peer on an older protocol must update before joining.
 
 Leadership transfer requires a running relay. Leaving a desktop-hosted game also shuts down the built-in relay. Tell the host before they leave.
+
+## Protocol 8 and room recovery
+
+Protocol 8 distinguishes a full room from other join errors with the optional `reason: 'full'` field. The updated client and relay also enforce matching versions because Derby scoring, relay baton ownership and Giants melee hit detection affect deterministic state. Protocol 7 clients need to update before joining.
+
+A disconnected guest first waits 700 ms. Every attempt shares one deadline, 30 seconds after the drop. If the relay cannot be reached, or the connection closes before the guest has a seat, the client dials again after two seconds. If the handshake finds a full room, it repeats the same join on its unassigned connection every two seconds. This spans the nine-second idle timeout and the three sweeps the relay needs to release every guest seat. Any other refusal ends recovery. Manual joins and rejected credentials receive immediate feedback. A menu change cancels a pending recovery. A successful rejoin uses a fresh seat and a fresh join tick. Display names grant no ownership.
+
+Spectator pings keep their own connection alive. A paused solo host can remain connected with spectators. With multiple players, the relay removes at most one idle player per room per sweep, starting with the oldest input tick. This gives the remaining players time to send inputs again if they reached the rollback limit while waiting for the disconnected seat.
+
+## Protocol 9 and NG+ reinforcements
+
+A host can open an active NG+ run to friends. On mission 16, the first skimmer check stays at mission tick 220 and subsequent checks run every 520 ticks. Other NG+ bosses keep the 260-tick interval. Protocol 8 clients would simulate extra enemies starting at tick 480, so players and relays must update together. The snapshot format is unchanged.

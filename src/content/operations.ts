@@ -1,3 +1,4 @@
+import { customLevel, altered, eventLevel, type Party } from '../content/break.ts';
 import { Builder } from '../sim/builder.ts';
 import { T } from '../sim/tiles.ts';
 import { LEVELS } from './missions.ts';
@@ -7,7 +8,9 @@ export const RUSH = [6, 11, 16, 21, 26, 30, 31, 32];
 export const MODES = ['weekly', 'survival', 'rush', 'dock', 'dig', 'yard'] as const;
 export type Mode = (typeof MODES)[number];
 export interface Job {
-  mode: Mode;
+  mode: Mode|'remix'|'plus'|'party'|'studio';
+  flags?:number;
+  party?:Party;
   key: string;
   name: string;
   brief: string;
@@ -45,6 +48,8 @@ export function operation(mode: Mode, utc: number, grid?: string): Job {
   };
 }
 export function bonus(job: Job | null, id: number): string {
+  if(job?.mode==='studio')return 'Practice only';
+  if(job?.party||job?.flags!==undefined)return 'Finish without retrying';
   if (job?.mode === 'dock') return 'Rescue both before collapse';
   if (job?.mode === 'dig') return 'Find both tunnel workers';
   if (job?.mode === 'yard') return 'Practice only';
@@ -53,6 +58,9 @@ export function bonus(job: Job | null, id: number): string {
 }
 export function levelFor(id: number, job: Job | null): Builder {
   if (!job) return LEVELS[id]();
+  if(job.mode==='plus'||job.mode==='remix')return altered(id,job);
+  if(job.party)return eventLevel(job.party);
+  if(job.mode==='studio')return customLevel(job.grid);
   if (job.mode === 'dock') {
     const b = new Builder(84, 36, job.seed);
     b.land(

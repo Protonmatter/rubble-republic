@@ -12,7 +12,7 @@ export function trial(id: number, attempt: number) {
   if (
     ![id, players, seed, lives, attempt].every(Number.isInteger) ||
     id < 1 ||
-    id > 32 ||
+    id > 40 ||
     players < 1 ||
     players > 4 ||
     lives < 0 ||

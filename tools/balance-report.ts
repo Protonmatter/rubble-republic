@@ -55,5 +55,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ),
   );
   console.log(JSON.stringify(result, null, 2));
-  if (result.incomplete.length || result.exhausted.length || result.cases !== 320) process.exitCode = 1;
+  if (result.incomplete.length || result.exhausted.length || result.cases !== 400) process.exitCode = 1;
 }

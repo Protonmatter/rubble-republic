@@ -1,14 +1,20 @@
+import {narrate} from './narration.ts';
+import type { Job } from '../content/operations.ts';
+import {recentServers} from './recent.ts';
 // Entry point: boot, main loop, session changes, saving.
-import { loadAssets, spr, text } from './assets.ts';
+import { budget, intensity } from './presentation.ts';
+import { encounters } from './field-guide.ts';
+import { loadAssets } from './assets.ts';
 import { Renderer } from './render.ts';
 import { Hud } from './hud.ts';
+import { tier } from '../sim/tools.ts';
 import { Input, type Device } from './input.ts';
 import { music, play, playEvents, soundScene, setVolumes, unlockAudio, vol } from './audio.ts';
 import { nearestView, viewOrigins } from './camera.ts';
 import { listeners } from './soundscape.ts';
 import { Ui } from './ui.ts';
 import { LocalSession, NetSession, localParticipants, isHost, type Link, type Session } from '../net/session.ts';
-import { PORT, clean, type RoomInfo } from '../net/protocol.ts';
+import { IDLE_SWEEP_MS, PORT, RECOVERY_MS, clean, type RoomInfo } from '../net/protocol.ts';
 import { startJob, applyCmd, launch, newGame } from '../sim/step.ts';
 import { cloneState, type Ev, type State } from '../sim/state.ts';
 import { contractStatus } from '../content/contracts.ts';
@@ -31,25 +37,28 @@ const cur = (): Session | null => sess ?? demo;
 
 function fit(): void { const r = innerWidth / innerHeight, tall = r < 1.2 && I.touchSeen; const w = Math.min(innerWidth, (tall ? innerHeight * 0.62 : innerHeight) * (16 / 9)), h = (w * 9) / 16; stage.style.width = `${w}px`; stage.style.height = `${h}px`; document.body.classList.toggle('tall', tall); const k = Math.max(1, Math.min(innerWidth / 640, innerHeight / 360)); document.documentElement.style.setProperty('--u', `${Math.max(1, Math.min(2.4, k)).toFixed(2)}px`); }
 addEventListener('resize', fit);
-const applyOpts = () => { vol.sfx = save.opt.sfx; vol.ambience = save.opt.ambience; vol.music = save.opt.music; setVolumes(); R.fx.shakeScale = save.opt.shake; R.low = save.opt.low; R.fx.quality = save.opt.low ? 0.5 : 1; };
+const applyOpts = () => { vol.sfx = save.opt.sfx; vol.ambience = save.opt.ambience; vol.music = save.opt.music; setVolumes(); R.fx.shakeScale = save.opt.reduced ? 0 : save.opt.shake; R.low=save.opt.detail===0;
+  R.reduced=save.opt.reduced; document.body.classList.toggle('reduced',save.opt.reduced); };
 
 function startDemo(): void { const m = [1, 2, 7, 13, 17, 24][Math.floor(Math.random() * 6)], s = newGame(Date.now() | 0, { diff: 0, lock: false, lives: 9 }, Array.from({ length: 31 }, (_, i) => i + 1)); demo = new LocalSession(s); demo.join('jill', 0, true); demo.join('fuse', 0, true); launch(s, m); while (s.phase === 'cut') demo.command({ c: 'go', m: 0 }); if (s.mission !== m) { const k = SCENES[`pre${m}`]; delete SCENES[`pre${m}`]; launch(s, m); if (k) SCENES[`pre${m}`] = k; } }
 function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess = null; paused = false; void window.rr?.stop(); builtIn=false; lan = []; if (!demo) startDemo(); ui.open('title', true); if (msg) ui.say(msg); touchEl.classList.remove('on'); }
-function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.fx.clear(); R.fx.bannerT=0;
+function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.uniforms=H.uniforms=save.book.uniforms??[]; R.fx.clear(); R.fx.bannerT=0;
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
 /** Returns false when a new campaign could not be saved and the player has not agreed to play it anyway. */
 function startLocal(fresh: boolean, pair = false, unsaved = false): boolean {
   if (fresh) {
+    const starter=save.hero;
     if (unsaved) store.startTemporary(save);
     else if (!store.erase(save)) return false;
+    if(['mags','ton','sparks'].includes(starter))save.hero=starter;
   }
   const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
   if (!save.cleared.length) launch(s, 1); enter(l);
   return true;
 }
 
-function playFromBoard(id:number|Mode):void {
+function playFromBoard(id:number|Mode|Job):void {
   if(sess?.online) return;
   let local:LocalSession;
   if(sess instanceof LocalSession) local=sess;
@@ -59,16 +68,49 @@ function playFromBoard(id:number|Mode):void {
   }
   const s=local.rb.s;
   if(typeof id==='number') applyCmd(s,{c:'go',m:id});
-  else startJob(s,operation(id,Date.now(),save.grid));
+  else startJob(s,typeof id==='object'?id:operation(id,Date.now(),save.grid));
   enter(local);
 }
 /* ---------- Online ---------- */
 function address(): string { const a = save.server.trim(); if (/^wss?:\/\//.test(a)) return a; if (a) return `${location.protocol === 'https:' && !window.rr ? 'wss' : 'ws'}://${a.includes(':') || /[a-z]\.[a-z]/i.test(a) ? a : `${a}:${PORT}`}`; if (location.protocol.startsWith('http') && !window.RR_ASSETS) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`; return ''; }
 function dial(url: string, ok: (ws: WebSocket) => void, bad: (m: string) => void): void { let ws: WebSocket, done = false; try { ws = new WebSocket(url); } catch { return bad('That address does not look right. Try 192.168.1.20:7777.'); } ws.binaryType = 'arraybuffer'; const t = setTimeout(() => { if (!done) { done = true; ws.close(); bad(`No answer from ${url}. Check the address and that the host is running.`); } }, 6000); ws.onopen = () => { if (done) return; done = true; clearTimeout(t); ok(ws); }; ws.onerror = () => { if (!done) { done = true; clearTimeout(t); bad(`Could not reach ${url}.`); } }; }
-const linkOf = (ws: WebSocket): Link => ({ send: (d) => { if (ws.readyState === 1) ws.send(d); }, close: () => { ws.onclose = null; ws.close(); } });
-function wire(ws: WebSocket, n: NetSession, ready: () => void): void {
-  ws.onmessage = (e) => { const was = n.code; n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data)); if (!was && n.code) ready(); };
-  ws.onclose = () => { if (sess !== n) return; if (isHost(n) && n.live) { const s = cloneState(n.rb.confirmedState()), l = new LocalSession(s); for (const p of s.players) if (p.on && p.slot !== n.slot) applyCmd(s, { c: 'leave', slot: p.slot }); l.slots = [n.slot]; l.rb.on = s.players.map((p) => p.on); sess = l; note('Server closed. Playing on alone.'); } else title(n.lastErr || 'Lost the connection to the room.'); };
+const linkOf = (ws: WebSocket): Link => ({
+  send: (d) => { if (ws.readyState === WebSocket.OPEN) ws.send(d); },
+  close: () => { ws.onmessage = null; ws.onclose = null; ws.close(); },
+});
+let rejoining: AbortController | undefined;
+/** One dropped connection. Every attempt to return shares the same deadline. */
+interface Recovery { signal: AbortSignal; until: number }
+interface WireHooks { ready(): void; refused?(m: string): void; recover?(r: Recovery): void }
+function wire(ws: WebSocket, n: NetSession, { ready, refused = (m) => ui.say(m), recover }: WireHooks): void {
+  let entered = false;
+  ws.onmessage = (e) => {
+    const hadCode = !!n.code;
+    n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data));
+    if (!hadCode && n.code && !n.live) ui.say('Receiving the world...');
+    // A fresh seat gets its join tick after the snapshot. Spectators never get a seat.
+    if (!entered && n.live && (n.watching || n.slots.length)) {
+      entered = true;
+      ready();
+    }
+  };
+  ws.onclose = () => {
+    if (!entered) return refused(n.lastErr || 'The room closed.');
+    if (sess !== n) return;
+    if (isHost(n) && n.live) {
+      const s = cloneState(n.rb.confirmedState()), l = new LocalSession(s);
+      for (const p of s.players) if (p.on && p.slot !== n.slot) applyCmd(s, { c: 'leave', slot: p.slot });
+      l.slots = [n.slot];
+      l.rb.on = s.players.map((p) => p.on);
+      sess = l;
+      note('Server closed. Playing on alone.');
+    } else if (recover && !n.lastErr && n.live) {
+      title('Connection lost. Rejoining the room...');
+      rejoining = new AbortController();
+      const { signal } = rejoining, until = performance.now() + RECOVERY_MS;
+      setTimeout(() => { if (!signal.aborted) recover({ signal, until }); }, 700);
+    } else title(n.lastErr || 'Lost the connection to the room.');
+  };
 }
 const note = (s: string) => { chat.push({ s, t: 420 }); };
 const hooksFor = () => ({ onChat: (slot: number, m: string) => note(`${(sess as NetSession)?.names[slot] || 'Digger'}: ${m}`), onErr: (m: string) => { ui.say(m); }, onState: (m: string) => note(m), onNames: (n: string[]) => { n.forEach((x, i) => { if (x && !seenJoin[i] && sess instanceof NetSession && i !== sess.slot) note(`${x} joined`); if (!x && seenJoin[i]) note(`${seenJoin[i]} left`); seenJoin[i] = x; }); } });
@@ -79,25 +121,81 @@ async function host(room: string, pass: string, pub: boolean): Promise<void> {
   if (!url) return ui.say('Enter a server address first. The desktop app can host by itself.');
   dial(url, (ws) => {
     let s: State; if (sess && !sess.online) { s = cloneState(sess.rb.s); for (const p of s.players) if (p.on && p.slot !== 0) applyCmd(s, { c: 'leave', slot: p.slot }); if (!s.players[0].on) applyCmd(s, { c: 'join', slot: 0, hero: save.hero, hat: save.hat }); } else { s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared); applyCmd(s, { c: 'join', slot: 0, hero: save.hero, hat: save.hat }); }
-    const n = new NetSession(linkOf(ws), s, hooksFor()); devices = [{ kind: 'solo' }]; wire(ws, n, () => { enter(n); note(`Room ${n.code} is open.`); if (lan.length) note(`Friends join: ${lan[0]}  code ${n.code}`); }); n.create(save.name, room, pub, pass);
+    const n = new NetSession(linkOf(ws), s, hooksFor()); devices = [{ kind: 'solo' }]; wire(ws, n, { ready: () => { enter(n); note(`Room ${n.code} is open.`); if (lan.length) note(`Friends join: ${lan[0]}  code ${n.code}`); } }); n.create(save.name, room, pub, pass);
   }, (m) => ui.say(m));
 }
-function join(code: string, pass: string): void {
-  save.name = clean(save.name, 14) || 'Digger'; persist(); const url = address(); if (!url) return ui.say('Enter the server address your friend sees in their pause menu.'); if (!/^[A-Z0-9]{5}$/i.test(code)) return ui.say('Room codes have 5 letters or numbers.'); ui.say('Knocking...');
-  dial(url, (ws) => { const n = new NetSession(linkOf(ws), newGame(1), hooksFor()); devices = [{ kind: 'solo' }]; wire(ws, n, () => { ui.say('Receiving the world...'); const t = setInterval(() => { if (n.live) { clearInterval(t); sess?.close(); enter(n); } else if (ws.readyState > 1) { clearInterval(t); ui.say(n.lastErr || 'The room closed.'); } }, 60); }); n.join(save.name, code.toUpperCase(), pass, save.hero, save.hat); }, (m) => ui.say(m));
+function join(code: string, pass: string, watch = false, recovery?: Recovery): void {
+  save.name = clean(save.name, 14) || 'Digger';
+  persist();
+  const url = address();
+  if (!url) return ui.say('Enter the server address your friend sees in their pause menu.');
+  if (!/^[A-Z0-9]{5}$/i.test(code)) return ui.say('Room codes have 5 letters or numbers.');
+  if (!recovery) ui.say('Knocking...');
+  // Only a recovering guest tries again. Manual joins get the answer at once.
+  const later = (attempt: () => void, status: string): number | undefined => {
+    if (!recovery || recovery.signal.aborted || performance.now() + IDLE_SWEEP_MS > recovery.until) return;
+    ui.say(status);
+    return window.setTimeout(() => { if (!recovery.signal.aborted) attempt(); }, IDLE_SWEEP_MS);
+  };
+  const unreachable = (message: string) => {
+    if (recovery?.signal.aborted) return;
+    if (!later(() => join(code, pass, watch, recovery), 'Still trying to rejoin the room...')) ui.say(message);
+  };
+  dial(url, (ws) => {
+    if (recovery?.signal.aborted) return ws.close();
+    let timer: number | undefined, rejected = false;
+    const request = () => n.join(save.name, code.toUpperCase(), pass, save.hero, save.hat, watch);
+    const cancel = () => {
+      window.clearTimeout(timer);
+      n.close();
+    };
+    const n = new NetSession(linkOf(ws), newGame(1), {
+      ...hooksFor(),
+      onErr(message, reason) {
+        // The relay may still hold a stale seat. Ask again on this unjoined socket.
+        if (!n.code && reason === 'full' && (timer = later(request, 'Waiting for a seat to reopen...'))) return;
+        rejected = true;
+        if (!n.code) cancel();
+        ui.say(message);
+      },
+    });
+    recovery?.signal.addEventListener('abort', cancel, { once: true });
+    ws.addEventListener('close', () => {
+      window.clearTimeout(timer);
+      recovery?.signal.removeEventListener('abort', cancel);
+    }, { once: true });
+    wire(ws, n, {
+      ready() {
+        recovery?.signal.removeEventListener('abort', cancel);
+        sess?.close();
+        devices = [{ kind: 'solo' }];
+        enter(n);
+        recentServers(save.server);
+        note(n.watching ? 'Spectating / Room menu to follow a player' :
+          recovery ? 'Rejoined on a fresh seat.' : 'Room menu / Vote for the next site');
+      },
+      refused: (m) => rejected ? ui.say(m) : unreachable(m),
+      recover: (r) => join(code, pass, watch, r),
+    });
+    request();
+  }, unreachable);
 }
 function rooms(): void { const url = address(); if (!url) return; dial(url, (ws) => { ws.onmessage = (e) => { try { const m = JSON.parse(e.data as string); if (m.t === 'rooms') ui.setRooms(m.rooms as RoomInfo[]); } catch { /* Not a room list. */ } ws.close(); }; ws.send('{"t":"list"}'); }, () => ui.setRooms([])); }
 
 const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => undefined); };
 const ui = new Ui($('#ui'), {
   save, store, persist, play:playFromBoard, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
+  room:()=>sess instanceof NetSession?sess:null,
   host: (a, b, c) => void host(a, b, c), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
   apply: applyOpts, fullscreen, erase: () => store.erase(save), canHost: !!window.rr, app: !!window.rr,
   info: () => ({ builtIn, playing:sess?.rb.s.phase==='play', won:sess?.rb.s.phase==='won', pads:I.pads(), flag:(sess?.rb.s.cp??-1)>=0,
     challenge:sess?bonus(sess.rb.s.job,sess.rb.s.mission):'', kits:sess?.slots.map(slot=>({slot,id:sess!.rb.s.players[slot].hero,keys:R.labels(slot)}))??[],
     server:lan[0]||address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
 });
-ui.onOpen = (o) => { I.enabled = !o || !!sess?.online; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
+ui.onOpen = (o) => {
+  rejoining?.abort();
+  rejoining = undefined;
+  I.enabled = !o; I.down.clear(); touchEl.classList.toggle('on', !o && I.touchSeen && !!sess); }; ui.capture = (f) => { I.onKey = f; };
 const pause = () => { if (!sess) return; if (ui.screen) { paused = false; ui.close(); } else { paused = true; ui.open('pause', true); } }; I.onPause = pause; $('#pause').addEventListener('click', pause);
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlockAudio, { passive: true });
 addEventListener('touchstart', () => { fit(); if (sess && !ui.screen) touchEl.classList.add('on'); }, { passive: true });
@@ -116,6 +214,8 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
     const view=nearestView(e,origins);
     R.fx.localEvent(e,s,view,R.biome);
     if (quiet) continue;
+    if(e.e==='cutline' && s.phase==='cut' && s.cutId==='pre'+s.cutThen && encounters[s.cutThen]
+       && s.cutLine===SCENES[s.cutId].lines.length-1) play('reveal',.8);
     if ((e.e==='swap'||e.e==='spawn') && sess?.slots.includes(Number(e.slot))) {
       H.showKit(Number(e.slot),String(e.h),R.labels(Number(e.slot)),s.tick);
     }
@@ -125,7 +225,10 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
 }
 function tick(): void {
   const c = cur(); if (!c) return; const s0 = c.rb.s; R.mark(s0); frame++;
-  const inputs = sess ? devices.map((d) => I.read(d)) : []; I.consume();
+  const inputs = sess ? devices.map((d,i)=>{
+    const bits=I.read(d),p=s0.players[sess!.slots[i]];
+    return p&&(bits&256)?bits|(tier(save.book.mastery[p.hero])<<10):bits;
+  }) : []; I.consume(); if(inputs.some(v=>v&512))H.skipIntro();
   if (sess && paused && !sess.online) return;
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
   if (sess) {
@@ -148,10 +251,10 @@ function tick(): void {
     if(kit && !card.hidden) card.textContent=!display?'Confirming extraction':H.objective(display)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName+
       (display.mission?' / '+p.lives+' reserves / '+contractStatus(display)+' '+bonus(display.job,display.mission):'');
   }
-  events(ev, s, !sess); R.camera(s, sess ? sess.slots : []); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
+  events(ev, s, !sess); R.camera(s,sess instanceof NetSession&&sess.watching&&sess.follow>=0?[sess.follow]:sess?.slots??[]); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));
   if (!sess && (s.phase === 'won' || s.phase === 'hub' || s.tick > 7200)) startDemo();
-  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? (s.mission === 32 ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
+  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? ((s.mission === 32||s.mission===40) ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
   if (sess && s.players[sess.slots[0]] && s.phase === 'hub') { const h = s.players[sess.slots[0]].hat; if (h !== save.hat) { save.hat = h; persist(); } }
 }
 function draw(a: number): void {
@@ -159,10 +262,13 @@ function draw(a: number): void {
   const warning=(ui.screen==='title'||(sess&&s.phase==='won'&&!ui.screen))?store.warning:'';
   if(saveWarning.textContent!==warning){saveWarning.textContent=warning;saveWarning.hidden=!warning;}
   const active = sess && (s.phase === 'play' || s.phase === 'hub');
-  soundScene(active ? R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  narrate(s,sess&&save.opt.speech&&!ui.screen?save.opt.sfx:0);
+  soundScene(active ? s.mission>=33?'dock':R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  if(frame%3===0) ui.animate(frame);
+  R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles; H.allowFlash=R.budget.flash;
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);
   if (sess) H.draw(s, R.fx, { slots: sess.slots, views:R.views, vw:R.vw, keys:R.labels(sess.slots[0]), names: sess instanceof NetSession ? sess.names : [], ping: sess instanceof NetSession ? sess.rtt : 0, stalled: stall > 30 && sess.online, chat, touch: I.touchSeen, fps, showFps: save.opt.fps, online: sess.online, code: sess instanceof NetSession ? sess.code : '' }, frame);
-  else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); if (ui.screen === 'title') { spr(h, 'logo', 40, 34 + Math.sin(frame * 0.03) * 2); text(h, 'v1.0', 632, 346, '#8c96ae', 1, 1); } }
+  else { const h = H.c; h.clearRect(0, 0, 640, 360); h.fillStyle = 'rgba(23,17,31,0.5)'; h.fillRect(0, 0, 640, 360); }
 }
 let last = 0, acc = 0, ft = 0, fn = 0; const costs: number[] = [];
 function loop(t: number): void {

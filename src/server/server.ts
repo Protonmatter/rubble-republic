@@ -1,3 +1,4 @@
+import { PARTIES } from '../content/break.ts';
 // Lobby and relay server. Never runs the game. One process, one port: static client, /healthz and WebSocket.
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -5,15 +6,15 @@ import { networkInterfaces } from 'node:os';
 import { join, normalize, extname, resolve, sep } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { MAX_CTRL, MAX_SNAP, PORT, PROTOCOL, clean, readInput, type RoomInfo, type ToClient, type ToServer } from '../net/protocol.ts';
+import { IDLE_MS, IDLE_SWEEP_MS, MAX_CTRL, MAX_SNAP, PORT, PROTOCOL, clean, readInput, type Ballot, type RoomInfo, type ToClient, type ToServer } from '../net/protocol.ts';
 import type { Cmd } from '../sim/step.ts';
 
-const LOG = 1800, IDLE_MS = 9000, RATE = 260, JOIN_MS = 20000;
-interface Peer { ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
+const LOG = 1800, RATE = 260, JOIN_MS = 20000;
+interface Peer { pick?:Ballot; ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
 interface Room { code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
 export interface ServerOptions { port?: number; host?: string; dir?: string; maxRooms?: number; quiet?: boolean }
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon' };
 
 export function startServer(o: ServerOptions = {}): Promise<{ port: number; close(): Promise<void>; http: Server; rooms: Map<string, Room> }> {
   const rooms = new Map<string, Room>(), peers = new Set<Peer>(), log = (...a: unknown[]) => { if (!o.quiet) console.log(new Date().toISOString(), ...a); };
@@ -29,33 +30,37 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
   const wss = new WebSocketServer({ server: http, maxPayload: MAX_SNAP, perMessageDeflate: { threshold: 2048 } });
   const tell = (p: Peer | null | undefined, m: ToClient) => { if (p && p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify(m)); };
   const all = (r: Room, m: ToClient) => { for (const p of r.peers) tell(p, m); };
+  const crew=(r:Room)=>r.peers.slice(0,4);
+  const lobby=(r:Room)=>all(r,{t:'lobby',picks:crew(r).map(q=>q?.pick??null)});
   const names = (r: Room) => r.peers.map((p) => p?.name ?? '');
-  const list = (): RoomInfo[] => [...rooms.values()].filter((r) => r.pub).slice(0, 60).map((r) => ({ code: r.code, name: r.name, n: r.peers.filter(Boolean).length, lock: !!r.pass, m: r.m }));
+  const list = (): RoomInfo[] => [...rooms.values()].filter((r) => r.pub).slice(0, 60).map((r) => ({ code: r.code, name: r.name, n: crew(r).filter(Boolean).length, lock: !!r.pass, m: r.m }));
   const cmd = (r: Room, tick: number, c: Cmd) => { r.cmds.push([tick, c]); for (const [k, v] of r.asked) r.asked.set(k, Math.min(v, tick)); if (r.cmds.length > 200) r.cmds.shift(); all(r, { t: 'cmd', tick, cmd: c }); };
-  const askSnap = (r: Room, to: number) => { const src = r.peers[r.host]?.slot !== to ? r.peers[r.host] : r.peers.find((p) => p && p.playing && p.slot !== to); r.asked.set(to, Infinity); tell(src, { t: 'needsnap', to }); };
+  const askSnap = (r: Room, to: number) => { const src = r.peers[r.host]?.slot !== to ? r.peers[r.host] : crew(r).find((p) => p && p.playing && p.slot !== to); r.asked.set(to, Infinity); tell(src, { t: 'needsnap', to }); };
 
   function drop(p: Peer): void {
     const r = p.room; if (!r) return;
-    p.room = null; r.peers[p.slot] = null;
+    p.room = null; r.peers[p.slot] = null;p.pick=undefined;
+    r.asked.delete(p.slot);r.resync.delete(p.slot);
+    for(const h of r.hashes.values())h.delete(p.slot);
     if (!r.peers.some(Boolean)) { rooms.delete(r.code); log('room closed', r.code); return; }
-    if (p.playing) cmd(r, r.last[p.slot] + 1, { c: 'leave', slot: p.slot });
-    if (r.host === p.slot) { r.host = r.peers.findIndex((q) => q?.playing); if (r.host < 0) { for (const q of r.peers) { tell(q, { t: 'err', m: 'The host left before you joined.' }); if (q) q.room = null; } rooms.delete(r.code); return; } for (const q of r.peers) if (q && !q.playing) askSnap(r, q.slot); }
+    if (p.playing&&p.slot<4) cmd(r, r.last[p.slot] + 1, { c: 'leave', slot: p.slot });
+    if (r.host === p.slot) { r.host = crew(r).findIndex((q) => q?.playing); if (r.host < 0) { for (const q of r.peers) { tell(q, { t: 'err', m: 'The last player left the room.' }); if (q) {q.room = null;q.ws.close(1000,'Room ended');} } rooms.delete(r.code); return; } for (const q of r.peers) if (q && !q.playing) askSnap(r, q.slot); }
     all(r, { t: 'names', names: names(r), host: r.host });
-    log('left', r.code, p.name);
+    lobby(r);log('left', r.code, p.name);
   }
 
   function control(p: Peer, m: ToServer): void {
     const r = p.room;
     switch (m.t) {
       case 'list': return tell(p, { t: 'rooms', rooms: list() });
-      case 'ping': return tell(p, { t: 'pong', c: Number(m.c) || 0 });
+      case 'ping': if(p.slot>=4)p.lastIn=Date.now();return tell(p, { t: 'pong', c: Number(m.c) || 0 });
       case 'create': {
         if (r) return tell(p, { t: 'err', m: 'Already in a room.' });
         if (m.v !== PROTOCOL) return tell(p, { t: 'err', m: 'Version mismatch. Update the game.' });
         if (rooms.size >= (o.maxRooms ?? 200)) return tell(p, { t: 'err', m: 'This server is full.' });
         let code = ''; do code = Array.from({ length: 5 }, () => ABC[randomInt(ABC.length)]).join(''); while (rooms.has(code));
         const tick = Math.max(0, Math.floor(Number(m.tick)) || 0);
-        const n: Room = { code, name: clean(m.room, 24) || 'Rubble room', pub: !!m.pub, pass: clean(m.pass, 24), peers: [p, null, null, null], host: 0, max: tick, last: [tick, 0, 0, 0], log: [], cmds: [], hashes: new Map(), m: Number(m.m) | 0, resync: new Map(), asked: new Map() };
+        const n: Room = { code, name: clean(m.room, 24) || 'Rubble room', pub: !!m.pub, pass: clean(m.pass, 24), peers: [p, null, null, null,null,null], host: 0, max: tick, last: [tick, 0, 0, 0], log: [], cmds: [], hashes: new Map(), m: Number(m.m) | 0, resync: new Map(), asked: new Map() };
         rooms.set(code, n); p.room = n; p.slot = 0; p.playing = true; p.name = clean(m.name, 14) || 'Digger'; p.lastIn = Date.now();
         log('room opened', code); return tell(p, { t: 'joined', code, slot: 0, host: 0, names: names(n), fresh: true });
       }
@@ -65,13 +70,13 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         const n = rooms.get(clean(m.code, 5).toUpperCase());
         if (!n) return tell(p, { t: 'err', m: 'No room with that code.' });
         if (n.pass && n.pass !== clean(m.pass, 24)) { if (++p.tries > 5) p.ws.close(1008, 'Too many tries'); return tell(p, { t: 'err', m: 'Wrong password.' }); }
-        const slot = n.peers.findIndex((q) => !q); if (slot < 0) return tell(p, { t: 'err', m: 'That room is full.' });
+        const slot = n.peers.findIndex((q,i) => !q && (i>=4)===!!m.watch); if (slot < 0) return tell(p, { t: 'err', reason: 'full', m: 'That room is full.' });
         p.room = n; p.slot = slot; p.playing = false; p.name = clean(m.name, 14) || 'Digger'; p.hero = clean(m.hero, 12); p.hat = Number(m.hat) | 0; p.joinAt = Date.now(); n.peers[slot] = p;
-        tell(p, { t: 'joined', code: n.code, slot, host: n.host, names: names(n), fresh: false }); all(n, { t: 'names', names: names(n), host: n.host }); askSnap(n, slot);
+        tell(p, { t: 'joined', code: n.code, slot, host: n.host, names: names(n), fresh: false }); all(n, { t: 'names', names: names(n), host: n.host }); askSnap(n, slot);lobby(n);
         return log('joined', n.code, p.name);
       }
       case 'snap': {
-        if (!r || !p.playing || typeof m.state !== 'string') return;
+        if (!r || !p.playing || p.slot>=4 || typeof m.state !== 'string') return;
         const to = Number(m.to) | 0, q = r.peers[to], tick = Number(m.tick) | 0; if (!q || q === p) return;
         if (q.playing && !r.resync.has(to)) return;
         // A command sent while this snapshot was on its way may belong inside it. Then the snapshot is too old to use.
@@ -81,8 +86,34 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       }
       case 'ready': {
         if (!r || p.playing) return;
-        p.playing = true; p.lastIn = Date.now(); const tick = r.max + 24; r.last[p.slot] = tick - 1;
+        p.playing = true; p.lastIn = Date.now(); if(p.slot>=4)return; const tick = r.max + 24; r.last[p.slot] = tick - 1;
         return cmd(r, tick, { c: 'join', slot: p.slot, hero: p.hero, hat: p.hat });
+      }
+      case 'ballot': {
+        if(!r||p.slot>=4||!p.playing||!m.pick)return;
+        const {m:id,diff,hero,ready}=m.pick;
+        if(!Number.isInteger(id)||id<1||id>40||![0,1,2].includes(diff))return;
+        p.pick={m:id,diff,hero:clean(hero,14),ready:ready===true};lobby(r);return;
+      }
+      case 'remove': {
+        if(!r||p.slot!==r.host||m.slot===p.slot||!Number.isInteger(m.slot))return;
+        const target=r.peers[m.slot];if(!target)return;
+        tell(target,{t:'err',m:'Removed by the room host.'});
+        drop(target);target.ws.close(1000,'Removed');return;
+      }
+      case 'dispatch': {
+        if(!r||p.slot!==r.host)return;
+        const team=crew(r).filter((q):q is Peer=>!!q);
+        if(team.some(q=>!q.playing||!q.pick?.ready))return tell(p,{t:'err',m:'Waiting for everyone to ready up.'});
+        // The host breaks equal votes. Remaining ties use lowest seat.
+        const choose=(key:'m'|'diff')=>{
+          const votes=team.map(q=>q.pick![key]);
+          const count=(v:number)=>votes.filter(n=>n===v).length;
+          return [p.pick![key],...votes].sort((a,b)=>count(b)-count(a))[0];
+        };
+        cmd(r,Math.max(r.max+8,...r.last)+1,{c:'dispatch',m:choose('m'),diff:choose('diff'),heroes:crew(r).map(q=>q?.pick?.hero??'')});
+        for(const q of team)q.pick={...q.pick!,ready:false};
+        lobby(r);return;
       }
       case 'hash': {
         if (!r || !p.playing) return; const tick = Number(m.tick) | 0;
@@ -94,7 +125,9 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       }
       case 'cmd': {
         if (!r || p.slot !== r.host || !p.playing) return;
-        const c = m.cmd; if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(32, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
+        const c = m.cmd;
+        if(c?.c==='party'&&PARTIES.includes(c.id))return cmd(r,Math.max(r.max+8,...r.last)+1,{c:'party',id:c.id});
+        if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(40, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
       }
       case 'chat': { const t = clean(m.m, 80); if (r && t) all(r, { t: 'chat', slot: p.slot, m: t }); return; }
       case 'info': if (r && p.slot === r.host) r.m = Number(m.m) | 0; return;
@@ -112,7 +145,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       const buf = d as Buffer;
       try {
         if (bin) {
-          const r = p.room, f = readInput(buf); if (!r || !p.playing || !f) return;
+          const r = p.room, f = readInput(buf); if (!r || !p.playing || p.slot>=4 || !f) return;
           if (f.first !== r.last[p.slot] + 1 || f.first + f.bits.length > r.max + 400) return; // Gaps or runaway ticks are never valid.
           p.lastIn = t; buf[1] = p.slot; r.last[p.slot] = f.first + f.bits.length - 1; r.max = Math.max(r.max, r.last[p.slot]);
           f.bits.forEach((b, i) => r.log.push([p.slot, f.first + i, b])); if (r.log.length > LOG * 4) r.log.splice(0, r.log.length - LOG * 3);
@@ -124,7 +157,29 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       } catch { ws.close(1007, 'Bad message'); }
     });
   });
-  const timer = setInterval(() => { const t = Date.now(); for (const p of peers) { if (p.room && p.playing && p.room.peers.filter((q) => q?.playing).length > 1 && t - p.lastIn > IDLE_MS) { tell(p, { t: 'err', m: 'Connection was idle too long.' }); drop(p); p.ws.close(1001, 'Idle'); } else if (p.room && !p.playing && t - p.joinAt > JOIN_MS) { tell(p, { t: 'err', m: 'Joining took too long.' }); drop(p); } } }, 2000);
+  const timer = setInterval(() => {
+    const t = Date.now();
+    for (const r of rooms.values()) {
+      // A silent player can stall everyone's inputs at the rollback limit.
+      // Expire the furthest-behind seat first and let the others resume.
+      const active = crew(r).filter((p): p is Peer => !!p?.playing);
+      const stalled = active.length > 1 ? active
+        .filter(p => t - p.lastIn > IDLE_MS)
+        .sort((a, b) => r.last[a.slot] - r.last[b.slot] || a.lastIn - b.lastIn)[0] : undefined;
+      for (const p of r.peers) {
+        if (!p) continue;
+        if (p === stalled || (p.slot >= 4 && p.playing && t - p.lastIn > IDLE_MS)) {
+          tell(p, { t: 'err', m: 'Connection was idle too long.' });
+          drop(p);
+          p.ws.close(1001, 'Idle');
+        } else if (!p.playing && t - p.joinAt > JOIN_MS) {
+          tell(p, { t: 'err', m: 'Joining took too long.' });
+          drop(p);
+          p.ws.close(1000, 'Join expired');
+        }
+      }
+    }
+  }, IDLE_SWEEP_MS);
   return new Promise((ok, no) => {
     http.once('error', no);
     http.listen(o.port ?? PORT, o.host ?? '0.0.0.0', () => {

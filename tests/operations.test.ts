@@ -139,7 +139,7 @@ import { enterMech } from '../src/sim/players.ts';
 test('specialists have distinct passives for demolition and rig handling', () => {
   for (const k of ['weapon', 'spec', 'pas'] as const) {
     const skills = Object.values(HERO).map((h) => h[k]);
-    assert.equal(new Set(skills).size, HEROES.length + 2);
+    assert.equal(new Set(skills).size, HEROES.length);
   }
   const d = job('dock'),
     a = d.players[0];

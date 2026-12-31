@@ -7,6 +7,18 @@ export interface EnemyDef {
   fear?: number; light?: boolean; attacks?: string[][]; move?: string; intro?: string;
 }
 export const ENEMIES: Record<string, EnemyDef> = {
+  rigger:{name:'Union Buster',hp:4,w:11,h:16,ai:'thrower',spd:.65,shot:'egrenade',rate:138,range:185,react:44,light:true,score:26},
+  watchman:{name:'Gantry Watch',hp:3,w:10,h:17,ai:'sniper',spd:0,shot:'esniper',rate:172,range:310,react:60,light:true,score:32},
+  skimmer:{name:'Skimmer',hp:3,w:11,h:16,ai:'fly',spd:1.3,fly:true,shot:'epellet',rate:110,burst:2,range:180,react:38,score:32},
+  scrapper:{name:'Scrap Dealer',hp:5,w:12,h:17,ai:'shield',spd:.86,shot:'epellet',rate:108,burst:2,range:115,react:42,score:40},
+  welder:{name:'Underwriter',hp:6,w:11,h:16,ai:'medic',spd:1.15,range:215,react:28,light:true,score:45},
+  diver:{name:'Deep Diver',hp:4,w:10,h:17,ai:'cloaker',spd:1.45,react:24,range:153,contact:true,light:true,score:32},
+  surveyor:{name:'Meter Reader',hp:4,w:10,h:16,ai:'walker',spd:.96,shot:'ebullet',rate:95,burst:3,range:205,react:43,light:true,score:26},
+  miner:{name:'Tunnel Rat',hp:4,w:11,h:16,ai:'rush',spd:2,range:210,react:25,contact:true,light:true,score:22},
+  harbor:{name:'THE HARBORMASTER',hp:190,w:60,h:69,ai:'boss',spd:.75,boss:true,mech:true,score:2750,contact:true,move:'ground',
+    attacks:[['lob','stomp','volley'],['adds','laser','charge'],['stomp','rockets','lob','charge']],intro:'Docking fees apply.'},
+  dread:{name:'THE FORECLOSURE',hp:252,w:96,h:62,ai:'boss',spd:.9,boss:true,mech:true,fly:true,score:5400,contact:true,move:'hover',
+    attacks:[['bombs','volley','laser'],['adds','rockets','spiral'],['laser','bombs','stomp','spiral','rockets']],intro:'A bank with a navy.'},
   temp: { name: 'Agency Temp', hp: 1, w: 10, h: 15, ai: 'walker', spd: 0.8, shot: 'epellet', rate: 150, burst: 1, range: 130, react: 52, fear: 1, light: true, score: 5 },
   porter: { name: 'Gas Porter', hp: 2, w: 11, h: 16, ai: 'walker', spd: 0.7, shot: 'epellet', rate: 170, burst: 1, range: 120, react: 50, fear: 1, light: true, score: 15 },
   guard: { name: 'Car Park Guard', hp: 3, w: 10, h: 16, ai: 'walker', spd: 0.9, shot: 'ebullet', rate: 70, burst: 2, range: 190, react: 34, fear: 0.8, light: true, score: 10 },

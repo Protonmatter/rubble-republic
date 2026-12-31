@@ -2,41 +2,27 @@
 import { Px, dk, lt, mix } from './px.ts';
 import { RISE } from '../../src/client/theme.ts';
 type Pal = Record<string, string>;
-interface Look { pal: Pal; head: string[]; top: string; pants: string; boots: string; glove?: string; stripe?: string; belt?: string; tie?: string; bulk?: number; robot?: boolean; cape?: string; back?: string;
+interface Look { face?: Px; pal: Pal; head?: string[]; top: string; pants: string; boots: string; glove?: string; stripe?: string; belt?: string; tie?: string; bulk?: number; robot?: boolean; cape?: string; back?: string;
   /** Shape. pads: shoulder armour, bare: arms in skin colour, coat: long tails, tail: hair or scarf that streams behind [colour, length, rows above the torso]. */
   pads?: string; bare?: boolean; coat?: string; tail?: [string, number, number]; sling?: string; pouch?: string; pack?: (p: Px, x: number, y: number) => void; over?: string; belly?: number }
 const SK = { a: '#e8b088', b: '#8a5638', c: '#c98a5e', d: '#f2c9a4', e: '#5f3a28' };
 const P = (skin: string, hair: string, hat: string, c2 = '#ffffff'): Pal => ({ s: skin, S: dk(skin, 0.28), h: hair, H: dk(hair, 0.4), c: hat, C: dk(hat, 0.35), l: lt(hat, 0.45), d: c2, D: dk(c2, 0.35), e: '#1b1426', w: '#f6f3ea', g: '#6fe3ff', G: '#2a88b8', k: '#241c30', m: '#aab4c4', M: '#66708a', r: '#e5383b', y: '#ffd23f' });
 
 export const HERO_LOOK: Record<string, Look> = {
-  pip: { over: '#48d6c4', pack: (p, x, y) => { p.rect(x - 3, y - 7, 2, 13, '#ffc750').rect(x - 3, y - 8, 7, 2, '#ffc750').rect(x + 2, y - 6, 1, 3, '#d8e0ee'); }, pal: P(SK.b, '#201b38', '#48d6c4'), top: '#307b88', stripe: '#a3ffdd', pants: '#34577a', boots: '#4b384a', glove: '#ffc750', head: [
-    '..yy..yy....', '.ycllcccCy..', '.ycckggkcC..', '.CCCCCCCCCC.', '.hssssssss..', 'hhsswesswe..', '.hssssssss..', '.hhhSwwShh..', '..hhhhhhh...'] },
-  etta: { coat: '#7a2436', pads: '#fc7242', pack: (p, x, y) => { p.box(x - 5, y, 4, 6, '#8c96ae').rect(x - 6, y - 3, 2, 3, '#ffcc7e'); }, pal: P(SK.c, '#6a2636', '#fc7242'), top: '#ad3348', stripe: '#ffcc7e', pants: '#432242', boots: '#20172a', glove: '#ffe4c8', head: [
-    '.h..cccc....', 'hhclllcccC..', '.hccyyyycc..', 'hhCCCCCCCCCC', 'hhsGggGGggG.', 'hhsGGGGGGGG.', 'hhssssssss..', 'h.hssSwwss..', '...SssssS...'] },
-  mags: { tail: ['#7a3b1e', 6, 3], pouch: '#ffd23f', over: '#ff9d2e', pal: P(SK.a, '#7a3b1e', '#ff9d2e'), top: '#ff9d2e', stripe: '#fff3a0', pants: '#46506b', boots: '#6b3f22', glove: '#d8c49a', head: [
-    '....llcc....', '..lcccccc...', '.lccccccccc.', '.CCCCCCCCCCC', '.hhsssssss..', 'hhhsswesswe.', 'hhhsssssss..', '.hhsssSSss..', '..hSssssS...'] },
-  ton: { pads: '#4fb0ff', bare: true, pouch: '#20242f', pal: P(SK.b, '#1d1620', '#4fb0ff'), top: '#3b82c4', stripe: '#d8ecff', pants: '#2f3547', boots: '#20242f', glove: '#b8c4d8', bulk: 4, head: [
-    '...cccccc...', '..clccccccC.', '..CCCCCCCCCC', '..ssssssss..', '..skkkkkkkk.', '..skGGkkGGk.', '..ssssssss..', '..hhhhhhhh..', '...hhhhhh...'] },
-  sparks: { sling: '#ffe14a', pack: (p, x, y) => { p.box(x - 5, y - 1, 5, 8, '#ffe14a').rect(x - 4, y + 1, 3, 1, '#2b2f42').rect(x - 4, y + 3, 3, 1, '#2b2f42').rect(x - 4, y - 4, 1, 3, '#9ff3ff').rect(x - 2, y - 3, 1, 2, '#9ff3ff'); }, pal: P(SK.e, '#23172b', '#ffe14a'), top: '#3a3f58', stripe: '#ffe14a', pants: '#2b2f42', boots: '#ffe14a', glove: '#ffe14a', head: [
-    '..hhhhhhh...', '.hhhhhhhhh..', 'hhhhhhhhhhh.', 'hhcccccccccc', 'hhcggGcggGc.', 'hhccccccccc.', '.hhsssssss..', '.hhssswwss..', '..hSssssS...'] },
-  fuse: { tail: ['#ffb13d', 4, 6], sling: '#ffe14a', bare: true, pouch: '#e5383b', pal: P(SK.d, '#ff5a3c', '#ff5a3c'), top: '#8b2f2a', stripe: '#ffb13d', pants: '#3a2b33', boots: '#1f1720', glove: '#1f1720', head: [
-    '...y.h.y....', '..hyhhyhh...', '.hhhhyhhhy..', '.hhhhhhhhhh.', '.hhsssssss..', '.hsswesswe..', '.hsssssssss.', '..ssSwwwS...', '...SssssS...'] },
-  vega: { tail: ['#2a1530', 8, 4], pads: '#ff6fb0', bare: true, pal: P(SK.c, '#2a1530', '#ff6fb0'), top: '#a8326e', stripe: '#ffd1e6', pants: '#3c2347', boots: '#241530', glove: '#241530', head: [
-    '....hhhhh...', '..hhhhhhhhh.', '.hhHhhhhhhh.', 'hrrhhhhhhhs.', 'hrrhsssssss.', 'hhhhswesswe.', 'hhhhsssssss.', '.hhhsssrrs..', '.hh.SssssS..'] },
-  hook: { sling: '#c8b48a', belly: 1, pack: (p, x, y) => { p.ell(x - 1, y + 3, 4, 4, '#c8b48a', 0.3).ell(x - 1, y + 3, 1.6, 1.6, '#4a4033'); }, pal: P(SK.a, '#d8a13a', '#3fd6c0'), top: '#1f7f78', stripe: '#c8fff4', pants: '#4a4033', boots: '#33291f', glove: '#7a5a34', bulk: 2, head: [
-    '..cccccccc..', '.clccccccccC', '.CCCCCCCCCCC', '..hhssssss..', '..hsswesswe.', '..hssssssss.', '..hhhhhhhh..', '..hhhSSShh..', '...hhhhhh...'] },
-  whisper: { tail: ['#b48cff', 10, 0], pal: P(SK.d, '#2b2440', '#6a4bb0', '#b48cff'), top: '#33284f', stripe: '#6a4bb0', pants: '#221a36', boots: '#151022', glove: '#6a4bb0', cape: '#6a4bb0', head: [
-    '...cccccc...', '..clccccccc.', '.cccccccccc.', '.ccCCCCCCCC.', '.ccsssssss..', '.ccswesswe..', '.cccccccccc.', '..CcccccccC.', '...CCCCCC...'] },
-  doc: { coat: '#e9eef2', pouch: '#e5383b', pal: P(SK.c, '#e8e8f0', '#7dff8a'), top: '#e9eef2', stripe: '#e5383b', pants: '#5b8f8a', boots: '#30404a', glove: '#8fe0d6', head: [
-    '..hhhhhhh...', '.hhhhhhhhh..', '.hhhmmhhhhh.', '.hhmwwmsss..', '.hssmmsssss.', '.hskkkskkk..', '.sskgkskgk..', '..sswwwwww..', '...swwwww...'] },
-  jill: { tail: ['#c0392b', 5, 1], bare: true, pack: (p, x, y) => { p.rect(x - 4, y - 6, 3, 13, '#8c96ae').rect(x - 6, y - 7, 7, 2, '#ffd23f').rect(x - 3, y + 7, 1, 4, '#d8e0ee'); }, pal: P(SK.d, '#c0392b', '#ffd08a'), top: '#c7782e', stripe: '#fff3a0', pants: '#3f4a63', boots: '#2a2230', glove: '#2a2230', bulk: 1, head: [
-    '...rrrrrr...', '..rwrrwrrrr.', '.hrrrrrrrrr.', 'hhhhssssss..', 'hhsswesswe..', 'hhsssssssss.', 'hh.sssSSs...', 'hh.SssssS...', '.h..........'] },
-  pigeon: { coat: '#3a4862', sling: '#c9d3e6', pack: (p, x, y) => { p.ell(x + 1, y - 3, 3, 2.4, '#aab4c8', 0.25).rect(x + 3, y - 6, 2, 2, '#8c96ae').set(x + 5, y - 5, '#ff9d2e').set(x + 4, y - 6, '#e5383b'); }, pal: P(SK.d, '#c9d3e6', '#4a5a7a'), top: '#4a5a7a', stripe: '#ffd23f', pants: '#2f394f', boots: '#1f2533', glove: '#f6f3ea', cape: '#3a4862', head: [
-    '..cccccccc..', '..clccyccccC', '..CCCCCCCCCC', '..hsssssss..', '..hswesswgg.', '..hssssssgg.', '..hhhhhhhhh.', '..hhwwwwhh..', '...sssss....'] },
-  unit: { pads: '#e0e6ee', pack: (p, x, y) => { p.box(x - 4, y, 4, 7, '#66708a').rect(x - 3, y - 2, 2, 2, '#ff7a3c'); }, pal: P('#9aa7b8', '#66708a', '#3fd6c0'), top: '#9aa7b8', stripe: '#3fd6c0', pants: '#66708a', boots: '#40485c', glove: '#e0e6ee', robot: true, bulk: 3, head: [
-    '......r.....', '......M.....', '..mmmmmmmm..', '.mmwmmmmmmM.', '.mkkkkkkkkM.', '.mkggkkggkM.', '.mkkkkkkkkM.', '.mmMMMMMmmM.', '..MMMMMMMM..'] },
-  intern: { over: '#c98a4a', pouch: '#f6f3ea', pal: P(SK.a, '#6b4a2a', '#e8b06a'), top: '#f3f0e6', stripe: '#c43b3b', tie: '#c43b3b', pants: '#4b4f6b', boots: '#2b2233', glove: SK.a, head: [
-    '...hhhhhh...', '..hhhhhhhhh.', '.hhhhhhhhhh.', '.hhhsshhsh..', '.hhsssssss..', '.hskggkkggk.', '.sssggssggs.', '..sssswwss..', '...SssssS...'] },
+  pip: { over: '#48d6c4', pack: (p, x, y) => { p.rect(x - 3, y - 7, 2, 13, '#ffc750').rect(x - 3, y - 8, 7, 2, '#ffc750').rect(x + 2, y - 6, 1, 3, '#d8e0ee'); }, pal: P(SK.b, '#201b38', '#48d6c4'), top: '#307b88', stripe: '#a3ffdd', pants: '#34577a', boots: '#4b384a', glove: '#ffc750' },
+  etta: { coat: '#7a2436', pads: '#fc7242', pack: (p, x, y) => { p.box(x - 5, y, 4, 6, '#8c96ae').rect(x - 6, y - 3, 2, 3, '#ffcc7e'); }, pal: P(SK.c, '#6a2636', '#fc7242'), top: '#ad3348', stripe: '#ffcc7e', pants: '#432242', boots: '#20172a', glove: '#ffe4c8' },
+  mags: { pouch: '#ffd23f', over: '#ff9d2e', pal: P(SK.a, '#7a3b1e', '#ff9d2e'), top: '#ff9d2e', stripe: '#fff3a0', pants: '#46506b', boots: '#6b3f22', glove: '#d8c49a' },
+  ton: { pads: '#4fb0ff', bare: true, pouch: '#20242f', pal: P(SK.b, '#1d1620', '#4fb0ff'), top: '#3b82c4', stripe: '#d8ecff', pants: '#2f3547', boots: '#20242f', glove: '#b8c4d8', bulk: 4 },
+  sparks: { sling: '#ffe14a', pack: (p, x, y) => { p.box(x - 5, y - 1, 5, 8, '#ffe14a').rect(x - 4, y + 1, 3, 1, '#2b2f42').rect(x - 4, y + 3, 3, 1, '#2b2f42').rect(x - 4, y - 4, 1, 3, '#9ff3ff').rect(x - 2, y - 3, 1, 2, '#9ff3ff'); }, pal: P(SK.e, '#23172b', '#ffe14a'), top: '#3a3f58', stripe: '#ffe14a', pants: '#2b2f42', boots: '#ffe14a', glove: '#ffe14a' },
+  fuse: { sling: '#ffe14a', bare: true, pouch: '#e5383b', pal: P(SK.d, '#ff5a3c', '#ff5a3c'), top: '#8b2f2a', stripe: '#ffb13d', pants: '#3a2b33', boots: '#1f1720', glove: '#1f1720' },
+  vega: { pads: '#ff6fb0', bare: true, pal: P(SK.c, '#2a1530', '#ff6fb0'), top: '#a8326e', stripe: '#ffd1e6', pants: '#3c2347', boots: '#241530', glove: '#241530' },
+  hook: { sling: '#c8b48a', belly: 1, pack: (p, x, y) => { p.ell(x - 1, y + 3, 4, 4, '#c8b48a', 0.3).ell(x - 1, y + 3, 1.6, 1.6, '#4a4033'); }, pal: P(SK.a, '#d8a13a', '#3fd6c0'), top: '#1f7f78', stripe: '#c8fff4', pants: '#4a4033', boots: '#33291f', glove: '#7a5a34', bulk: 2 },
+  whisper: { pal: P(SK.d, '#2b2440', '#6a4bb0', '#b48cff'), top: '#33284f', stripe: '#6a4bb0', pants: '#221a36', boots: '#151022', glove: '#6a4bb0', cape: '#6a4bb0' },
+  doc: { coat: '#e9eef2', pouch: '#e5383b', pal: P(SK.c, '#e8e8f0', '#7dff8a'), top: '#e9eef2', stripe: '#e5383b', pants: '#5b8f8a', boots: '#30404a', glove: '#8fe0d6' },
+  jill: { bare: true, pack: (p, x, y) => { p.rect(x - 4, y - 6, 3, 13, '#8c96ae').rect(x - 6, y - 7, 7, 2, '#ffd23f').rect(x - 3, y + 7, 1, 4, '#d8e0ee'); }, pal: P(SK.d, '#c0392b', '#ffd08a'), top: '#c7782e', stripe: '#fff3a0', pants: '#3f4a63', boots: '#2a2230', glove: '#2a2230', bulk: 1 },
+  pigeon: { coat: '#3a4862', sling: '#c9d3e6', pack: (p, x, y) => { p.ell(x + 1, y - 3, 3, 2.4, '#aab4c8', 0.25).rect(x + 3, y - 6, 2, 2, '#8c96ae').set(x + 5, y - 5, '#ff9d2e').set(x + 4, y - 6, '#e5383b'); }, pal: P(SK.d, '#c9d3e6', '#4a5a7a'), top: '#4a5a7a', stripe: '#ffd23f', pants: '#2f394f', boots: '#1f2533', glove: '#f6f3ea', cape: '#3a4862' },
+  unit: { pads: '#e0e6ee', pack: (p, x, y) => { p.box(x - 4, y, 4, 7, '#66708a').rect(x - 3, y - 2, 2, 2, '#ff7a3c'); }, pal: P('#9aa7b8', '#66708a', '#3fd6c0'), top: '#9aa7b8', stripe: '#3fd6c0', pants: '#66708a', boots: '#40485c', glove: '#e0e6ee', robot: true, bulk: 3 },
+  intern: { over: '#c98a4a', pouch: '#f6f3ea', pal: P(SK.a, '#6b4a2a', '#e8b06a'), top: '#f3f0e6', stripe: '#c43b3b', tie: '#c43b3b', pants: '#4b4f6b', boots: '#2b2233', glove: SK.a },
 };
 const grey = '#7d8499';
 export const FOE_LOOK: Record<string, Look & { gun?: string }> = {
@@ -92,12 +78,19 @@ export function person(L: Look & { gun?: string }, f: string, tell = false, rise
   p.rect(tx, ty + 6, w + bel, 1, dk(L.pants, 0.35)).rect(tx + (w >> 1), ty + 6, 2, 1, L.pouch ?? '#ffd23f');
   if (L.over) p.rect(tx + 2, ty, 1, 4, L.over).rect(tx + w - 3, ty, 1, 4, L.over).rect(tx + 2, ty + 3, w - 4, 3, L.over).rect(tx + 2, ty + 5, w - 4, 1, dk(L.over, 0.25));
   else if (L.stripe) p.rect(tx, ty + 3, w, 1, L.stripe).rect(X - 2, ty, 1, 6, L.stripe);
+  if (L.face && L.over && L.stripe) {
+    for (const x of [tx+1,tx+w-2]) p.rect(x,ty+1,1,5,L.stripe);
+    p.rect(tx+3,ty+1,2,4,'#2b263a');
+  }
   if (L.sling) p.line(tx + 1, ty + 5, tx + w - 2, ty, L.sling).line(tx + 1, ty + 6, tx + w - 2, ty + 1, dk(L.sling, 0.3));
   if (L.tie) p.rect(X + 1, ty, 2, 1, L.tie).rect(X + 1, ty + 1, 1, 4, L.tie).rect(X + 2, ty + 3, 1, 2, dk(L.tie));
   if (L.robot) p.rect(X, ty + 2, 3, 2, '#3fd6c0').set(X + 1, ty + 5, '#e5383b');
   if (L.pouch) p.rect(tx, ty + 6, 2, 3, L.pouch).rect(tx + w - 2, ty + 7, 2, 2, dk(L.pouch, 0.2));
-  // Head. Cells are drawn 12 wide and face right.
-  p.art(X - 6 + (lean > 1 ? 1 : lean < 0 ? -1 : 0), ty - L.head.length + 1 + (f === 'land' ? 1 : 0), L.head, L.pal);
+  if(L.face){
+    const x=X-Math.floor(L.face.w/2)+Math.sign(lean);
+    const y=ty-L.face.h+1+(f==='land'?1:0);
+    p.blit(L.face,x,y);
+  }else if(L.head)p.art(X - 6 + (lean > 1 ? 1 : lean < 0 ? -1 : 0), ty - L.head.length + 1 + (f === 'land' ? 1 : 0), L.head, L.pal);
   // Arms.
   const gl = L.glove ?? L.pal.s, sl = L.bare ? dk(L.pal.s, 0.1) : dk(top, 0.12), t = b > 2 ? 3 : 2;
   const arm = (ax: number, ay: number, ex: number, ey: number) => { p.line(ax, ay, ex, ey, sl, t).rect(ex, ey, 3, t, gl); };
@@ -113,9 +106,32 @@ export function person(L: Look & { gun?: string }, f: string, tell = false, rise
   return p.outline();
 }
 /** What each hero swings, 26 by 26, held at the left middle. */
+// Shared workwear with a distinct silhouette and palette for each dock trade.
+for(const [name,base,skin,coat,accent] of [
+  ['bruno','ton',SK.b,'#b34545','#ffe169'],['connie','pip',SK.e,'#d58a49','#b4edd8'],
+  ['redline','sparks',SK.c,'#228aba','#fc534b'],['inspector','doc',SK.a,'#30545c','#92efbe']
+]){
+  HERO_LOOK[name]={...HERO_LOOK[base],top:coat,over:name==='connie'?coat:undefined,
+    pads:name==='bruno'?coat:undefined,coat:name==='inspector'?coat:undefined,stripe:accent,pants:'#22314c',pal:P(skin,'#392836',coat),
+    pack:(p,x,y)=>{p.box(x-5,y-3,5,11,coat).rect(x-4,y-1,3,4,accent);
+      if(name==='bruno')p.rect(x-6,y-6,7,3,accent);
+      if(name==='redline')p.rect(x-5,y-10,2,10,'#73deff');
+      if(name==='inspector')p.line(x-4,y,x-11,y-8,accent);}};
+}
+for(const [name,base,coat,accent] of [
+  ['rigger','lobber','#a15d41','#ffcb45'],['watchman','sniper','#294958','#94ffee'],
+  ['skimmer','jet','#206580','#f9a64f'],['scrapper','shield','#953f37','#ffdf5f'],
+  ['welder','medic','#388075','#87f3db'],['diver','cloaker','#393871','#76ebff'],
+  ['surveyor','guard','#733153','#ff9478'],['miner','wrecker','#70492a','#f6d877']
+]) FOE_LOOK[name]={...FOE_LOOK[base],top:coat,stripe:accent,pants:'#26233b',pal:P(SK.c,'#1a1e2f',coat),pads:accent};
+
 export function tool(k: string): Px {
   const p = new Px(28, 24), s = '#d8e0ee', m = '#8a94ac', d = '#2a3042', w = '#8a5a34', y = 12;
   const W: Record<string, () => void> = {
+    bruno:()=>p.rect(3,y,17,2,s).box(17,y-6,4,12,'#915a45').rect(15,y+6,9,2,s),
+    connie:()=>p.rect(3,y,17,2,'#ee9f43').box(16,y-4,6,8,s),
+    redline:()=>p.box(3,y-3,16,6,'#3076a3').rect(17,y-2,6,4,'#8befee'),
+    inspector:()=>p.rect(1,y,19,2,s).box(18,y-5,4,10,'#8bdf99'),
     mags: () => p.rect(2, y, 18, 2, '#e5383b').rect(2, y, 18, 1, '#ff7a70').rect(19, y - 3, 2, 5, '#e5383b').rect(20, y - 4, 4, 2, s),
     ton: () => p.box(2, y - 5, 9, 11, '#4fb0ff').rect(9, y - 4, 2, 9, s),
     sparks: () => p.rect(2, y - 3, 9, 1, '#e5383b').rect(2, y + 3, 9, 1, '#17111f').box(11, y - 5, 7, 4, '#ff9d2e').box(11, y + 2, 7, 4, '#46c46a').line(18, y - 3, 23, y, '#9ff3ff').line(18, y + 3, 23, y, '#ffffff'),
@@ -158,6 +174,10 @@ function gun(p: Px, k: string, X: number, y: number, tell: boolean, arm: (a: num
 export function weapon(k: string): Px {
   const p = new Px(28, 14), s = '#8c96ae', m = '#566078', d = '#2a3042', w = '#8a5a34';
   const W: Record<string, () => void> = {
+    coil:()=>p.box(4,4,17,6,'#a3403c').rect(15,4,8,2,s).rect(15,8,8,2,s).rect(9,5,3,4,'#ffe165'),
+    grout:()=>p.box(3,5,18,6,'#edb563').box(7,1,8,5,s).rect(20,6,4,3,s),
+    spray:()=>p.box(4,4,13,7,'#337ada').rect(16,6,8,3,s).rect(21,5,2,5,'#77eafa'),
+    bow:()=>p.box(5,6,17,3,'#43514f').line(16,1,20,7,'#afffcd').line(20,7,16,12,'#afffcd').rect(10,6,15,1,s),
     rivet: () => p.box(4, 5, 14, 4, '#c98a3a').rect(17, 6, 6, 2, s).rect(6, 9, 3, 4, w).rect(11, 9, 3, 3, d).rect(20, 5, 1, 1, '#ffe14a'),
     nail: () => { p.box(3, 4, 11, 6, '#3b82c4').rect(14, 4, 9, 1, s).rect(14, 6, 9, 1, m).rect(14, 8, 9, 1, s).rect(22, 3, 2, 7, d).rect(6, 10, 3, 3, d).ell(9, 11, 3, 2.5, '#ffd23f'); },
     arc: () => { p.box(4, 5, 10, 5, '#3a3f58').rect(14, 6, 5, 1, s).rect(14, 8, 5, 1, s).set(20, 6, '#9ff3ff').set(21, 7, '#ffffff').set(20, 8, '#9ff3ff').rect(6, 10, 3, 3, '#ffe14a').rect(8, 3, 4, 2, '#ffe14a'); },
@@ -189,6 +209,8 @@ export function hat(k: string): Px {
   if (k === 'pan') p.rect(3, 4, 9, 6, '#6b7288').rect(3, 4, 9, 1, '#aab4c4').rect(12, 5, 4, 1, '#3a3f52').rect(2, 9, 11, 1, '#3a3f52');
   if (k === 'propeller') p.rect(4, 6, 8, 4, '#e5383b').rect(7, 6, 2, 4, '#ffd23f').rect(7, 3, 2, 3, '#8c96ae').rect(2, 2, 12, 1, '#5ab0ff');
   if (k === 'plant') p.rect(5, 6, 6, 5, '#b8623a').rect(4, 5, 8, 1, '#d8845a').rect(7, 2, 2, 3, '#2f8f4e').ell(5, 3, 2.5, 1.8, '#46c46a').ell(11, 2, 2.5, 1.8, '#46c46a');
+  if(k==='buoy')p.ell(8,5,7,3,'#fb5937').rect(6,2,4,6,'#fff8b4');
+  if(k==='captain')p.box(1,2,14,5,'#fff9e2').rect(3,7,13,2,'#22314c').rect(7,3,3,3,'#efa232');
   if (k === 'halo') p.ell(8, 4, 7, 2.6, '#ffe98a').ell(8, 4, 4.6, 1.2, '#00000000');
   if (k === 'halo') for (let x = 4; x < 12; x++) p.clr(x, 4);
   return p.outline();
@@ -197,8 +219,8 @@ export function hat(k: string): Px {
 export function portrait(L: Look, slate = false): Px {
   const s = new Px(14, 14); s.rect(1, 11, 12, 3, L.top).rect(1, 11, 12, 1, lt(L.top, 0.3)).rect(5, 10, 4, 2, L.pal.S ?? '#888888');
   if (L.stripe) s.rect(3, 11, 1, 3, L.stripe).rect(10, 11, 1, 3, L.stripe); if (L.tie || slate) s.rect(7, 11, 1, 3, L.tie ?? '#e5383b');
-  s.art(1, 11 - L.head.length, L.head, L.pal);
-  const p = s.x2().x2(), o = new Px(60, 60); o.blit(p, 2, 4);
+  if(L.head)s.art(1, 11 - L.head.length, L.head, L.pal);
+  const p = s.x2().x2(), o = new Px(60, 60); o.blit(p, 2, 4); if(L.face)o.blit(L.face,Math.floor((60-L.face.w)/2),48-L.face.h);
   return o.outline();
 }
 export const SLATE: Look = { pal: P('#f0c8a8', '#d8dce8', '#2b2f45'), top: '#23263a', stripe: '#4a5070', tie: '#e5383b', pants: '#23263a', boots: '#101020', glove: '#f0c8a8', head: ['..hhhhhhh...', '.hhhhhhhhhh.', '.hHhhhhhhhh.', '.hhsssssss..', '.hskkssskk..', '.hsswessswe.', '..sssssssss.', '..ssSwwwwS..', '...sssssS...'] };

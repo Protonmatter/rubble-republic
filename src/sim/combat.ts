@@ -1,3 +1,4 @@
+import { enemyScale, MOD } from '../content/break.ts';
 import { FORMER_CREW, releaseLoad } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Damage rules, explosions and projectiles. See RR-0001 section 4.
@@ -50,6 +51,7 @@ export function hurtEnemy(s: State, e: Enemy, dmg: number, type: Dmg, own: numbe
 
 export function killEnemy(s: State, e: Enemy, type: Dmg, own: number, dir: number): void {
   const def = ENEMIES[e.k];
+  if((s.job?.flags??0)&MOD.volatile)s.blasts.push({x:e.x,y:e.y-8,r:36,d:7,own,t:10});
   e.hp = 0;
   const p = own >= 0 ? s.players[own] : undefined;
   if (p?.on) {
@@ -196,8 +198,8 @@ export function stepShots(s: State): void {
         if (!dead && (q.own >= 0 || q.own === WILD)) {
           for (const e of s.ents) {
             if (e.hp <= 0 || e.down > 0 || e.held || e.id === q.last) continue;
-            const f = ENEMIES[e.k];
-            if (Math.abs(e.x - q.x) > f.w / 2 + d.size / 2 || q.y < e.y - f.h - d.size / 2 || q.y > e.y + d.size / 2) continue;
+            const f = ENEMIES[e.k], scale=enemyScale(s.job?.flags,f.boss);
+            if (Math.abs(e.x - q.x) > f.w*scale / 2 + d.size / 2 || q.y < e.y - f.h*scale - d.size / 2 || q.y > e.y + d.size / 2) continue;
             if (f.ai === 'shield' && e.froz <= 0 && e.stun <= 0 && (d.type === 'bullet' || d.type === 'melee') && !d.ghost && sign(q.vx) === -e.face) {
               e.src += d.dmg; if (e.src >= 10) { e.src = 0; e.stun = 100; emit(s, 'guardbreak', e.x, e.y - 10); } // Sustained fire breaks the guard.
               emit(s, 'ping', q.x, q.y); q.vx *= -0.6; q.own = -2; dead = !d.bounce; break;

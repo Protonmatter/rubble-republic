@@ -1,3 +1,5 @@
+import { work,reserve,magnet,concrete } from './tools.ts';
+import { enemyScale } from '../content/break.ts';
 import { gameplayTick } from './state.ts';
 // Hero movement, weapons, specials, melee, respawn.
 import { TS, approach, clamp, icos, isin, len, rnd, rint, sign } from './math.ts';
@@ -20,7 +22,7 @@ export function newPlayer(slot: number): Player {
     slot, rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
-    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0,
+    kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0, baton:false,points:0,tool:0,toolT:0,anchor:-1,chargeX:-1,chargeY:0,pingT:0,pingX:0,pingY:0,call:"",
   };
 }
 
@@ -60,13 +62,15 @@ const AIM = B.U | B.D | B.L | B.R;
 export function bufferActions(p: Player, inp: number): void {
   const press = inp & ~p.prev & ACTIONS;
   if (press & (B.SPEC | B.MELEE)) p.pending = (p.pending & ~AIM) | (inp & AIM);
+  // Preserve the tool chord (including rank) if its modifier was already held.
+  if((press&~B.TAUNT)&&(inp&B.TAUNT))p.pending= (p.pending & ACTIONS) | (inp & (AIM|B.TAUNT|0x1c00));
   p.pending |= press;
   p.prev = inp;
 }
 
 export function stepPlayer(s: State, p: Player, inp: number): void {
   const pending = p.pending;
-  const press = (inp & ~p.prev) | (pending & ACTIONS);
+  let press = (inp & ~p.prev) | (pending & ACTIONS);
   p.pending = 0;
   p.prev = inp;
   inp |= pending & ACTIONS;
@@ -83,6 +87,9 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
   if (press & B.TAUNT) { p.taunt = 70; emit(s, 'taunt', p.x, p.y - 24, { slot: p.slot, h: p.hero }); }
 
+  const chord=(pending&B.TAUNT)?(inp&~(AIM|0x1c00))|pending:inp;
+  const consumed=work(s,p,chord,press,()=>special(s,p,inp,reserve(p.hero)));
+  press&=~consumed;inp&=~consumed;
   // Horizontal movement.
   const under = p.ground ? MATS[tileAt(s, Math.floor(p.x / TS), Math.floor((p.y + 2) / TS))] : MATS[0];
   const icy = p.ground && (under.ice || s.mods.ice) && p.perk !== 'boots';
@@ -157,7 +164,7 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   }
   if (p.mech > 0) {
     smash(s,p);
-    if(s.job?.mode==='dig' && (inp & B.MELEE)) {
+    if((s.job?.mode==='dig'||s.mission===38) && (inp & B.MELEE)) {
       const down=!!(inp & B.D), tx=Math.floor(p.x/TS), ty=Math.floor((p.y-1)/TS);
       for(let i=-1;i<=1;i++) for(let n=1;n<=2;n++) damageTile(s,tx+(down?i:n*p.face),ty+(down?n:i-1),9,'crush',p.slot);
     }
@@ -242,10 +249,14 @@ function fire(s: State, p: Player, W: (typeof WEAPONS)[string]): void {
   if (p.gun && p.gun !== 'mech' && --p.ammo <= 0) { p.gun = ''; emit(s, 'empty', p.x, p.y - 20); }
 }
 
-const reach = (p: Player, e: Enemy, rx: number, ry: number): boolean => { const d = ENEMIES[e.k], dx = (e.x - p.x) * p.face; return e.hp > 0 && !e.held && dx > -8 - d.w / 2 && dx < rx + d.w / 2 && Math.abs(e.y - d.h / 2 - (p.y - 8)) < (ry + d.h) / 2; };
+function reach(s: State, p: Player, e: Enemy, rx: number, ry: number): boolean {
+  const d = ENEMIES[e.k], scale = enemyScale(s.job?.flags, d.boss);
+  const dx = (e.x - p.x) * p.face, hw = d.w * scale / 2, hh = d.h * scale / 2;
+  return e.hp > 0 && !e.held && dx > -8 - hw && dx < rx + hw && Math.abs(e.y - hh - (p.y - 8)) < ry / 2 + hh;
+}
 /** Someone small enough to lift, right in front. A raised shield prevents it. */
 function prey(s: State, p: Player): Enemy | undefined {
-  return s.ents.find((e) => { const d = ENEMIES[e.k]; return (d.light || e.froz > 0 && d.w < 14 && !d.mech) && e.toss <= 0 && reach(p, e, 18, 14); });
+  return s.ents.find((e) => { const d = ENEMIES[e.k]; return (d.light || e.froz > 0 && d.w < 14 && !d.mech) && e.toss <= 0 && reach(s, p, e, 18, 14); });
 }
 /** Sends somebody flying. The thrower gets the credit for whatever happens next. */
 function toss(e: Enemy, slot: number, vx: number, vy: number): void { e.held = 0; e.toss = 100; e.by = slot; e.vx = vx; e.vy = vy; e.ground = false; e.stun = 0; e.burst = 0; e.st = 0; e.fear = 0; e.al = Math.max(e.al, 1); }
@@ -268,7 +279,7 @@ function ram(s: State, p: Player): void {
   p.ram--; p.vx = p.face * 4.8;
   const x = Math.floor((p.x + p.face * 10) / TS);
   for (const y of [3, 12]) damageTile(s, x, Math.floor((p.y - y) / TS), 6, 'crush', p.slot);
-  for (const e of s.ents) if (reach(p, e, 14, 18) && e.toss <= 0 && e.hurt <= 0) { const d = ENEMIES[e.k]; hurtEnemy(s, e, d.light ? 2 : 6, 'melee', p.slot, p.face); if (e.hp > 0 && d.light) toss(e, p.slot, p.face * 6, -3); freeze(s, 2); }
+  for (const e of s.ents) if (reach(s, p, e, 14, 18) && e.toss <= 0 && e.hurt <= 0) { const d = ENEMIES[e.k]; hurtEnemy(s, e, d.light ? 2 : 6, 'melee', p.slot, p.face); if (e.hp > 0 && d.light) toss(e, p.slot, p.face * 6, -3); freeze(s, 2); }
 }
 
 function melee(s: State, p: Player): void {
@@ -287,7 +298,13 @@ function melee(s: State, p: Player): void {
   let left = act === 'yank' ? 1 : 99, hits = 0;
   for (const e of s.ents) {
     const d = ENEMIES[e.k];
-    if (left <= 0 || (side ? !reach(p, e, M.rx - 2, M.ry) || (M.rx > 40 && !solidFree(s, p, e)) : e.hp <= 0 || !!e.held || Math.abs(e.x - cx) > 10 + d.w / 2 || Math.abs(e.y - d.h / 2 - cy) > 13 + d.h / 2)) continue;
+    if (left <= 0) break;
+    if (side) {
+      if (!reach(s, p, e, M.rx - 2, M.ry) || (M.rx > 40 && !solidFree(s, p, e))) continue;
+    } else {
+      const scale = enemyScale(s.job?.flags, d.boss), hh = d.h * scale / 2;
+      if (e.hp <= 0 || e.held || Math.abs(e.x - cx) > 10 + d.w * scale / 2 || Math.abs(e.y - hh - cy) > 13 + hh) continue;
+    }
     left--; hits++;
     const far = Math.abs(e.x - p.x) > 26;
     hurtEnemy(s, e, act === 'dash' && e.al < 12 ? 20 : M.dmg, act === 'torch' ? 'fire' : act === 'chain' ? 'shock' : 'melee', p.slot, f);
@@ -312,12 +329,29 @@ function melee(s: State, p: Player): void {
 /** Long melees need a clear line. */
 const solidFree = (s: State, p: Player, e: Enemy): boolean => { for (let x = 10; x < Math.abs(e.x - p.x); x += 10) if (solidPx(s, p.x + p.face * x, p.y - 8)) return false; return true; };
 
-function special(s: State, p: Player, inp: number): void {
+function special(s: State, p: Player, inp: number, spec=HERO[p.hero].spec): void {
   const h = HERO[p.hero];
   if (p.spec <= 0) { emit(s, 'nope', p.x, p.y - 20); return; }
   const x = p.x + p.face * 6, y = p.y - 9, up = !!(inp & B.U), f = p.face, own = p.slot;
   const toss = (k: string, vx: number, vy: number) => shoot(s, k, x, y, f * vx + p.vx * 0.4, up ? vy - 2.2 : vy, own);
-  switch (h.spec) {
+  switch (spec) {
+    case 'polarity': magnet(s,p,true); break;
+    case 'pour':
+      concrete(s,p,false);
+      for(let j=-4;j<=4;j++)for(let i=-3;i<=2;i++){
+        const at=(Math.floor(p.y/TS)+i)*s.W+Math.floor(p.x/TS)+j;
+        if(s.t[at]===T.CONCRETE)s.hp[at]=24;
+      }
+      break;
+    case 'hose':
+      p.vy=-6;p.vx=f*5;p.ground=false;p.burn=0;p.jet+=75;
+      s.fires=s.fires.filter(q=>Math.abs(q.x*TS-p.x)>90||Math.abs(q.y*TS-p.y)>80);
+      emit(s,'jet',p.x,p.y);break;
+    case 'audit':
+      for(const e of s.ents)if(!ENEMIES[e.k].boss && Math.abs(e.x-x)<220 && Math.abs(e.y-y)<128){
+        e.cloak=false;e.stun=Math.max(e.stun,120);emit(s,'get',e.x,e.y-20,{s:ENEMIES[e.k].name});
+      }
+      break;
     case 'brace': {
       const ty=Math.floor((p.y-1)/TS);
       for(let i=1;i<=6;i++) {

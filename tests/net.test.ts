@@ -77,7 +77,125 @@ test('the previous client receives a clear version mismatch before opening a roo
  try{
   await new Promise<void>((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)});
   const reply=new Promise<string>(resolve=>ws.once('message',raw=>resolve(raw.toString())));
-  ws.send(JSON.stringify({t:'create',v:5,name:'Guest',room:'Testing',tick:0}));
+  ws.send(JSON.stringify({t:'create',v:8,name:'Guest',room:'Testing',tick:0}));
   assert.deepEqual(JSON.parse(await reply),{t:'err',m:'Version mismatch. Update the game.'});
  }finally{ws.terminate();await srv.close();}
+});
+
+test('a spectator watches without occupying a crew slot, only the host dispatches or removes',async t=>{
+  const srv=await startServer({port:0,quiet:true});
+  const clients:NetSession[]=[];
+  t.after(async()=>{for(const c of clients)c.close();await srv.close();});
+  const connect=async()=>{
+    const pipe=lagged(srv.port,1,0), s=newGame(1);
+    applyCmd(s,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,s);pipe.bind(n);await pipe.open;clients.push(n);return n;
+  };
+  // Let network events (including the 24 tick seat delay) drive assertions under CI load.
+  const advance=async(predicate:()=>boolean)=>{
+    for(let i=0;i<350&&!predicate();i++){
+      for(const n of clients)n.update([0]);
+      await wait(10);
+    }
+    assert.ok(predicate());
+  };
+  const host=await connect();host.create('A','dock',false,'key');await advance(()=>!!host.code);
+  const guest=await connect();guest.join('B',host.code,'key','mags',0);
+  const viewer=await connect();viewer.join('V',host.code,'key','ton',0,true);
+  await advance(()=>clients.every(n=>n.live&&n.rb.s.players[1].on));
+  assert.ok(viewer.live&&viewer.watching);assert.deepEqual(viewer.slots,[]);
+  assert.equal(host.rb.s.players.filter(p=>p.on).length,2);
+  guest.remove(0);guest.dispatch();viewer.ballot({ready:true,m:33,diff:2,hero:'doc'});
+  guest.ballot({ready:true,m:1,diff:0,hero:'sparks'});
+  host.ballot({ready:true,m:1,diff:0,hero:'ton'});
+  await advance(()=>host.lobby.filter(p=>p?.ready).length===2);assert.equal(host.lobby[1]?.hero,'sparks');assert.equal(host.lobby.filter(Boolean).length,2);
+  assert.equal(host.rb.s.mission,0);
+  host.dispatch();
+  await advance(()=>clients.every(n=>n.rb.s.cutThen===1));
+  for(const n of clients){
+    assert.equal(n.rb.s.rules.diff,0);assert.equal(n.rb.s.players[1].start,'sparks');
+    assert.equal(n.rb.s.cutThen,1);
+  }
+  host.remove(guest.slot);await advance(()=>!host.names[1]);assert.equal(host.names[1],'');assert.equal(host.host,0);
+});
+
+test('immediate dispatch waits for the joining seat, and the last player closes spectators',async t=>{
+  const srv=await startServer({port:0,quiet:true});
+  t.after(()=>srv.close());
+  const connect=async()=>{
+    const pipe=lagged(srv.port,0,0),s=newGame(12);
+    applyCmd(s,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,s);pipe.bind(n);await pipe.open;return n;
+  };
+  async function until(predicate:()=>boolean){
+    for(let i=0;i<100&&!predicate();i++)await wait(10);
+    assert.ok(predicate());
+  }
+  const host=await connect();host.create('Host','test',false,'');
+  await until(()=>!!host.code);
+  const room=srv.rooms.get(host.code)!;
+  const guest=await connect(),viewer=await connect();
+  guest.join('Guest',host.code,'','mags',0);
+  viewer.join('Viewer',host.code,'','ton',0,true);
+  await until(()=>guest.slots.length>0&&viewer.live);
+  const socket=room.peers[viewer.slot]!.ws;
+  for(const n of [guest,host])n.ballot({hero:'ton',m:1,diff:1,ready:true});
+  await until(()=>host.lobby.filter(q=>q?.ready).length===2);
+  host.dispatch();await until(()=>room.cmds.some(([,c])=>c.c==='dispatch'));
+  const tick=(kind:string)=>room.cmds.find(([,c])=>c.c===kind)![0];
+  assert.ok(tick('dispatch')>=tick('join'),'dispatch before scheduled seat');
+  guest.close();host.close();
+  await until(()=>socket.readyState===WebSocket.CLOSED);
+  assert.equal(srv.rooms.size,0);
+});
+
+import {B,packState} from '../src/sim/state.ts';
+test('a replacement replays the old occupant’s last input in the initial snapshot and resync',()=>{
+  const s=newGame(931);
+  applyCmd(s,{c:'join',slot:0});applyCmd(s,{c:'join',slot:1});
+  const n=new NetSession({send:()=>{},close:()=>{}},newGame(1));
+  n.receive(JSON.stringify({t:'joined',slot:1,host:0,code:'TEST1',fresh:false,names:['Host','Guest']}));
+  const snap={t:'snap',tick:0,state:packState(s),log:[[1,1,B.FIRE]],cmds:[[2,{c:'leave',slot:1}]]};
+  n.receive(JSON.stringify({...snap,resync:false}));
+  assert.equal(n.rb.input(1,1),B.FIRE);
+  const join={c:'join',slot:1,hero:'ton'};
+  n.receive(JSON.stringify({t:'cmd',tick:28,cmd:join}));
+  n.receive(JSON.stringify({...snap,resync:true,cmds:[...snap.cmds,[28,join]]}));
+  assert.equal(n.rb.input(1,1),B.FIRE);assert.equal(n.rb.input(1,3),0);
+});
+
+test('a spectator cannot expire a solo host, while stale viewers and inactive co-op seats still expire', async t => {
+  t.mock.timers.enable({apis:['setInterval']});
+  const srv=await startServer({port:0,quiet:true,host:'127.0.0.1'});
+  t.after(()=>srv.close());
+  async function connect() {
+    const pipe=lagged(srv.port,0,0), state=newGame(15);
+    applyCmd(state,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,state);
+    pipe.bind(n);
+    await pipe.open;
+    return n;
+  }
+  const host=await connect();
+  host.create('Host','Test',false,'');
+  await t.waitFor(()=>assert.ok(host.code));
+  const room=srv.rooms.get(host.code)!;
+  const viewer=await connect();
+  viewer.join('Observer',host.code,'','mags',0,true);
+  await t.waitFor(()=>assert.ok(room.peers[4]?.playing));
+  const solo=room.peers[0]!;
+  solo.lastIn=Date.now()-12000;
+  t.mock.timers.tick(2000);
+  assert.ok(room.peers[0]===solo);
+  assert.ok(room.peers[4]?.playing);
+  room.peers[4]!.lastIn=Date.now()-12000;
+  t.mock.timers.tick(2000);
+  assert.equal(room.peers[4],null);
+  assert.ok(room.peers[0]===solo);
+  const guest=await connect();
+  guest.join('Guest',host.code,'','ton',0);
+  await t.waitFor(()=>assert.ok(room.peers[1]?.playing));
+  t.mock.timers.tick(2000);
+  assert.equal(room.peers[0],null);
+  assert.equal(room.host,1);
 });

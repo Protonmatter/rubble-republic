@@ -57,9 +57,9 @@ export function stepProps(s: State): void {
         if (p) { o.t += fast(p); if (o.t > 16) { o.hp = 0; rescue(s, p, o); } } else o.t = Math.max(0, o.t - 1);
         fall(s, o); break;
       }
-      case 'cp': // On a rising chase, height alone reaches a checkpoint.
+      case 'cp': // Only a vertical escape can use height instead of reaching the flag.
         fall(s, o);
-        if (!o.on && s.players.some((q) => near(q, o, 16, 40) || (s.chK && s.chD === 'up' && q.on && q.alive && q.y < o.y - 4))) { o.on = true; s.cp = o.n; s.cpx = o.x; s.cpy = o.y; for (const q of s.players) if (q.on && q.alive) q.spec = Math.max(q.spec, maxSpec(q)); emit(s, 'cp', o.x, o.y - 20); }
+        if (!o.on && s.players.some((q) => near(q, o, 16, 40) || (s.chK && s.chD === 'up' && (s.mission===23||s.mission===32) && q.on && q.alive && q.y < o.y - 4))) { o.on = true; s.cp = o.n; s.cpx = o.x; s.cpy = o.y; for (const q of s.players) if (q.on && q.alive) q.spec = Math.max(q.spec, maxSpec(q)); emit(s, 'cp', o.x, o.y - 20); }
         break;
       case 'spire': {
         fall(s, o);
@@ -71,10 +71,19 @@ export function stepProps(s: State): void {
       }
       case 'target': {
         const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
-        if (o.hp <= 0) { s.done++; emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
+        if (o.hp <= 0) { s.done++; if(s.mission===35){s.chP+=64;emit(s,'get',o.x,o.y-30,{s:'DRAIN -4'});}
+          emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
       }
       case 'load': load(s, o); break;
       case 'tank': tank(s, o); break;
+      case 'magnet':
+        o.on=(s.timer%300)<150;
+        if(s.timer%150===12)for(const q of s.props)if(q.k==='roller'&&Math.abs(q.x-o.x)<260){
+          const dir=Math.sign(o.x-q.x)*(o.on?1:-1);
+          if(!q.on)hitProp(s,q,50,-1,dir);q.vx=dir*3.5;
+          emit(s,'clang',o.x,o.y-32);
+        }
+        break;
       case 'roller': roller(s, o); break;
       case 'barrel': {
         const v = o.vy; fall(s, o, 0.4);
@@ -111,7 +120,7 @@ export function stepProps(s: State): void {
         if (o.hp <= 0 || o.y > s.H * TS + 40) { o.hp = 0; emit(s, 'brk', o.x, o.y - 12, { m: T.ROCK }); emit(s, 'boom', o.x, o.y - 12, { r: 12 }); }
         break;
       }
-      case 'laser': o.on = hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
+      case 'laser': o.on = (s.mission!==37||s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x&&q.x>o.x-300)) && hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
       case 'ray': o.t--; o.on = o.t < 30; if (o.on) { killBox(s, o.x - o.w / 2, -400, o.x + o.w / 2, s.H * TS, 'shock', 4); if (o.t % 6 === 0) for (let y = Math.floor(o.y / TS) - 12; y < o.y / TS + 10; y++) damageTile(s, Math.floor(o.x / TS), y, 3, 'blast', -1); if (o.t === 29) emit(s, 'rayon', o.x, o.y); } if (o.t <= 0) o.hp = 0; break;
       case 'train': {
         const c = hazardPhase(s, o), span = s.W * TS + o.w * 2;

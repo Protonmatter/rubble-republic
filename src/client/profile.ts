@@ -9,7 +9,7 @@ export function readProfile(raw: unknown): Save {
   const data = raw as Partial<Save> | null;
   const s = data?.v === 1 ? data : {};
   const cleared = [
-    ...new Set((Array.isArray(s.cleared) ? s.cleared : []).filter((n) => Number.isInteger(n) && n > 0 && n <= 32)),
+    ...new Set((Array.isArray(s.cleared) ? s.cleared : []).filter((n) => Number.isInteger(n) && n > 0 && n <= 40)),
   ].sort((a, b) => a - b);
   const binds = structuredClone(DEFAULT_BINDS);
   for (const action of ACTIONS) {
@@ -32,6 +32,11 @@ export function readProfile(raw: unknown): Save {
     server: typeof s.server === 'string' ? s.server : '',
     rules: { diff, lock: s.rules?.lock === true, lives: [5, 3, 0][diff] },
     opt: {
+      speech:s.opt?.speech===true,
+      detail: s.opt && [0,1,2,3].includes(s.opt.detail) ? s.opt.detail : s.opt?.low ? 0 : 1,
+      particles: level(s.opt?.particles, 1),
+      lighting: s.opt?.lighting !== false, weather: s.opt?.weather !== false,
+      reduced: s.opt?.reduced === true, flash: s.opt?.flash !== false,
       sfx: level(s.opt?.sfx, 0.8),
       music: level(s.opt?.music, 0.55),
       ambience: level(s.opt?.ambience, Math.min(0.6, level(s.opt?.sfx, 0.8))),

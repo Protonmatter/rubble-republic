@@ -50,6 +50,10 @@ export const SHOTS: Record<string, ShotDef> = {
 };
 export interface WeaponDef { name: string; shot: string; rate: number; count?: number; spread?: number; spin?: number; recoil?: number; ammo?: number; lift?: number; sfx: string }
 export const WEAPONS: Record<string, WeaponDef> = {
+  coil:{name:'Arc Magnet',shot:'arc',rate:14,spread:.18,sfx:'beam',count:2},
+  grout:{name:'Grout Pump',shot:'shock',rate:17,spread:.15,sfx:'rifle'},
+  spray:{name:'Deck Hose',shot:'nail',rate:6,spread:1.6,count:3,sfx:'smg'},
+  bow:{name:'Inspection Crossbow',shot:'rail',rate:31,spread:0,sfx:'rifle'},
   rivet: { name: 'Rivet Rifle', shot: 'rivet', rate: 7, spread: 0.25, sfx: 'rifle' },
   nail: { name: 'Rotary Nailgun', shot: 'nail', rate: 3, spread: 0.7, spin: 22, recoil: 0.12, sfx: 'nail' },
   arc: { name: 'Arc Welder', shot: 'arc', rate: 8, spread: 0.6, sfx: 'zap' },

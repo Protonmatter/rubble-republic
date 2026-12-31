@@ -32,6 +32,9 @@ const SET_PIECES = [
   'Two cranes over the arena',
   'Three cranes over the arena',
   'Two loads in the core',
+  'Three moving freight lines','Reversing magnets and pipe racks','Release valves on a flooded quay',
+  'Twin cranes carrying stone and TNT','Laser gates wired to the relays','A drill and three packed seams',
+  'Conveyors on a sinking freighter','Two moving decks and a final flood',
 ];
 export const setPiece = (id: number): string => SET_PIECES[id - 1];
 /** Column of the last ladder in mission 32. The level, the arrow and the marker all use it. */
@@ -48,6 +51,7 @@ export const REGIONS = [
   { name: 'COLD STORAGE', biome: 'ice' as Biome, sub: 'Where assets are frozen' },
   { name: 'THE COMPOST', biome: 'bio' as Biome, sub: 'Research. Development. Mould.' },
   { name: 'MONOLITH TOWER', biome: 'hq' as Biome, sub: 'Visitor parking: 900 credits an hour' },
+  {name:'THE DOCKLANDS',biome:'city' as Biome,sub:'All debts payable on delivery'},
 ];
 const M = (id: number, region: number, name: string, brief: string, novelty: string, reward: string, music = ''): MissionMeta =>
   ({ id, region, name, brief, novelty, reward, biome: REGIONS[region].biome, music: music || REGIONS[region].biome });
@@ -84,6 +88,14 @@ export const MISSIONS: MissionMeta[] = [
   M(30, 5, 'The Merger', 'Dissolve both departments.', 'Twin bosses: HR-1 and HR-2', 'hat:5', 'boss'),
   M(31, 5, 'Hostile Takeover', 'Remove the CEO.', 'Boss: MAGNUS SLATE, and Golden Parachutes', 'hero:intern', 'boss'),
   M(32, 5, 'The Monolith', 'Bring it all down. Then run.', 'Final boss and a collapsing escape', 'hat:6', 'final'),
+  M(33,6,'Port Authority','Ride the freight to the docks.','Moving steel containers','hero:pip','dock'),
+  M(34,6,'Heavy Cargo','Destroy three scrap sorters.','Magnetic pipe racks','hero:bruno','dock'),
+  M(35,6,'Under Pressure','Burst all three water mains.','A rising tide and relief valves','hero:redline','dock'),
+  M(36,6,'The Harbormaster','Break the customs crane.','Boss · The Harbormaster','hero:connie','boss'),
+  M(37,6,'Night Shift','Disable three power relays.','Linked security gates','hero:inspector','dock'),
+  M(38,6,'Deep Trouble','Drill through to the spire.','A buried freight tunnel','hero:etta','dock'),
+  M(39,6,'Abandon Ship','Outrun the sinking stern.','A disintegrating deck','hat:7','dock'),
+  M(40,6,'Liquid Assets','Sink the floating fortress.','Boss · The Foreclosure','hat:8','final'),
 ];
 export const META: Record<number, MissionMeta> = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 
@@ -94,7 +106,7 @@ export const cratesFor = (c: number[]): string[] => got(c, 'weapon');
 export const powersFor = (c: number[]): string[] => ['shield', 'ammo', 'overtime', ...got(c, 'power')];
 export const perksFor = (c: number[]): string[] => ['none', ...got(c, 'perk')];
 export const hatsFor = (c: number[]): number[] => [0, ...got(c, 'hat').map(Number)];
-export const unlockedTo = (c: number[]): number => { let n = 1; while (n < 32 && c.includes(n)) n++; return n; };
+export const unlockedTo = (c: number[]): number => { let n = 1; while (n < MISSIONS.length && c.includes(n)) n++; return n; };
 export const REWARD_TEXT = (r: string, heroName: (id: string) => string, weapon: (id: string) => string, power: (id: string) => string): string => {
   const [k, v] = r.split(':');
   return k === 'hero' ? `NEW HERO: ${heroName(v)}` : k === 'weapon' ? `CRATE WEAPON: ${weapon(v)}` : k === 'power' ? `POWER-UP: ${power(v)}`

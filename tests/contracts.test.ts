@@ -186,13 +186,13 @@ test('revised bonus credit does not inherit a legacy gold medal', () => {
 });
 
 import { MISSIONS } from '../src/content/campaign.ts';
-test('one revised challenge per region, independent of old record keys', () => {
+test('each original region has one revised challenge and Docklands adds eight independent stamps', () => {
   const list = MISSIONS.filter((m) => contractFor(m.id).revised);
   assert.deepEqual(
     list.map((m) => m.region),
-    [0, 1, 2, 3, 4, 5],
+    [0, 1, 2, 3, 4, 5, ...Array(8).fill(6)],
   );
-  assert.equal(new Set(MISSIONS.map((m) => contractFor(m.id).id)).size, 32);
+  assert.equal(new Set(MISSIONS.map((m) => contractFor(m.id).id)).size, 40);
 });
 test('only a crew cut ahead of the cart counts for Payload', () => {
   for (const [owner, at, won] of [

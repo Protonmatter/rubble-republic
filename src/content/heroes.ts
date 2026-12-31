@@ -32,13 +32,22 @@ export const HEROES: HeroDef[] = [
     'armor', 'Chassis', 'Survives the first hit of each life', 2.0, 5.2, '#9aa7b8'),
   h('intern', 'The Intern', 'Day one', 'Is this paid?', 'bean', 'espresso', 'Quad Espresso', 3, 'Untouchable speed for 4 seconds',
     'fast', 'Eager', 'Runs 25 percent faster and jumps higher', 2.7, 5.6, '#e8b06a'),
+  h('bruno','Bruno Ballast','Scrapyard captain','Loose change?','coil','polarity','Reverse Polarity',6,'Fling scrap and enemies away',
+    'salvage','Scrap Armor','Magnetizing a target repairs one plate',1.95,5,'#e06656'),
+  h('connie','Connie Cast','Concrete finisher','Leave your initials.','grout','pour','Quick Set',6,'Cast cover and reinforce nearby walls',
+    'mason','Fresh Mix','Reinforces new cover',2.1,5.2,'#efc171'),
+  h('redline','Redline','Fireboat pilot','Make a splash.','spray','hose','Full Ahead',6,'Launch on a water jet and douse flames',
+    'bilge','Bilge Pump','Water pressure keeps you above the tide',2.35,5.25,'#40ccff'),
+  h('inspector','The Inspector','Wharf detective','I have a permit.','bow','audit','Field Audit',5,'Stun enemies and expose infiltrators',
+    'scope','Night Scope','See deeper into blackouts',2.12,5.4,'#91f0a8'),
 ];
 export const HERO: Record<string, HeroDef> = Object.fromEntries(HEROES.map((x) => [x.id, x]));
-// Dockworkers have their own loadouts outside the campaign roster.
+// Dockworker contracts also loan their specialists to new players.
 HERO.pip=h('pip','Pip Rafter','Crane operator','Mind the load.','buzz','brace','Safety Deck',5,'Lay a six-plank walkway ahead',
   'hardhat','Load Rated','Falling rubble cannot crush you',2.1,5.2,'#60ebd1');
 HERO.etta=h('etta','Etta Core','Boring engineer','Going down.','flame','bore','Core Sample',6,'Bore a deep shaft beneath your boots',
   'rigging','Reinforced Cab','Your drill rig has 50 percent more armor',2.15,5.3,'#ff9966');
+HEROES.push(HERO.pip,HERO.etta);
 /** One melee per hero. rx and ry are the reach in pixels, tile is damage to terrain, toss sends light enemies flying at that speed. */
 export interface Melee { name: string; desc: string; dmg: number; tile: number; rx: number; ry: number; toss?: number; lift?: number; act?: string }
 export const MELEE: Record<string, Melee> = {
@@ -54,6 +63,10 @@ export const MELEE: Record<string, Melee> = {
   pigeon: { name: 'Coat Flap', desc: 'A gust that clears the room', dmg: 1, tile: 3, rx: 66, ry: 34, toss: 4.6, lift: 3.2, act: 'gust' },
   unit: { name: 'Piston Fist', desc: 'Punches three tiles deep', dmg: 6, tile: 5, rx: 26, ry: 18, toss: 8, lift: 1.4, act: 'piston' },
   intern: { name: 'Stapler', desc: 'Very fast, very many', dmg: 3, tile: 3, rx: 24, ry: 18, act: 'quick' },
+  bruno:{name:'Anchor',desc:'Drag and throw',dmg:8,tile:4,rx:28,ry:26,toss:7,lift:3},
+  connie:{name:'Trowel',desc:'Cut through rebar',dmg:5,tile:7,rx:28,ry:22},
+  redline:{name:'Water Hammer',desc:'Send the crew surfing',dmg:4,tile:3,rx:42,ry:24,toss:6,lift:4},
+  inspector:{name:'Citation',desc:'A long reaching stamp',dmg:6,tile:4,rx:38,ry:18},
   pip: { name: 'Load Swing', desc: 'Swings a pallet overhead', dmg: 6, tile: 4, rx: 34, ry: 34, toss: 5, lift: 4 },
   etta: { name: 'Core Auger', desc: 'Drills forward and down', dmg: 7, tile: 6, rx: 24, ry: 24, act: 'auger' },
 };
@@ -68,4 +81,4 @@ export const PERKS: Record<string, { name: string; desc: string }> = {
   loot: { name: 'Forklift Licence', desc: 'Crate weapons carry double ammo' },
   boots: { name: 'Steel Toecaps', desc: 'Spikes cannot kill you' },
 };
-export const HATS = ['none', 'cone', 'crown', 'pan', 'propeller', 'plant', 'halo'];
+export const HATS = ['none', 'cone', 'crown', 'pan', 'propeller', 'plant', 'halo','buoy','captain'];
