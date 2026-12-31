@@ -236,7 +236,13 @@ test('shared practice validates the map, cancels readiness and promotes a watche
   assert.equal(viewer.slot,2);assert.deepEqual(viewer.slots,[2]);
   const kits='a'+'1'.repeat(17);viewer.uniforms(['mags','invalid'],kits);
   await advance(()=>clients.every(n=>n.rb.s.players[2].uniforms==='mags'&&n.rb.s.players[2].kits===kits));
-  for(const n of clients)n.ballot({...pick,op:'studio'});
+  // A new host proposal invalidates any readiness that reached the relay
+  // first. Check that case before acknowledging the proposal on each peer.
+  guest.ballot(pick);
+  await advance(()=>host.lobby[1]?.ready===true);
+  host.ballot({...pick,op:'studio'});
+  await advance(()=>clients.every(n=>n.lobby[0]?.op==='studio'&&n.lobby[0]?.ready&&!n.lobby[1]?.ready));
+  for(const n of [guest,viewer])n.ballot({...pick,op:'studio'});
   await advance(()=>host.lobby.filter(b=>b?.ready).length===3);
   host.dispatch();
   await advance(()=>clients.every(n=>n.rb.s.job?.grid===starter()));
