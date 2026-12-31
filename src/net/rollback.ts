@@ -31,13 +31,13 @@ export class Rollback {
     // A replay may reach back to before a player left, or before the slot was taken again. Those inputs still count.
     if (!this.on[slot] || tick < this.from[slot]) return tick < this.left[slot] && this.tag[slot][tick % RING] === tick ? this.bits[slot][tick % RING] : 0;
     if (this.tag[slot][tick % RING] === tick) return this.bits[slot][tick % RING];
-    const l = this.last[slot]; return l > 0 && this.tag[slot][l % RING] === l ? this.bits[slot][l % RING] & ~0x3d0 : 0; // Predict held moves, never repeated taps.
+    const l = this.last[slot]; return l > 0 && this.tag[slot][l % RING] === l ? this.bits[slot][l % RING] & ~0x63d0 : 0; // Predict held moves, never repeated taps.
   }
   put(slot: number, tick: number, bits: number): void {
     if (tick <= this.last[slot] && this.tag[slot][tick % RING] === tick) return;
     if (tick <= this.s.tick && this.input(slot, tick) !== bits) this.dirty = Math.min(this.dirty, tick);
     // A new "last real" value also changes predictions for the ticks after it.
-    if (tick < this.s.tick && tick > this.last[slot]) { const l = this.last[slot], was = l > 0 && this.tag[slot][l % RING] === l ? this.bits[slot][l % RING] & ~0x3d0 : 0; if (was !== (bits & ~0x3d0)) this.dirty = Math.min(this.dirty, tick + 1); }
+    if (tick < this.s.tick && tick > this.last[slot]) { const l = this.last[slot], was = l > 0 && this.tag[slot][l % RING] === l ? this.bits[slot][l % RING] & ~0x63d0 : 0; if (was !== (bits & ~0x63d0)) this.dirty = Math.min(this.dirty, tick + 1); }
     this.bits[slot][tick % RING] = bits; this.tag[slot][tick % RING] = tick; this.last[slot] = Math.max(this.last[slot], tick);
   }
   command(tick: number, c: Cmd): void {

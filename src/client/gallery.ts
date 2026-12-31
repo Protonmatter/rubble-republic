@@ -1,3 +1,4 @@
+import {choices} from '../sim/specialists.ts';
 import { spr } from './assets.ts';
 import { biographies, bosses, intel, UNIFORM_CLEARS, wearingNightShift } from './field-guide.ts';
 import type { Save } from './ui.ts';
@@ -47,11 +48,12 @@ export function gallery(save: Save, id: string) {
     <dl><dt>Gear</dt><dd>${WEAPONS[hero.weapon].name} / ${MELEE[id].name}</dd>
       <dt>${hero.specName}</dt><dd>${hero.specDesc}</dd>
       <dt>${hero.pasName}</dt><dd>${hero.pasDesc}</dd></dl>
+    <button data-a="variation" aria-pressed="${!!save.book.variations?.includes(id)}" ${count<3?'disabled':''}>${count<3?'Rank III':save.book.variations?.includes(id)?'Equipped':'Equip'} · ${choices[id]}</button>
     <small>Rank ${tier(count)}/5 · Reserve at III · ${reserve(id).toUpperCase()}</small>`
-    : `<p>${intel[id]}</p><dl>${boss.attacks!.map((cycle, n) => `<dt>Phase ${n + 1}</dt><dd>${cycle.join(' / ')}</dd>`).join('')}</dl>`;
+    : `<p>${intel[id]}</p><dl>${boss.attacks!.map((cycle, n) => `<dt>Phase ${n + 1}</dt><dd>${cycle.join(' / ')} <button class="tiny" data-a="rehearse" data-v="${mission!.id}/${n}">Practice</button></dd>`).join('')}</dl>`;
   return `<section class="wide roster">
     <header><h1>Field guide</h1>${tab(true, 'Crew')}${tab(false, 'Boss intel')}
-      <button data-a="gallery" title="Collected posters">Prints ${collection(save).length}/29</button></header>
+      <button data-a="gallery" title="Collected posters">Prints ${collection(save).length}/31</button></header>
     <div class="dossier">
       <article style="--accent:${hero?.color ?? '#ff694e'}">
         ${print(id, 384)}

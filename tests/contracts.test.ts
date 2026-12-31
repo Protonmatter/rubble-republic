@@ -190,9 +190,9 @@ test('each original region has one revised challenge and Docklands adds eight in
   const list = MISSIONS.filter((m) => contractFor(m.id).revised);
   assert.deepEqual(
     list.map((m) => m.region),
-    [0, 1, 2, 3, 4, 5, ...Array(8).fill(6)],
+    [0, 1, 2, 3, 4, 5, ...Array(8).fill(6), ...Array(8).fill(7)],
   );
-  assert.equal(new Set(MISSIONS.map((m) => contractFor(m.id).id)).size, 40);
+  assert.equal(new Set(MISSIONS.map((m) => contractFor(m.id).id)).size, 48);
 });
 test('only a crew cut ahead of the cart counts for Payload', () => {
   for (const [owner, at, won] of [

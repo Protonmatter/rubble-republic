@@ -119,6 +119,7 @@ function target(s: State, p: Player, m: BotMem): [number, number, number] {
   if(rescue)return cell(rescue.x,rescue.y);
   let o: { x: number; y: number } | undefined;
   switch (s.goal) {
+    case 'span':return cell(16*TS,24*TS,1);
     case 'plant': o = near(s.props.filter((q) => q.k === 'spire' && !q.on)); break;
     case 'targets': { o = near(s.props.filter((q) => q.k === 'target')); if (o) return cell(o.x, o.y, 1); break; }
     case 'demolition':
@@ -158,10 +159,14 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   if (cell !== m.cell) { m.cell = cell; m.stuck = 0; } else m.stuck++;
   const settled = p.ground || p.climb || p.wall !== 0;
   const og = m.goal % s.W, moved = m.goal < 0 || Math.abs(og - gx) + Math.abs((m.goal - og) / s.W - gy) > 2;
+  // A passenger on a train is still the same goal, or a bot stuck on debris would never notice.
+  const changed = s.goal === 'rescue' && s.plats.some((q) => q.k === 'rail') ? Math.abs(m.gkey % s.W - gx) > 16 : Math.abs(m.gkey - gk) > 3;
   if (settled && (!m.path || s.tick - m.at > (s.goal === 'boss' ? 60 : 240) || moved)) { m.path = plan(s, cx, cy, gx, gy, reach, m.salt);
-    const n = m.path ? m.path.length : 9999; if (n < m.best - 3 || Math.abs(m.gkey - gk) > 3) { m.best = n; m.bestAt = s.tick; m.gkey = gk; } else if (s.tick - m.bestAt > 900) { m.salt = (m.salt * 31 + 17) & 0xffff; m.best = n; m.bestAt = s.tick; if (s.goal !== 'survive' || s.goalDone) { m.wig = 90; m.wigD = sign((gk % s.W) - (cell % s.W)) || 1; m.path = null; } } m.i = 0; m.at = s.tick; m.goal = gk; if (!m.path && m.wig <= 0) m.fail++; }
+    const n = m.path ? m.path.length : 9999; if (n < m.best - 3 || changed) { m.best = n; m.bestAt = s.tick; m.gkey = gk; } else if (s.tick - m.bestAt > 900) { m.salt = (m.salt * 31 + 17) & 0xffff; m.best = n; m.bestAt = s.tick; if (s.goal !== 'survive' || s.goalDone) { m.wig = 90; m.wigD = sign((gk % s.W) - (cell % s.W)) || 1; m.path = null; } } m.i = 0; m.at = s.tick; m.goal = gk; if (!m.path && m.wig <= 0) m.fail++; }
   const arrived = Math.abs(cx - gx) <= reach && Math.abs(cy - gy) <= 1;
   const plat = p.plat ? s.plats.find((q) => q.id === p.plat) : undefined;
+  // A railway rescue moves with the carriage. Walk off once the passenger is safe.
+  if(plat?.k==='rail'&&s.goal==='rescue'&&Math.abs(gx*TS-plat.x)>plat.w/2+32)return (gx*TS>p.x?B.R:B.L)|B.FIRE;
   // Bouncing on a cap never settles, so the route goes stale. Walk off it and think again.
   if (m.path && m.wig <= 0 && s.tick - m.at > 420 && !plat && p.alive) { m.wig = 60; m.wigD = roll(m) < 0.6 ? sign(gx - cx) || 1 : -(sign(gx - cx) || 1); m.path = null; m.at = s.tick; }
   if (m.wig > 0) {
@@ -284,6 +289,11 @@ export function botInput(s: State, slot: number, m: BotMem): number {
   } else if (tgt && m.wig <= 0) { const d = sign(tgt.x - p.x); if (p.face !== d) inp = (inp & ~3) | (d > 0 ? B.R : B.L); else inp |= B.FIRE; if (s.goal === 'targets') inp &= ~(p.face === d ? 3 : 0); }
   for (const q of s.shots) if (q.own < 0 && Math.abs(q.x - p.x) < 44 && Math.abs(q.y - p.y + 7) < 16 && sign(q.vx) === sign(p.x - q.x) && p.ground && roll(m) < 0.35) inp |= p.prev & B.JUMP ? 0 : B.JUMP;
   for (const o of s.props) if (o.k === 'ray' && Math.abs(o.x - p.x) < 26) inp = (inp & ~3) | (p.x < o.x && p.x > 60 ? B.L : B.R);
+  if(s.goal==='span'&&!s.goalDone&&p.ground&&Math.abs(p.x-16*TS)<124){
+    const d=p.x<16*TS+8?1:-1;
+    if(p.face!==d)return d===1?B.R:B.L;
+    return p.toolT?0:B.TAUNT|B.SPEC
+  }
   if (s.goal === 'demolition' && !s.goalDone) {
     const booth = s.props.find(o => o.k === 'booth' && !o.on);
     if (booth) {

@@ -1,3 +1,4 @@
+import {materialShot} from '../sim/specialists.ts';
 import { B, emit, type Player, type State } from './state.ts';
 import { TS } from './math.ts';
 import { T, MATS } from './tiles.ts';
@@ -70,6 +71,15 @@ export function equip(s: State, p: Player, inp: number): void {
   const down = !!(inp & B.D);
   switch (p.tool) {
     case 0: {
+      const brace=s.props.find(o=>o.k==='brace'&&o.by===p.slot&&o.hp>0);
+      if(down&&brace){brace.t=1;emit(s,'creak',brace.x,brace.y,{n:10});break}
+      if(p.anchor>=0&&down){
+        const n=p.anchor;p.anchor=-1;
+        s.props.push({id:s.nid++,k:'brace',n,t:360,by:p.slot,x:(n%s.W)*16+8,y:Math.floor(n/s.W)*16+8,h:16,w:16,hp:1,vx:0,vy:0,ground:true,plat:0,s:'',on:true});
+        emit(s,'clang',p.x,p.y);break
+      }
+      const weight=s.props.find(o=>o.k==='counterweight'&&!o.on&&(o.x-p.x)*p.face>=0&&Math.abs(o.x-p.x)<160&&Math.abs(o.y-p.y)<60)
+      if(weight&&p.anchor<0&&!down&&!(inp&B.U)){weight.on=true;p.falls=(p.falls??0)+1;break}
       if (p.anchor >= 0) {
         const i = p.anchor;
         p.anchor = -1;
@@ -113,24 +123,40 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
   if (p.toolT > 0) p.toolT--;
   if (p.pingT > 0) p.pingT--;
   if (p.anchor >= 0 && !s.t[p.anchor]) p.anchor = -1;
-  if (!(inp & B.TAUNT) || s.job?.mode === 'weekly' || p.mech || p.hold) return 0;
-  const rank = Math.min(5, inp >>> 10);
-  if (press & B.TAUNT && !(inp & actions)) {
+  if (s.job?.mode==='weekly'||p.mech||p.hold){p.tap=p.order=0;return 0}
+  const rank=Math.min(5,(inp>>>10)&7);
+  if(p.markId&&p.pingT){
+    const mark=s.props.find(o=>o.id===p.markId&&o.hp>0)??s.ents.find(e=>e.id===p.markId&&e.hp>0);
+    if(!mark)p.pingT=0;
+    else {p.pingX=mark.x;p.pingY=mark.y}
+  }
+  if(press&B.TAUNT)p.tap=1;
+  if(inp&actions){p.tap=0;if(inp&B.TAUNT)p.taunt=0}
+  if(p.tap&&inp&B.TAUNT)p.tap=p.tap>=16?0:p.tap+1;
+  const tap=p.tap&&!(inp&B.TAUNT);
+  if(p.tap&&inp&B.TAUNT)p.callAim=inp&(B.U|B.D);
+  if(tap)p.tap=0;
+  if(inp&B.ORDER){p.order=(p.order||0)+1;p.callAim=inp&15}
+  const order=!(inp&B.ORDER)&&p.order;
+  if((tap||order)&&p.pingT<=110){
+    const aim=p.callAim??0;
     const foe = s.ents.find(
       (e) => e.hp > 0 && (e.x - p.x) * p.face > 0 && Math.abs(e.x - p.x) < 180 && Math.abs(e.y - p.y) < 60,
     );
-    const q =
-      foe ??
-      s.props.find((o) => ['cage', 'target', 'roller', 'load', 'exit'].includes(o.k) && Math.abs(o.x - p.x) < 130);
+    const target=s.props.find(o=>['cap','target','roller','load','ship','coupler','span','clamp','lever'].includes(o.k)&&o.hp>0&&Math.abs(o.x-p.x)<130);
+    const q=aim&B.D?undefined:order&&order>10?target??foe:foe??target;
+    p.markId=q?.id??0;
     p.pingX = q?.x ?? p.x;
     p.pingY = q?.y ?? p.y;
     p.pingT = 130;
-    p.call = inp & B.D ? 'HELP' : inp & B.U ? 'GO' : foe ? 'DANGER' : (q?.k.toUpperCase() ?? 'HERE');
+    p.call = order&&order>10 ? (aim&B.D?'HELP':aim&B.U?'PULL NOW':aim&B.L?'WAIT':aim&B.R?'CUT HERE':'OK') : aim & B.D ? 'HELP' : aim & B.U ? 'GO' : foe ? 'DANGER' : (q?.k.toUpperCase() ?? 'HERE');
   }
+  if(order)p.order=0;
+  if(press&B.RESERVE && rank>=3 && !p.toolT){alternate();p.toolT=rank>=4?14:22;return actions}
+  if(!(inp&B.TAUNT))return 0;
   if (press & B.MELEE) p.tool = (p.tool + 1) % TOOLS.length;
   if (press & B.SPEC && !p.toolT) {
-    if (inp & B.U && rank >= 3) alternate();
-    else equip(s, p, inp);
+    equip(s, p, inp);
     p.toolT = rank >= 4 ? 14 : 22;
   }
   if (inp & B.FIRE && !p.cool) {
@@ -139,7 +165,7 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
       v = SHOTS[w.shot].spd;
     const aim = (inp & B.U ? -1 : inp & B.D ? 1 : 0) * v * 0.65;
     const focus = (w.count ?? 1) > 1 || w.rate >= 16;
-    for (const d of focus ? [0] : [-0.16, 0, 0.16])
+    if(!materialShot(s,p,id,true))for (const d of focus ? [0] : [-0.16, 0, 0.16])
       shoot(s, w.shot, p.x, p.y - 8, v * p.face, aim + d * v, p.slot, focus ? 2 : 1);
     p.cool = Math.max(18, w.rate * 2) - (rank >= 2 ? 3 : 0);
     p.shotT = 6;
@@ -150,7 +176,9 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
     const mate = s.players.find(
       (q) => q !== p && q.on && !q.out && Math.abs(q.x - p.x) < 36 && Math.abs(q.y - p.y) < 30,
     );
-    if (mate && !mate.alive && !mate.lives && p.lives > 0) {
+    const trainee=s.props.find(o=>o.k==='trainee'&&Math.abs(o.x-p.x)<40&&!o.on);
+    if(!mate&&trainee&&p.lives>0){trainee.on=true;p.lives--;s.revives++;emit(s,'get',p.x,p.y-36,{s:'BACK IN THE FIGHT'})}
+    else if (mate && !mate.alive && !mate.lives && p.lives > 0) {
       p.lives--;
       mate.lives++;
       mate.deadT = 0;

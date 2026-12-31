@@ -1,3 +1,4 @@
+import {isPort} from '../content/sites.ts';
 import {narrate} from './narration.ts';
 import type { Job } from '../content/operations.ts';
 import {recentServers} from './recent.ts';
@@ -23,7 +24,7 @@ import { SCENES } from '../content/story.ts';
 const STEP = 1000 / 60, $ = (s: string) => document.querySelector(s) as HTMLElement;
 import { ProfileStore } from './storage.ts';
 import { bonus, operation, type Mode } from '../content/operations.ts';
-import { HERO } from '../content/heroes.ts';
+import { HERO,HEROES } from '../content/heroes.ts';
 import { award, workers, presentedState } from './progress.ts';
 let settledTick = -1, builtIn = false;
 const store=new ProfileStore(()=>window.localStorage);
@@ -134,7 +135,7 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
   // Only a recovering guest tries again. Manual joins get the answer at once.
   const later = (attempt: () => void, status: string): number | undefined => {
     if (!recovery || recovery.signal.aborted || performance.now() + IDLE_SWEEP_MS > recovery.until) return;
-    ui.say(status);
+    ui.say(status+' '+Math.ceil((recovery.until-performance.now())/1000)+'s remaining. Select any menu to cancel.');
     return window.setTimeout(() => { if (!recovery.signal.aborted) attempt(); }, IDLE_SWEEP_MS);
   };
   const unreachable = (message: string) => {
@@ -156,7 +157,9 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
         if (!n.code && reason === 'full' && (timer = later(request, 'Waiting for a seat to reopen...'))) return;
         rejected = true;
         if (!n.code) cancel();
-        ui.say(message);
+        if(reason==='full' && recovery){
+          ui.offerWatch(code,()=>join(code,pass,true));
+        }else ui.say(message);
       },
     });
     recovery?.signal.addEventListener('abort', cancel, { once: true });
@@ -175,7 +178,7 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
           recovery ? 'Rejoined on a fresh seat.' : 'Room menu / Vote for the next site');
       },
       refused: (m) => rejected ? ui.say(m) : unreachable(m),
-      recover: (r) => join(code, pass, watch, r),
+      recover: (r) => join(code, pass, n.watching, r),
     });
     request();
   }, unreachable);
@@ -227,7 +230,9 @@ function tick(): void {
   const c = cur(); if (!c) return; const s0 = c.rb.s; R.mark(s0); frame++;
   const inputs = sess ? devices.map((d,i)=>{
     const bits=I.read(d),p=s0.players[sess!.slots[i]];
-    return p&&(bits&256)?bits|(tier(save.book.mastery[p.hero])<<10):bits;
+    if(c.online||!p||s0.job?.mode==='weekly'||!(bits&8512))return bits;
+    const rank=tier(save.book.mastery[p.hero]);
+    return bits|(rank<<10)|(rank>=3&&bits&64&&save.book.variations?.includes(p.hero)?32768:0);
   }) : []; I.consume(); if(inputs.some(v=>v&512))H.skipIntro();
   if (sess && paused && !sess.online) return;
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;
@@ -237,6 +242,7 @@ function tick(): void {
     const f = stable.result, seats = localParticipants(c,stable);
     if (f && seats.length && settledTick !== f.tick && (!c.online || f.tick <= c.rb.confirmed)) {
       settledTick = f.tick;
+      if(!c.online&&f.operation==='studio'&&s.job)ui.checkedSite(s.job.grid);
       if (award(save, f, seats)) persist();
     }
   }
@@ -247,6 +253,10 @@ function tick(): void {
     const p=s.players[sess.slots[0]], kit=p&&HERO[p.hero];
     const card=$('#briefing');
     card.hidden=!kit||s.phase==='cut'||!!ui.screen;
+    if(c instanceof NetSession)c.syncCrew(save.book.uniforms??[],c.rb.confirmedState().mission,HEROES.map(({id})=>{
+      const rank=tier(save.book.mastery[id]);
+      return rank>=3&&save.book.variations?.includes(id)?'abc'[rank-3]:String(rank)
+    }).join(''));
     const display=presentedState(s,c.online?c.rb.confirmedState():s);
     if(kit && !card.hidden) card.textContent=!display?'Confirming extraction':H.objective(display)+'  /  '+kit.name+'  /  '+R.labels(p.slot).spec+' '+kit.specName+
       (display.mission?' / '+p.lives+' reserves / '+contractStatus(display)+' '+bonus(display.job,display.mission):'');
@@ -254,7 +264,8 @@ function tick(): void {
   events(ev, s, !sess); R.camera(s,sess instanceof NetSession&&sess.watching&&sess.follow>=0?[sess.follow]:sess?.slots??[]); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));
   if (!sess && (s.phase === 'won' || s.phase === 'hub' || s.tick > 7200)) startDemo();
-  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? ((s.mission === 32||s.mission===40) ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
+  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? ((s.mission === 32||s.mission===40||s.mission===48) ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut');
+      document.body.classList.toggle('training',!!sess&&s.phase==='hub'&&sess.slots.some(i=>Math.abs(s.players[i].x-1006)<146)); }
   if (sess && s.players[sess.slots[0]] && s.phase === 'hub') { const h = s.players[sess.slots[0]].hat; if (h !== save.hat) { save.hat = h; persist(); } }
 }
 function draw(a: number): void {
@@ -263,7 +274,7 @@ function draw(a: number): void {
   if(saveWarning.textContent!==warning){saveWarning.textContent=warning;saveWarning.hidden=!warning;}
   const active = sess && (s.phase === 'play' || s.phase === 'hub');
   narrate(s,sess&&save.opt.speech&&!ui.screen?save.opt.sfx:0);
-  soundScene(active ? s.mission>=33?'dock':R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  soundScene(active ? isPort(s.mission)?'dock':R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
   if(frame%3===0) ui.animate(frame);
   R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles; H.allowFlash=R.budget.flash;
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);

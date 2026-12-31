@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { startServer } from '../src/server/server.ts';
 import { NetSession, type Link } from '../src/net/session.ts';
-import { packInput, readInput } from '../src/net/protocol.ts';
+import { packInput, readInput, PROTOCOL } from '../src/net/protocol.ts';
 import { applyCmd, newGame } from '../src/sim/step.ts';
 import { hashState } from '../src/sim/state.ts';
 import { botInput, newBot } from '../src/bot/bot.ts';
@@ -198,4 +198,86 @@ test('a spectator cannot expire a solo host, while stale viewers and inactive co
   t.mock.timers.tick(2000);
   assert.equal(room.peers[0],null);
   assert.equal(room.host,1);
+});
+
+import {starter} from '../src/content/break.ts';
+test('shared practice validates the map, cancels readiness and promotes a watcher with fresh credit',async t=>{
+  const srv=await startServer({port:0,quiet:true});
+  const clients:NetSession[]=[];
+  t.after(async()=>{for(const c of clients)c.close();await srv.close();});
+  const connect=async()=>{
+    const pipe=lagged(srv.port,1,0), s=newGame(1);
+    applyCmd(s,{c:'join',slot:0});
+    const n=new NetSession(pipe.link,s);pipe.bind(n);await pipe.open;clients.push(n);return n;
+  };
+  // Let network events (including the 24 tick seat delay) drive assertions under CI load.
+  const advance=async(predicate:()=>boolean)=>{
+    for(let i=0;i<350&&!predicate();i++){
+      for(const n of clients)n.update([0]);
+      await wait(10);
+    }
+    assert.ok(predicate());
+  };
+  const host=await connect();host.create('A','dock',false,'key');await advance(()=>!!host.code);
+  const guest=await connect();guest.join('B',host.code,'key','mags',0);
+  const viewer=await connect();viewer.join('V',host.code,'key','ton',0,true);
+  await advance(()=>clients.every(n=>n.live&&n.rb.s.players[1].on));
+  assert.ok(viewer.live&&viewer.watching);assert.deepEqual(viewer.slots,[]);
+  assert.equal(host.rb.s.players.filter(p=>p.on).length,2);
+  const pick={ready:true,m:1,diff:1,hero:'mags'};
+  host.ballot(pick);guest.ballot(pick);
+  await advance(()=>host.lobby.filter(b=>b?.ready).length===2);
+  guest.share(starter());host.share('x'.repeat(336));
+  await advance(()=>!!host.lastErr);assert.equal(guest.blueprint,'');
+  host.share(starter());
+  await advance(()=>clients.every(n=>n.blueprint===starter()&&!n.lobby.some(b=>b?.ready)));
+  viewer.promote();
+  await advance(()=>clients.every(n=>n.rb.s.players[2].on));
+  assert.equal(viewer.slot,2);assert.deepEqual(viewer.slots,[2]);
+  const kits='a'+'1'.repeat(17);viewer.uniforms(['mags','invalid'],kits);
+  await advance(()=>clients.every(n=>n.rb.s.players[2].uniforms==='mags'&&n.rb.s.players[2].kits===kits));
+  // A new host proposal invalidates any readiness that reached the relay
+  // first. Check that case before acknowledging the proposal on each peer.
+  guest.ballot(pick);
+  await advance(()=>host.lobby[1]?.ready===true);
+  host.ballot({...pick,op:'studio'});
+  await advance(()=>clients.every(n=>n.lobby[0]?.op==='studio'&&n.lobby[0]?.ready&&!n.lobby[1]?.ready));
+  for(const n of [guest,viewer])n.ballot({...pick,op:'studio'});
+  await advance(()=>host.lobby.filter(b=>b?.ready).length===3);
+  host.dispatch();
+  await advance(()=>clients.every(n=>n.rb.s.job?.grid===starter()));
+  assert.equal(viewer.rb.s.players[2].kills,0);assert.equal(viewer.rb.s.players[2].kits,kits);
+});
+
+test('incompatible railway builds cannot occupy a player or spectator seat', async () => {
+  const srv = await startServer({ port: 0, quiet: true, host: '127.0.0.1' });
+  const url = 'ws://127.0.0.1:' + srv.port;
+  const host = new WebSocket(url), guest = new WebSocket(url);
+  function request(ws: WebSocket, payload: object) {
+    const reply = new Promise<{ t: string; code: string; m: string }>(resolve =>
+      ws.once('message', data => resolve(JSON.parse(data.toString()))));
+    ws.send(JSON.stringify(payload));
+    return reply;
+  }
+  try {
+    await Promise.all([host, guest].map(ws => new Promise<void>((resolve, reject) => {
+      ws.once('open', resolve);
+      ws.once('error', reject);
+    })));
+    const { code } = await request(host, { t: 'create', v: PROTOCOL, name: 'Host', room: 'Rail', tick: 0 });
+    assert.ok(code);
+    for (const v of [10, 11]) {
+      for (const watch of [false, true]) {
+        const response = await request(guest, { t: 'join', code, v, watch, name: 'Preview' });
+        assert.equal(response.t, 'err');
+        assert.match(response.m, /version mismatch/i);
+        assert.equal(srv.rooms.get(code)!.peers.filter(Boolean).length, 1);
+      }
+    }
+    assert.equal((await request(guest, { t: 'join', code, v: PROTOCOL, name: 'Current' })).t, 'joined');
+  } finally {
+    guest.terminate();
+    host.terminate();
+    await srv.close();
+  }
 });

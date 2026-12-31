@@ -1,3 +1,5 @@
+import {powered} from './state.ts';
+import {MACHINES} from '../content/targets.ts';
 import { gameplayTick } from './state.ts';
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
 import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
@@ -46,6 +48,19 @@ const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type:
   } }
 };
 
+// A checkpoint rebuilds the carriages at their origins. Restore the chosen
+// destination and speed without simulating another switch throw.
+export function routeFreight(s: State, route: number, switching: boolean): void {
+  for (const car of s.plats) if (car.k === 'rail') {
+    car.by = (route === 1 ? 14 : 21) * TS;
+    car.spd = 1.75;
+    if (switching) {
+      car.dir = -car.dir;
+      car.wait = 0;
+    }
+  }
+}
+
 export function stepProps(s: State): void {
   const fast = (p: Player) => (p.perk === 'fastplant' ? 2 : 1);
   // Something breakable that is hit after its turn stays one more tick, so that it still counts or blows up.
@@ -59,6 +74,8 @@ export function stepProps(s: State): void {
       }
       case 'cp': // Only a vertical escape can use height instead of reaching the flag.
         fall(s, o);
+        // A forward checkpoint would respawn the rig beyond an unfinished link.
+        if(s.mission===47&&s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x))break;
         if (!o.on && s.players.some((q) => near(q, o, 16, 40) || (s.chK && s.chD === 'up' && (s.mission===23||s.mission===32) && q.on && q.alive && q.y < o.y - 4))) { o.on = true; s.cp = o.n; s.cpx = o.x; s.cpy = o.y; for (const q of s.players) if (q.on && q.alive) q.spec = Math.max(q.spec, maxSpec(q)); emit(s, 'cp', o.x, o.y - 20); }
         break;
       case 'spire': {
@@ -69,10 +86,41 @@ export function stepProps(s: State): void {
         else if (o.n > 0) o.n--;
         break;
       }
+      case 'lever': {
+        const boss=s.ents.find(e=>e.k==='turnstile'&&e.hp>0);
+        if(o.t>0)o.t--;
+        const p=s.players.find(q=>near(q,o,24)&&q.prev&B.U);
+        if(boss&&p&&!o.t){
+          o.t=110;
+          const train=s.plats.find(v=>v.k==='rail');
+          if(train){train.dir=train.x<boss.x?1:-1;train.wait=0;train.spd=5}
+          if(boss.a===2&&ENEMIES.turnstile.attacks![boss.burst][boss.st%ENEMIES.turnstile.attacks![boss.burst].length]==='sweep'){
+            s.feats|=1024;boss.t=1;hurtEnemy(s,boss,44,'crush',p.slot,0);emit(s,'get',o.x,o.y-35,{s:'BRAKE JAM'})
+          }
+        }break
+      }
+      case 'box':break;
+      case 'leak':if(o.t>0)o.t--;else if(s.time%70===0)emit(s,'splash',o.x,o.y-14);break;
+      case 'live':{
+        o.on=s.props.some(q=>q.k==='target'&&q.hp>0&&Math.abs(q.x-o.x)<170);
+        if(o.on&&s.time%105<33)for(const q of s.players)if(near(q,o,24,6))hitPlayer(s,q,'shock');break
+      }
+      case 'coupler':if(o.hp<=0){
+        emit(s,'get',o.x,o.y-44,{s:'ARMOR OFF'});
+        const e=s.ents.find(e=>e.k==='baron');if(e){e.t=92;e.a=0;e.vx=0;hurtEnemy(s,e,34,'crush',o.by??-1,0)}
+      }break;
       case 'target': {
         const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
-        if (o.hp <= 0) { s.done++; if(s.mission===35){s.chP+=64;emit(s,'get',o.x,o.y-30,{s:'DRAIN -4'});}
-          emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
+        if (o.hp <= 0) { s.done++; if(s.mission===29&&s.done===s.need)s.cutTick=s.tick; if(s.mission===35)s.chP+=64;
+          if(s.mission>=41){
+            if (s.mission === 46 && s.done === 1) {
+              s.route = o.s === 'high' ? 1 : 2;
+              drop(s, s.route === 1 ? 'seam' : 'foam', o.x, o.y - 18);
+            }
+            routeFreight(s, s.route || 2, true);
+            emit(s,'whistle',o.x,o.y);break
+          }
+          const role=MACHINES[s.mission];emit(s,'get',o.x,o.y-30,{s:role?.[1]??'TARGET DOWN'});emit(s,role?.[2]??'clang',o.x,o.y-10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
       }
       case 'load': load(s, o); break;
       case 'tank': tank(s, o); break;
@@ -120,7 +168,7 @@ export function stepProps(s: State): void {
         if (o.hp <= 0 || o.y > s.H * TS + 40) { o.hp = 0; emit(s, 'brk', o.x, o.y - 12, { m: T.ROCK }); emit(s, 'boom', o.x, o.y - 12, { r: 12 }); }
         break;
       }
-      case 'laser': o.on = (s.mission!==37||s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x&&q.x>o.x-300)) && hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
+      case 'laser': o.on = powered(s,o) && hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
       case 'ray': o.t--; o.on = o.t < 30; if (o.on) { killBox(s, o.x - o.w / 2, -400, o.x + o.w / 2, s.H * TS, 'shock', 4); if (o.t % 6 === 0) for (let y = Math.floor(o.y / TS) - 12; y < o.y / TS + 10; y++) damageTile(s, Math.floor(o.x / TS), y, 3, 'blast', -1); if (o.t === 29) emit(s, 'rayon', o.x, o.y); } if (o.t <= 0) o.hp = 0; break;
       case 'train': {
         const c = hazardPhase(s, o), span = s.W * TS + o.w * 2;
@@ -226,11 +274,18 @@ function cart(s: State, o: Prop): void {
   if (o.x >= o.n && !s.goalDone) { s.done = s.need; emit(s, 'planted', o.x, o.y - 10); }
 }
 
+export function voteDestination(s: State, destination: number, x: number, y: number): void {
+  if (destination === s.vote) return;
+  s.vote = destination;
+  s.voteT = 1;
+  emit(s, 'vote', x, y, { n: destination });
+}
+
 function hubProp(s: State, o: Prop): void {
   for (const p of s.players) {
     if (!near(p, o, 15) || !(p.prev & B.U) || p.work > 0) { continue; }
     p.work = 18;
-    if (o.k === 'portal') { if (o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n)) { s.vote = o.n; s.voteT = Math.max(s.voteT, 1); emit(s, 'vote', o.x, o.y, { n: o.n }); } else emit(s, 'nope', o.x, o.y - 30); }
+    if (o.k === 'portal') { if (o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n)) { voteDestination(s, o.n, o.x, o.y); } else emit(s, 'nope', o.x, o.y - 30); }
     else if (o.k === 'stand') { if (heroesFor(s.cleared).includes(o.s)) { p.start = o.s; setHero(p, o.s); emit(s, 'swap', p.x, p.y - 8, { slot: p.slot, h: o.s }); } else emit(s, 'nope', o.x, o.y - 30); }
     else if (o.k === 'perk') { const l = perksFor(s.cleared); p.perk = l[(l.indexOf(p.perk) + 1) % l.length]; emit(s, 'get', o.x, o.y - 34, { s: p.perk }); }
     else if (o.k === 'hat') { const l = hatsFor(s.cleared); p.hat = l[(l.indexOf(p.hat) + 1) % l.length]; emit(s, 'get', o.x, o.y - 34, { s: 'HAT' }); }

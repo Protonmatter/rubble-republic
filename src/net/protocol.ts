@@ -1,6 +1,6 @@
 // Wire format shared by client and server. See RR-0002.
 import type { Cmd } from '../sim/step.ts';
-export const PROTOCOL = 9;
+export const PROTOCOL = 12;
 export const IDLE_MS = 9000, IDLE_SWEEP_MS = 2000;
 /** How long a dropped guest keeps trying. The relay frees one stale seat per sweep, so a full crew needs about 15 seconds. */
 export const RECOVERY_MS = 30000;
@@ -19,12 +19,13 @@ export function readInput(b: Uint8Array): InputFrame | null {
   if (b.length < 10 || b[0] !== INPUT) return null;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint8(7);
   if (n < 1 || n > 128 || b.length !== 8 + n * 2 || v.getUint8(1) > 3) return null;
-  const bits: number[] = []; for (let i = 0; i < n; i++) bits.push(v.getUint16(8 + i * 2, true) & 8191);
+  const bits: number[] = []; for (let i = 0; i < n; i++) bits.push(v.getUint16(8 + i * 2, true));
   return { slot: v.getUint8(1), first: v.getUint32(2, true), adv: v.getInt8(6), bits };
 }
-export interface RoomInfo { code: string; name: string; n: number; lock: boolean; m: number }
-export interface Ballot {ready:boolean;hero:string;m:number;diff:number}
+export interface RoomInfo { code: string; name: string; n: number; viewers?:number;v?:number;lock: boolean; m: number }
+export interface Ballot {op?:string;ready:boolean;hero:string;m:number;diff:number}
 export type ToServer =
+  | {t:'promote'} | {t:'share';grid:string} | {t:'uniform';ids:string[];kits?:string}
   | {t:'ballot';pick:Ballot} | {t:'dispatch'} | {t:'remove';slot:number}
   | { t: 'list' }
   | { t: 'create'; v: number; name: string; room: string; pub: boolean; pass: string; tick: number; m: number }
@@ -32,7 +33,7 @@ export type ToServer =
   | { t: 'snap'; to: number; tick: number; state: string }
   | { t: 'ready' } | { t: 'hash'; tick: number; h: number } | { t: 'cmd'; cmd: Cmd } | { t: 'chat'; m: string } | { t: 'info'; m: number } | { t: 'ping'; c: number } | { t: 'leave' };
 export type ToClient =
-  | {t:'lobby';picks:(Ballot|null)[]}
+  | {t:'lobby';picks:(Ballot|null)[];grid?:string}
   | { t: 'rooms'; rooms: RoomInfo[] }
   | { t: 'joined'; code: string; slot: number; host: number; names: string[]; fresh: boolean }
   | { t: 'names'; names: string[]; host: number }

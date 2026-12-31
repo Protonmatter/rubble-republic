@@ -1,3 +1,4 @@
+import {siteValid} from '../content/sites.ts';
 import type { Save } from './ui.ts';
 import { ACTIONS, DEFAULT_BINDS } from './input.ts';
 import { bookFrom } from './progress.ts';
@@ -9,13 +10,18 @@ export function readProfile(raw: unknown): Save {
   const data = raw as Partial<Save> | null;
   const s = data?.v === 1 ? data : {};
   const cleared = [
-    ...new Set((Array.isArray(s.cleared) ? s.cleared : []).filter((n) => Number.isInteger(n) && n > 0 && n <= 40)),
+    ...new Set((Array.isArray(s.cleared) ? s.cleared : []).filter((n) => siteValid(n))),
   ].sort((a, b) => a - b);
   const binds = structuredClone(DEFAULT_BINDS);
   for (const action of ACTIONS) {
     const keys = s.binds?.[action];
     if (Array.isArray(keys) && keys.every((k) => typeof k === 'string' && /^[a-z0-9]+$/i.test(k)))
       binds[action] = keys.slice(0, 2);
+  }
+  for(const added of ['order','reserve'] as const){
+    if(!Array.isArray(s.binds?.[added])){
+      binds[added]=binds[added].filter(key=>!ACTIONS.some(a=>a!==added&&binds[a].includes(key)))
+    }
   }
   const level = (v: unknown, fallback: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(v, 1)) : fallback;

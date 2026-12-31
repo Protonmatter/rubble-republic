@@ -1,8 +1,10 @@
+import {intermediate} from './series.ts';
+import {SITE_COUNT} from '../content/sites.ts';
 import type { State, Prop } from '../sim/state.ts';
 import { TS } from '../sim/math.ts';
 
 type Rule =
-  'event' | 'all' | 'rubble' | 'clean' | 'drop' | 'scaffold' | 'wave' | 'cables' | 'chimney' | 'sacs' | 'orbit';
+  'rail' | 'event' | 'all' | 'rubble' | 'clean' | 'drop' | 'scaffold' | 'wave' | 'cables' | 'chimney' | 'sacs' | 'orbit';
 interface Contract {
   id: string;
   title: string;
@@ -11,6 +13,14 @@ interface Contract {
   revised: boolean;
 }
 const authored: Partial<Record<number, [Rule, string, number?]>> = {
+  41:['rail','Keep the ticket booth standing'],
+  42:['rail','Save the signal operator before releasing the span'],
+  43:['rail','Keep emergency lighting intact'],
+  44:['rail','Stop a sweep and keep both ladders'],
+  45:['rail','Bring the whole shift home without a wipe'],
+  46:['rail','Regroup at the signal box in 60 seconds'],
+  47:['rail','Protect the workshop carriage'],
+  48:['rail','Preserve the passenger carriage'],
   33:['all','Collect the three stevedores'],
   34:['rubble','Scrap 35 tiles',35],
   35:['all','Rescue the valve crew'],
@@ -35,7 +45,7 @@ const recurring: [Rule, string, number][] = [
   ['clean', 'Finish without retrying', 1],
   ['drop', 'Drop 12 tiles together', 12],
 ];
-const contracts = Array.from({ length: 41 }, (_, id): Contract => {
+const contracts = Array.from({ length: SITE_COUNT+1 }, (_, id): Contract => {
   const [rule, title, target = 1] = authored[id] ?? recurring[id % 3];
   const revised = id > 4 && !!authored[id];
   return { id: 'm' + id + '-' + rule + '-1', title, rule, target, revised };
@@ -50,8 +60,9 @@ export function contractStatus(s: State) {
   if (mode === 'yard'||mode==='studio') return '';
   if (s.job?.party||s.job?.flags!==undefined||mode === 'survival' || mode === 'rush' || (campaignRules(s) && contractFor(s.mission).rule === 'clean')) {
     if (s.wipes || s.phase === 'lost') return 'MISSED';
-    return s.phase === 'won' && (mode !== 'rush' || s.mission === 32) ? 'DONE' : 'ON TRACK';
+    return s.phase === 'won' && (!s.job||!intermediate(s.job.key,s.mission,s.job.party)) ? 'DONE' : 'ON TRACK';
   }
+  if ((s.mission === 43 || s.mission === 44) && s.feats & RAIL_DAMAGE) return 'MISSED';
   return s.contract ? 'DONE' : 'BONUS';
 }
 // Slots 0–3 identify current crew. Effects survive the person who triggered them,
@@ -61,6 +72,7 @@ export function crewCause(s: State, by: number) {
   return by === FORMER_CREW || !!s.players[by]?.on;
 }
 export function retireCause(s: State, slot: number) {
+  for(const g of s.groups)if(g.owner===slot)g.owner=FORMER_CREW;
   for (const fire of s.fires) if (fire.by === slot) fire.by = FORMER_CREW;
   // A projectile can fly or burn down its fuse long after its owner leaves.
   for (const shot of s.shots) if (shot.own === slot) shot.own = FORMER_CREW;
@@ -100,6 +112,16 @@ export function markLoadSupports(s: State, owner: number, cells: readonly number
 export function clearPendingCuts(s: State) {
   if (loadContract(s)) for (const o of s.props) if (o.cutBy !== undefined) delete o.cutBy;
 }
+// Losing an original fixture is permanent for this run, even if a collapse
+// fills the same cell or a retry reconstructs the entire level.
+export const RAIL_DAMAGE = 1 << 12;
+export function markRailDamage(s: State, x: number, y: number) {
+  if ((s.mission === 43 && y === 20 && (x === 41 || x === 86)) ||
+      (s.mission === 44 && y >= 18 && y <= 23 && (x === 18 || x === 62))) {
+    s.feats |= RAIL_DAMAGE;
+  }
+}
+
 export function markCut(s: State, x: number, y: number, owner: number) {
   if (!campaignRules(s)) return;
   if (loadContract(s)) {
@@ -138,7 +160,10 @@ export function releaseLoad(s: State, o: Prop, owner: number) {
     s.feats |= o.x < 80 * 16 ? 1 : 2;
     if (s.feats === 3) s.contract = true;
   }
-  if (s.mission === 29 && s.done >= s.need) s.contract = true;
+  if (s.mission === 29 && s.done >= s.need){
+    s.contract=true;
+    if(s.cutTick>=0&&s.tick-s.cutTick<=600)s.feats|=2048;
+  }
 }
 function cables(s: State) {
   for (const p of s.players) {
@@ -175,6 +200,15 @@ export function evaluateContract(s: State) {
   if (mode === 'dock') return;
   const spec = contractFor(s.mission);
   switch (spec.rule) {
+    case 'rail':{
+      if(s.mission===46&&s.goalDone&&s.time<=3600&&s.players.filter(p=>p.on).every(p=>p.alive&&Math.abs(p.x-1464)<85))s.feats|=1024;
+      s.contract=s.mission===42||s.mission===46?!!(s.feats&1024):
+        s.mission===43?!(s.feats & RAIL_DAMAGE):
+        s.mission===44?!!(s.feats&1024)&&!(s.feats & RAIL_DAMAGE):
+        s.mission===45?s.done>=s.need&&!s.wipes:
+        s.props.some(o=>o.k==='ticket'&&o.hp>0);
+      break
+    }
     case 'all':
       s.contract = !s.props.some((o) => o.k === 'cap');
       break;
@@ -197,6 +231,8 @@ export function progressLabel(s: State): string {
   const spec = contractFor(s.mission);
   let count = 0;
   switch (spec.rule) {
+    case 'rail':
+      return s.mission === 45 ? ' ' + s.done + '/' + s.need : '';
     case 'cables':
     case 'sacs':
       for (let bits = s.feats; bits; bits &= bits - 1) count++;

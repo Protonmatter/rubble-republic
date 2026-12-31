@@ -1,18 +1,23 @@
-import { remix,party,type Party } from '../content/break.ts';
+import {following,rounds,eveningKey} from '../content/series.ts';
+import {nextSite,siteValid,plusReady} from '../content/sites.ts';
+import {stepGear} from '../sim/specialists.ts';
+import {stepSpan,drill,drills} from '../content/drills.ts';
+import { remix,party,type Party,PARTIES,workshop } from '../content/break.ts';
 import { stepEvent } from './party.ts';
-import { evaluateContract, retireCause } from '../content/contracts.ts';
+import { evaluateContract, RAIL_DAMAGE, retireCause } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
 import { MATS, SOLID, T } from './tiles.ts';
-import { B, emit, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
-import { levelFor, RUSH, type Job } from '../content/operations.ts';
+import { B, emit, type Enemy, type Group, type Mods, type Prop, type Rules, type State } from './state.ts';
+import { bossPhase } from './bosses.ts';
+import { levelFor, operation,evening,portWeek, type Job } from '../content/operations.ts';
 import { Builder, type Chaser } from './builder.ts';
 import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } from './world.ts';
 import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
 import { bufferActions, newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
 import { spawnEnemy, stepEnemies } from './enemies.ts';
-import { openGate, stepPicks, stepProps } from './props.ts';
+import { openGate, routeFreight, stepPicks, stepProps, voteDestination } from './props.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HERO } from '../content/heroes.ts';
 import { heroesFor, hatsFor, perksFor, unlockedTo } from '../content/campaign.ts';
@@ -21,9 +26,10 @@ import { SCENES } from '../content/story.ts';
 
 export type Cmd =
   | { c: 'join'; slot: number; hero?: string; hat?: number; bot?: boolean }
+  | {c:'outfit';slot:number;ids:string;kits?:string;joined?:number}
   | { c: 'leave'; slot: number }
   | { c: 'go'; m: number }
-  | { c:'dispatch'; m:number; diff:number; heroes:string[] }
+  | { c:'dispatch'; m:number;diff:number;heroes:string[];op?:string;grid?:string;week?:number }
   | { c:'party';id:Party }
   | { c: 'retry' };
 
@@ -61,12 +67,19 @@ export function startJob(s:State,job:Job):void {
   loadMission(s,job.mission);
 }
 
+/** Puts a fresh boss at the start of one of its phases. */
+function startAt(e:Enemy,phase:number):void {
+  const n=ENEMIES[e.k].attacks!.length;
+  e.burst=Math.min(phase,n-1);
+  e.hp=Math.floor(e.max*(n-e.burst)/n);
+}
+
 export function loadMission(s: State, id: number, cp = -1): void {
   if (!id) {
     if(s.job) for(const p of s.players) p.perk=p.homePerk;
     s.jobStart=0; s.seed=s.homeSeed; s.job=null; s.rules=s.homeRules; s.runTicks=0; }
   const b = levelFor(id,s.job);
-  Object.assign(s, emptyStats);s.feats=0;s.cutTick=-1;
+  Object.assign(s, emptyStats);s.feats=0;s.route=0;s.cutTick=-1;
   s.rescuedIds = []; s.assisted = s.players.some(p => p.on && p.bot);
   s.result = null; s.mission = id; s.phase = id === 0 ? 'hub' : 'play'; s.pt = 0; s.W = b.W; s.H = b.H; s.t = b.t; s.bg = b.bg;
   s.hp = new Uint8Array(b.t.length); for (let i = 0; i < b.t.length; i++) s.hp[i] = MATS[b.t[i]].hp;
@@ -92,12 +105,15 @@ export function loadMission(s: State, id: number, cp = -1): void {
     s.props.push(o);
   }
   if (b.goal === 'escape') addShip(s);
-  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) o.t = 60; }
+  for (const e of b.ents) { const o = spawnEnemy(s, e.k, e.x * TS + 8, e.y * TS, e.f); o.mark = !!e.mark; if (ENEMIES[e.k].boss) {
+      o.t=60;
+      if(s.job?.practicePhase)startAt(o,s.job.practicePhase);
+    } }
   setChaser(s, b.chaser);
   let i = 0;
   for (const p of s.players) if (p.on) {
-    const {slot, joined, bot, start, perk, homePerk, hat, score} = p;
-    Object.assign(p,newPlayer(slot),{joined,bot,start,perk,homePerk,hat,score,on:true});
+    const {slot, joined, bot, start, perk, homePerk, hat, score,uniforms} = p;
+    Object.assign(p,newPlayer(slot),{joined,bot,start,perk,homePerk,hat,score,uniforms:uniforms??"",on:true});
     setHero(p, s.job?.hero || p.start); p.lives = id === 0 ? 9 : s.rules.diff === 2 ? 0 : s.rules.lives + (p.perk === 'xlife' ? 2 : 0);
     p.kills = 0; p.deaths = 0; p.rescues = 0; p.score = id === 0 || s.job?.party ? 0 : p.score; p.prev = 0xffff;
     spawnPlayer(s, p, s.cpx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11, s.cpy); i++;
@@ -131,6 +147,12 @@ export function applyCmd(s: State, c: Cmd): void {
     const m = s.players.find((q) => q.on && q.alive && q !== p && !q.out);
     if (s.phase !== 'cut') spawnPlayer(s, p, m ? m.x : s.cpx, m ? m.y : s.cpy);
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
+  } else if(c.c==='outfit'){
+    const p=s.players[c.slot];
+    if(p?.on&&(c.joined===undefined||p.joined===c.joined)){
+      p.uniforms=c.ids;
+      if(c.kits)p.kits=c.kits
+    }
   } else if (c.c === 'leave') {
     const p = s.players[c.slot];
     if (p.on) {
@@ -140,43 +162,76 @@ export function applyCmd(s: State, c: Cmd): void {
     s.players[c.slot] = newPlayer(c.slot);
   }
   else if(c.c==='party'&&s.phase==='hub')startJob(s,party(c.id));
-  else if(c.c==='dispatch' && s.phase==='hub' && c.m>=1 && c.m<=unlockedTo(s.cleared)){
+  else if(c.c==='dispatch' && s.phase==='hub' && siteValid(c.m) && c.m<=unlockedTo(s.cleared)){
+    if(c.op==='plus'&&!plusReady(s.cleared))return;
+    let job:Job|undefined;
+    if(c.op==='studio'){try{job=workshop(c.grid??'')}catch{return}}
+    else if(c.op==='plus')job=remix(c.m,0,true);
+    else if(c.op==='evening')job=evening();
+    else if(c.op==='port')job=portWeek(c.week??0);
+    else if(c.op==='weekly')job=operation('weekly',c.week??0);
+    else if(PARTIES.includes(c.op as Party))job=party(c.op as Party);
     const heroes=heroesFor(s.cleared);
     for(const p of s.players) if(p.on&&heroes.includes(c.heroes[p.slot]))p.start=c.heroes[p.slot];
     s.rules=s.homeRules={...s.rules,diff:c.diff,lives:[5,3,0][c.diff]};
-    launch(s,c.m);
+    if(job)startJob(s,job);else launch(s,c.m);
   }
-  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 40 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 40 : 0)) launch(s, c.m); }
+  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && siteValid(c.m)&&(c.m<=unlockedTo(s.cleared)||s.cleared.includes(c.m))) launch(s, c.m); }
+  else if(c.c==='retry'&&s.job?.mode==='practice')startJob(s,s.job);
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
+}
+
+/** Restores a finished goal: the boss stays beaten and the way out is open. */
+function reopenExit(s: State, done: number): void {
+  s.done = done;
+  s.goalDone = true;
+  if (s.goal === 'boss') s.ents = s.ents.filter(e => !ENEMIES[e.k].boss);
+  addShip(s);
 }
 
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
+  if (s.job?.practicePhase !== undefined) return startJob(s, s.job);
   const cp = s.rules.diff === 2 ? -1 : s.cp;
-  const { props, ents, done, goalDone, time, rescuedIds, feats } = s;
+  const { props, ents, done, goalDone, time, rescuedIds, feats,route } = s;
   const totals = statsOf(s);
   const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
+  // A lone NG+ player keeps the phase each boss had reached, and any boss already beaten.
+  const keep = s.goal === 'boss' && s.job?.mode === 'plus' && s.rules.diff !== 2 && s.players.filter(p => p.on).length === 1;
   loadMission(s, s.mission, cp);
+  if (keep && !goalDone) s.ents = s.ents.filter(e => {
+    if (!ENEMIES[e.k].boss) return true;
+    const foe = ents.find(old => old.id === e.id && old.hp > 0);
+    if (foe) startAt(e, bossPhase(foe, ENEMIES[foe.k]));
+    return !!foe;
+  });
   Object.assign(s,totals); s.wipes++; s.rescuedIds = rescuedIds; s.time = time;
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
-  if (cp < 0) return;
+  s.feats = feats & RAIL_DAMAGE;
+  if (cp < 0) {
+    // Site 16 has no flag, so a fall on the way to the ship used to bring the boss back.
+    if (keep && goalDone) reopenExit(s, done);
+    return;
+  }
   s.feats=feats;
+  if(s.mission===46)s.route=route;
+  if(s.mission===42&&route)stepSpan(s,route);
   const remaining = new Map(props.map(o => [o.id, o]));
   s.props = s.props.filter(o => {
     const old = remaining.get(o.id);
+    if (o.k === 'target' && !old && s.mission >= 41) routeFreight(s, s.route || 2, false);
     if (o.k === 'gate' && !old) openGate(s, o);
     if (o.k === 'spire' && old?.on) o.on = true;
     if (o.k === 'cart' && old) { o.x = old.x; o.y = old.y; }
-    return !!old || !['cap','key','gate','target','booth'].includes(o.k);
+    return !!old || !['cap','key','gate','target','booth','coupler','ticket','clamp'].includes(o.k);
   });
   if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
   if (s.goal === 'hunt') s.ents = s.ents.filter(e => !e.mark || ents.some(old => old.id === e.id && old.hp > 0));
   s.done = done;
   if (!goalDone) return;
-  s.goalDone = true;
-  if (s.goal === 'boss') s.ents = s.ents.filter(e => !ENEMIES[e.k].boss);
-  addShip(s);
-  setChaser(s, levelFor(s.mission,s.job).after);
+  reopenExit(s, done);
+  const after = levelFor(s.mission, s.job).after;
+  if (after) setChaser(s, after);
 }
 
 export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
@@ -191,7 +246,23 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
     let pressed = 0;
     for (const p of s.players) if (p.on) {
       const bits = inputs[p.slot] | 0;
-      pressed |= bits & ~p.prev; p.prev = bits;
+      const edge=bits&~p.prev;
+      if(s.pt>=99&&!p.bot){
+        if(edge&B.SPEC)p.resultVote=B.SPEC;
+        else if(edge&B.MELEE)p.resultVote=B.MELEE;
+        else if(edge&(B.JUMP|B.FIRE))p.resultVote=B.JUMP
+      }
+      p.prev = bits;
+    }
+    const humans=s.players.filter(p=>p.on&&!p.bot);
+    const votes=humans.map(p=>p.resultVote||0);
+    if(votes.every(Boolean)||s.pt>=1499) {
+      const count=(v:number)=>votes.filter(n=>n===v).length;
+      pressed=votes.filter(Boolean).sort((a,b)=>count(b)-count(a))[0]||0
+    }
+    if(pressed===B.SPEC){
+      if(s.job)startJob(s,s.job.key===eveningKey?evening():s.job);else loadMission(s,s.mission);
+      return;
     }
     return stepWon(s, pressed);
   }
@@ -204,13 +275,18 @@ export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
   if (s.slow > 0) s.slow--;
   stepPlats(s);
   for (const p of s.players) if (p.on) { if (p.work > 0) p.work--; stepPlayer(s, p, inputs[p.slot] | 0); }
+  stepGear(s);
   stepEnemies(s);
   stepShots(s);
   stepProps(s);
   stepPicks(s);
   stepBlasts(s);
   stepFires(s);
+  for(const o of s.props)if(o.k==='brace'&&(!s.t[o.n]||--o.t<=0)){
+    o.hp=0; s.dq.push({cell:o.n,owner:o.cutBy??o.by??-1});
+  }
   settle(s);
+  if(s.mission===42||s.job?.key==='practice-tools')stepSpan(s);
   stepGroups(s, (g, vy) => crush(s, g, vy));
   if (s.regrow.length) stepRegrow(s);
   if (s.phase === 'play') stepGoal(s);
@@ -230,8 +306,9 @@ function crush(s: State, g: State['groups'][number], vy: number): void {
   if (vy < 1.6 || g.cells.length < 12) return; // One or two loose tiles bounce off.
   // A ceiling that has only just let go does not kill the hero touching it. There is a moment to get out.
   if (g.off >= 13) for (const p of s.players) if (p.on && p.alive && over(p.x, p.y, pw(p), ph(p))) hitPlayer(s, p, 'crush', 0);
-  for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', -1, 0); }
+  for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && over(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 1.2 : 9, 'crush', g.owner??-1, 0); }
   for (const o of s.props) if (o.k === 'booth' && !o.on && over(o.x,o.y,o.w,o.h)) {
+    if(s.mission===2&&g.owner!==undefined&&g.owner>=0)s.feats|=2048;
     s.contract = s.goal !== 'demolition' || s.saved===2;
     if(s.goal==='demolition') s.done++;
     o.hp = 0; o.on = true; emit(s,'planted',o.x,o.y);
@@ -248,6 +325,7 @@ function sweep(s: State, g: Group): void {
   for (const p of s.players) if (p.on && p.alive && p.inv <= 0 && under(p.x, p.y, pw(p) - 3, ph(p))) hitPlayer(s, p, 'crush', g.tip);
   let by = -1, near = 400;
   for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - g.px) < near) { near = Math.abs(p.x - g.px); by = p.slot; }
+  by=g.owner??by;
   for (const e of s.ents) { const d = ENEMIES[e.k]; if (e.hp > 0 && e.toss <= 0 && !e.held && e.hurt <= 0 && under(e.x, e.y, d.w, d.h)) hurtEnemy(s, e, d.boss ? 9 : 12, 'crush', by, g.tip); }
   for (const o of s.props) if (SMASHABLE.has(o.k) && o.hp > 0 && under(o.x, o.y, o.w, Math.min(o.h, 30))) hitProp(s, o, 40, by, g.tip);
 }
@@ -256,6 +334,8 @@ const SMASHABLE = new Set(['barrel', 'gas', 'crate', 'tank', 'roller', 'target',
 function stepPlats(s: State): void {
   for (const p of s.plats) {
     p.vx = p.vy = 0;
+    if(p.k==='rail'&&s.props.some(o=>o.k==='clamp'&&o.n===p.id&&o.hp>0))continue;
+    if(p.k==='rail'&&p.wait===5)emit(s,'whistle',p.x,p.y);
     if (p.k === 'rise') {
       // Rises while someone is aboard. An empty lift returns to its start.
       const aboard = s.players.some((q) => q.on && q.alive && Math.abs(q.x - p.x) < p.w / 2 && q.y <= p.y + 6 && p.y - q.y < 90);
@@ -285,6 +365,7 @@ function stepGoal(s: State): void {
   }
   stepChaser(s);
   if (!s.goalDone) {
+    if(s.goal==='span'&&s.route)s.done=1;
     if (s.goal === 'boss') { if (!s.ents.some((e) => ENEMIES[e.k].boss && e.hp > 0)) s.done = s.need; }
     else if (s.goal === 'nests') s.done = s.need - s.ents.filter((e) => e.k === 'nest').length;
     else if (s.goal === 'hunt') s.done = s.need - s.ents.filter((e) => e.mark && e.hp > 0).length;
@@ -300,6 +381,8 @@ function stepGoal(s: State): void {
   if (s.outT > 0 && (live.length === 0 || s.outT > 420)) {
     if (on.some((p) => p.out)) { s.phase = 'won'; s.pt = 0;
       s.result = {...statsOf(s),
+        ...(!s.job&&s.contract&&!s.wipes&&!s.deaths&&((s.feats&2048)||s.mission===13)?{expert:true}:{}),
+        ...(s.job?.party?{round:s.job.party}:{}),
         operation:s.job?.key??'', diff: s.rules.diff, tick: s.tick, mission: s.mission, elapsed: s.time+s.runTicks,
         crew: on.map(({slot, joined, hero, bot, rescues, deaths, kills,points,score}) => ({
           slot, joined, hero, bot, rescues, deaths, kills,
@@ -332,10 +415,18 @@ function stepChaser(s: State): void {
 }
 
 function stepHub(s: State): void {
+  // A stall starts the same countdown as a door. A negative vote is a drill.
+  for(const p of s.players)if(p.on&&p.alive&&!p.work&&(p.prev&B.D)&&(p.prev&B.SKIP)){
+    const i=Math.round((p.x-908)/98);
+    if(i>=0&&i<drills.length&&s.vote!==-1-i){
+      p.work = 18;
+      voteDestination(s, -1 - i, p.x, p.y);
+    }
+  }
   if (!s.vote) return;
   s.voteT++;
   const on = s.players.filter((p) => p.on);
-  if (s.voteT > (on.length > 1 ? 180 : 36)) { const m = s.vote; s.vote = 0; launch(s, m); }
+  if (s.voteT > (on.length > 1 ? 180 : 36)) { const m = s.vote; s.vote = 0; if (m < 0) startJob(s, drill(-1 - m)); else launch(s, m); }
 }
 
 function stepWon(s: State, pressed: number): void {
@@ -345,16 +436,26 @@ function stepWon(s: State, pressed: number): void {
   const go = pressed & (B.JUMP | B.FIRE), hub = pressed & (B.MELEE | B.SPEC);
   if (!go && !hub && s.pt < 1500) return;
   if (s.job) {
-    if(s.job.mode==='plus'&&!hub&&s.mission<40)return startJob(s,remix(s.mission+1,s.job.flags??0,true));
-    const nextBoss=RUSH[RUSH.indexOf(s.mission)+1];
-    if (hub || s.job.mode!=='rush' || !nextBoss) return loadMission(s,0);
+    if(s.job.mode==='plus'&&!hub&&nextSite(s.mission))return startJob(s,remix(nextSite(s.mission),s.job.flags??0,true));
+    if(hub)return loadMission(s,0);
+    if(s.job.key===eveningKey && s.job.party!=='duo'){
+      // The Derby winner's half of the arena picks the Relay obstacles.
+      const winner=s.players.filter(p=>p.on).sort((a,b)=>b.points-a.points)[0];
+      const lane=s.job.lane||(winner?.x<34*TS?1:2);
+      const total=statsOf(s),elapsed=s.time+s.runTicks;
+      s.job=evening(rounds.indexOf(s.job.party as typeof rounds[number])+1,lane);
+      loadMission(s,s.job.mission);
+      s.runTicks=elapsed;Object.assign(s,total);return;
+    }
+    const next=following(s.job.key,s.mission);
+    if(!next)return loadMission(s,0);
     const total=statsOf(s);
     s.runTicks+=s.time;
-    loadMission(s,nextBoss);
+    loadMission(s,next);
     Object.assign(s,total);
     return;
   }
-  const next = hub || s.mission >= 40 ? 0 : s.mission + 1;
+  const next = hub ? 0 : nextSite(s.mission);
   if (SCENES[`post${s.mission}`]) startCut(s, `post${s.mission}`, next); else launch(s, next);
 }
 

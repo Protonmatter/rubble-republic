@@ -20,6 +20,7 @@ export const beds: Record<string, Layer[]> = {
 };
 
 const guns: Record<string, Effect> = {
+  seam:mix(.67,['steel',.52,1.5]),foam:mix(.54,['swing',.39,.81]),flare:mix(.48,['rack',.46,1.4]),
   coil:mix(.5,['steel',.23,1.73],['rivet',.23,1.86,.022]),
   grout:mix(.49,['slam',.42,.9],['grit',.34,1.14,.016]),
   bow:mix(.62,['swish',.37,1.62],['snap',.31,1.57,.02]),

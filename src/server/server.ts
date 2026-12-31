@@ -1,4 +1,6 @@
-import { PARTIES } from '../content/break.ts';
+import {SITE_COUNT} from '../content/sites.ts';
+import {HEROES} from '../content/heroes.ts';
+import { PARTIES,workshop } from '../content/break.ts';
 // Lobby and relay server. Never runs the game. One process, one port: static client, /healthz and WebSocket.
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -10,8 +12,8 @@ import { IDLE_MS, IDLE_SWEEP_MS, MAX_CTRL, MAX_SNAP, PORT, PROTOCOL, clean, read
 import type { Cmd } from '../sim/step.ts';
 
 const LOG = 1800, RATE = 260, JOIN_MS = 20000;
-interface Peer { pick?:Ballot; ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
-interface Room { code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
+interface Peer { joined?:number; pick?:Ballot; ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
+interface Room { grid?:string; code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
 export interface ServerOptions { port?: number; host?: string; dir?: string; maxRooms?: number; quiet?: boolean }
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon' };
@@ -31,9 +33,9 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
   const tell = (p: Peer | null | undefined, m: ToClient) => { if (p && p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify(m)); };
   const all = (r: Room, m: ToClient) => { for (const p of r.peers) tell(p, m); };
   const crew=(r:Room)=>r.peers.slice(0,4);
-  const lobby=(r:Room)=>all(r,{t:'lobby',picks:crew(r).map(q=>q?.pick??null)});
+  const lobby=(r:Room)=>all(r,{t:'lobby',grid:r.grid,picks:crew(r).map(q=>q?.pick??null)});
   const names = (r: Room) => r.peers.map((p) => p?.name ?? '');
-  const list = (): RoomInfo[] => [...rooms.values()].filter((r) => r.pub).slice(0, 60).map((r) => ({ code: r.code, name: r.name, n: crew(r).filter(Boolean).length, lock: !!r.pass, m: r.m }));
+  const list = (): RoomInfo[] => [...rooms.values()].filter((r) => r.pub).slice(0, 60).map((r) => ({ code: r.code, name: r.name, n: crew(r).filter(Boolean).length, viewers:r.peers.slice(4).filter(Boolean).length,v:PROTOCOL,lock: !!r.pass, m: r.m }));
   const cmd = (r: Room, tick: number, c: Cmd) => { r.cmds.push([tick, c]); for (const [k, v] of r.asked) r.asked.set(k, Math.min(v, tick)); if (r.cmds.length > 200) r.cmds.shift(); all(r, { t: 'cmd', tick, cmd: c }); };
   const askSnap = (r: Room, to: number) => { const src = r.peers[r.host]?.slot !== to ? r.peers[r.host] : crew(r).find((p) => p && p.playing && p.slot !== to); r.asked.set(to, Infinity); tell(src, { t: 'needsnap', to }); };
 
@@ -86,14 +88,47 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       }
       case 'ready': {
         if (!r || p.playing) return;
-        p.playing = true; p.lastIn = Date.now(); if(p.slot>=4)return; const tick = r.max + 24; r.last[p.slot] = tick - 1;
+        p.playing = true; p.lastIn = Date.now(); if(p.slot>=4)return; const tick = Math.max(r.max+24,r.last[p.slot]+2);p.joined=tick; r.last[p.slot] = tick - 1;
         return cmd(r, tick, { c: 'join', slot: p.slot, hero: p.hero, hat: p.hat });
+      }
+      case 'share': {
+        if(!r||p.slot!==r.host||r.m!==0||typeof m.grid!=='string'||m.grid.length!==336)return;
+        try{r.grid=workshop(m.grid).grid}
+        catch{return tell(p,{t:'err',m:'Check the blueprint before sharing.'})}
+        for(const q of crew(r))if(q?.pick)q.pick.ready=false;
+        return lobby(r);
+      }
+      case 'uniform': {
+        if(!r||!p.playing||p.slot>=4||!Array.isArray(m.ids)||m.ids.length>HEROES.length)return;
+        const ids=HEROES.filter(h=>m.ids.includes(h.id)).map(h=>h.id).join(',');
+        const kits=typeof m.kits==='string'&&m.kits.length===HEROES.length&&/^[1-5a-c]+$/.test(m.kits)?m.kits:undefined;
+        return cmd(r,Math.max(r.max+8,...r.last)+2,{c:'outfit',slot:p.slot,ids,kits,joined:p.joined});
+      }
+      case 'promote': {
+        if(!r||!p.playing||p.slot<4||r.m!==0||r.asked.has(p.slot))return;
+        const slot=crew(r).findIndex(q=>!q);
+        if(slot<0)return tell(p,{t:'err',m:'No free seat. Keep watching.'});
+        r.peers[p.slot]=null;
+        r.resync.delete(p.slot);
+        for(const h of r.hashes.values())h.delete(p.slot);
+        p.slot=slot;p.pick=undefined;r.peers[slot]=p;p.lastIn=Date.now();
+        tell(p,{t:'joined',code:r.code,slot,host:r.host,names:names(r),fresh:false});
+        all(r,{t:'names',names:names(r),host:r.host});
+        const tick=Math.max(r.max+24,r.last[slot]+2);
+        p.joined=tick;r.last[slot]=tick-1;
+        cmd(r,tick,{c:'join',slot,hero:p.hero,hat:p.hat});
+        return lobby(r);
       }
       case 'ballot': {
         if(!r||p.slot>=4||!p.playing||!m.pick)return;
         const {m:id,diff,hero,ready}=m.pick;
-        if(!Number.isInteger(id)||id<1||id>40||![0,1,2].includes(diff))return;
-        p.pick={m:id,diff,hero:clean(hero,14),ready:ready===true};lobby(r);return;
+        if(!Number.isInteger(id)||id<1||id>SITE_COUNT||![0,1,2].includes(diff))return;
+        const op=m.pick.op??'campaign';
+        if(!['campaign','weekly','port','plus',...PARTIES,'evening',...(r.grid?['studio']:[])].includes(op))return;
+        if(p.slot===r.host && p.pick && (p.pick.op!==op||p.pick.m!==id||p.pick.diff!==diff)){
+          for(const q of crew(r))if(q?.pick)q.pick.ready=false;
+        }
+        p.pick={m:id,diff,op,hero:clean(hero,14),ready:ready===true};lobby(r);return;
       }
       case 'remove': {
         if(!r||p.slot!==r.host||m.slot===p.slot||!Number.isInteger(m.slot))return;
@@ -106,12 +141,12 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         const team=crew(r).filter((q):q is Peer=>!!q);
         if(team.some(q=>!q.playing||!q.pick?.ready))return tell(p,{t:'err',m:'Waiting for everyone to ready up.'});
         // The host breaks equal votes. Remaining ties use lowest seat.
-        const choose=(key:'m'|'diff')=>{
+        const choose=<K extends 'm'|'diff'|'op'>(key:K)=>{
           const votes=team.map(q=>q.pick![key]);
-          const count=(v:number)=>votes.filter(n=>n===v).length;
+          const count=(v:Ballot[K])=>votes.filter(n=>n===v).length;
           return [p.pick![key],...votes].sort((a,b)=>count(b)-count(a))[0];
         };
-        cmd(r,Math.max(r.max+8,...r.last)+1,{c:'dispatch',m:choose('m'),diff:choose('diff'),heroes:crew(r).map(q=>q?.pick?.hero??'')});
+        cmd(r,Math.max(r.max+8,...r.last)+1,{c:'dispatch',m:choose('m'),diff:choose('diff'),op:choose('op'),grid:r.grid,week:Date.now(),heroes:crew(r).map(q=>q?.pick?.hero??'')});
         for(const q of team)q.pick={...q.pick!,ready:false};
         lobby(r);return;
       }
@@ -127,7 +162,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         if (!r || p.slot !== r.host || !p.playing) return;
         const c = m.cmd;
         if(c?.c==='party'&&PARTIES.includes(c.id))return cmd(r,Math.max(r.max+8,...r.last)+1,{c:'party',id:c.id});
-        if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(40, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
+        if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(SITE_COUNT, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
       }
       case 'chat': { const t = clean(m.m, 80); if (r && t) all(r, { t: 'chat', slot: p.slot, m: t }); return; }
       case 'info': if (r && p.slot === r.host) r.m = Number(m.m) | 0; return;

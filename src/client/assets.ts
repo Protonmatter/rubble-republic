@@ -4,7 +4,7 @@ import { glyphCols } from './font.ts';
 export type Img = HTMLImageElement | HTMLCanvasElement;
 declare global { interface Window { RR_ASSETS?: Record<string, string>; rr?: { host(port: number): Promise<{ port: number; lan: string[] }>; stop(): Promise<void>; quit(): void; fullscreen(on: boolean): void; platform: string } } }
 let atlas: HTMLImageElement, idx: Record<string, [number, number, number, number]> = {};
-const prints = new Map<string, HTMLImageElement>();
+const prints = new Map<string, HTMLImageElement | ImageBitmap>();
 const miniatures = new Map<string, HTMLCanvasElement>();
 const bgs = new Map<string, HTMLImageElement>(), tints = new Map<string, HTMLCanvasElement>();
 const url = (n: string): string => window.RR_ASSETS?.[n] ?? `assets/${n}`;
@@ -14,7 +14,9 @@ export async function loadAssets(progress: (p: number) => void): Promise<void> {
   const sheets = [...plates.map((_,i) => 'sheet'+i), 'land0','land1'];
   const biomes = ['jungle', 'city', 'desert', 'ice', 'bio', 'hq', 'hub']; let n = 0; const total = biomes.length * 4 + 2 + sheets.length, tick = () => progress(++n / total);
   const inline = window.RR_ASSETS?.['atlas.json']; idx = inline ? JSON.parse(atob(inline.split(',')[1])) : await (await fetch(url('atlas.json'))).json(); tick(); atlas = await img('atlas.png'); tick();
-  await Promise.all([...sheets.map(async name => { prints.set(name, await img(name + '.webp')); tick(); }), ...biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); }))]);
+  await Promise.all([...sheets.map(async name => { const art = await img(name + '.webp');
+    // Decode the district backdrops now. A first draw during the briefing would stall play on slow machines.
+    prints.set(name, name.startsWith('land') ? await createImageBitmap(art) : art); tick(); }), ...biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); }))]);
 }
 export const bg = (b: string, l: number): HTMLImageElement | undefined => bgs.get(`${b}${l}`);
 export const size = (n: string): [number, number] => { const r = idx[n]; return r ? [r[2], r[3]] : [0, 0]; };
@@ -22,6 +24,10 @@ export const hasSprite = (n: string): boolean => n in idx;
 type Ctx = CanvasRenderingContext2D;
 /** Draws a sprite with its top left at x, y. */
 export function spr(c: Ctx, n: string, x: number, y: number, flip = false): void {
+  if(n==='w/seam'||n==='w/foam'||n==='w/flare'){
+    const base=n==='w/seam'?'buzz':n==='w/foam'?'frost':'well';
+    spr(c,'w/'+base,x,y,flip);c.save();c.fillStyle=n==='w/seam'?'#fc6':n==='w/foam'?'#69efdb':'#ff6960';c.fillRect(x+8,y+4,9,3);c.restore();return
+  }
   const r = idx[n]; if (!r) return;
   if (!flip) { c.drawImage(atlas, r[0], r[1], r[2], r[3], Math.round(x), Math.round(y), r[2], r[3]); return; }
   c.save(); c.translate(Math.round(x) + r[2], Math.round(y)); c.scale(-1, 1); c.drawImage(atlas, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); c.restore();
@@ -54,8 +60,9 @@ export function printArt(c:Ctx,id:string,x:number,y:number,w:number,h=w) {
   const landscape=id.startsWith('region/');
   const tile=landscape?Number(id.slice(7)):i;
   if(tile===undefined) return false;
-  const cols=landscape?1:3, rows=landscape?4:2;
-  const source=prints.get((landscape?'land':'sheet')+Math.floor(tile/(cols*rows)));
+  const rail=!landscape&&tile>=30;
+  const cols=landscape?1:rail?2:3, rows=landscape?4:rail?1:2;
+  const source=prints.get(rail?'sheet5':(landscape?'land':'sheet')+Math.floor(tile/(cols*rows)));
   if(!source) return false;
   const sw=source.width/cols, sh=source.height/rows;
   const sx=(tile%cols)*sw+4, sy=(Math.floor(tile/cols)%rows)*sh+4;

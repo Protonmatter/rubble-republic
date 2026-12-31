@@ -9,6 +9,15 @@ export const SPEAKERS: Record<string, string> = {
 };
 const S = (bg: string, music: string, cast: Scene['cast'], lines: Line[], title?: string): Scene => ({ bg, music, cast, lines, title });
 export const SCENES: Record<string, Scene> = {
+  pre41:S('city','city',[['mags',145,1],['pip',430,-1]],[
+    {w:'radio',t:'The company just repossessed the railway. The night shift is still aboard.'},
+    {w:'pip',t:'Give me the switches. You can have the bridges.'}],'THE COMPANY LINE'),
+  pre44:S('city','boss',[['ton',145,1],['connie',430,-1]],[
+    {w:'ton',t:'That ticket inspector has three arms.'},{w:'connie',t:'Pull the lever during a sweep. A freight wagon will jam its brakes.'}],'FARE INSPECTION'),
+  pre48:S('city','boss',[['mags',145,1],['sparks',430,-1]],[
+    {w:'sparks',t:'The Baron is drawing armor from his carriages.'},{w:'mags',t:'Break the gold couplers. Leave the passenger coach alone.'}],'LAST SERVICE'),
+  post48:S('city','city',[['mags',145,1],['pip',430,-1],['doc',310,1]],[
+    {w:'radio',t:'Last train arriving at Home Turf. Every seat belongs to the workers.'},{w:'mags',t:'Tomorrow we put the bridge back.'},{w:'pip',t:'Tomorrow?'}],'ALL CHANGE'),
   pre33:S('city','dock',[['mags',145,1],['pip',430,-1]],[
     {w:'pip',t:'Nice work on the tower. Tiny snag. The deeds left yesterday by sea.'},
     {w:'mags',t:'Then we need a boat.'},{w:'pip',t:'I can do a container and a long running start.'}

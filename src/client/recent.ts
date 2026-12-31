@@ -16,3 +16,13 @@ export function recentServers(add = ''): string[] {
     return [];
   }
 }
+
+export function parseInvite(raw:string){
+ const m=/^Rubble Republic\s+((?:wss?:\/\/)?[\w.:[\]-]{1,200})\s+Room\s+([A-Z0-9]{5})$/i.exec(raw.trim());
+ if(!m)return null;
+ try{
+  const address=new URL(m[1].includes('://')?m[1]:'ws://'+m[1]);
+  if(!address.hostname||address.username||address.password||address.pathname!=='/')return null;
+  return {server:m[1],code:m[2].toUpperCase()}
+ }catch{return null}
+}

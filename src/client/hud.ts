@@ -1,3 +1,6 @@
+import {nextSite,SITE_COUNT} from '../content/sites.ts';
+import {targetLabel} from '../content/targets.ts';
+import {drill} from '../content/drills.ts';
 import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
 import { headline,sceneMotion,siteTitle } from './presentation.ts';
@@ -13,13 +16,14 @@ import { POWERS, WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
 import { medal, presentedState } from './progress.ts';
 import { contractStatus,progressLabel } from '../content/contracts.ts';
-import { bonus, RUSH } from '../content/operations.ts';
+import {intermediate,eveningKey} from '../content/series.ts';
+import { bonus } from '../content/operations.ts';
 import { FINAL_CLIMB, META, unlockedTo, MISSIONS, REGIONS, REWARD_TEXT } from '../content/campaign.ts';
 import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
 type C2 = CanvasRenderingContext2D;
 const GOAL: Record<string, (s: State) => string> = {
-  demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s) => `${({ board: 'Fell the billboards', spore: 'Burst the spore sacs', anchor: 'Cut the anchors' } as Record<string, string>)[s.props.find((o) => o.k === 'target')?.s ?? ''] ?? 'Destroy depots'} ${s.done}/${s.need}`, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
+  span:()=> 'Cut the span or winch the weight',demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s)=>targetLabel(s)+" "+s.done+"/"+s.need, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
   boss: (s) => (s.bossOn ? 'Take it apart' : 'Find the boss'), escape: () => 'Run for the dropship', keys: (s) => `Find keycards ${s.done}/${s.need}`, escort: () => 'Escort the cart', nests: (s) => `Burn the nests ${s.done}/${s.need}`, none: () => '',
 };
 export interface HudInfo { views:number[];vw:number;keys:Prompts;slots: number[]; names: string[]; ping: number; stalled: boolean; chat: { s: string; t: number }[]; touch: boolean; fps: number; showFps: boolean; online: boolean; code: string }
@@ -50,12 +54,12 @@ export class Hud {
     if(s.job?.party&&!s.goalDone)return standings(s)+(s.job.party==='derby'||s.job.party==='king'?'  /  '+Math.max(0,60-Math.floor(s.timer/60))+'s':'');
     if(!s.mission) return 'Home Turf / Pick a hero and a door';
     if(s.phase==='won') return 'Mission clear';
-    return s.goalDone?'Board the dropship':(GOAL[s.goal]??GOAL.none)(s);
+    return s.goalDone?(s.mission===48?'Board the worker train':'Board the dropship'):(GOAL[s.goal]??GOAL.none)(s);
   }
   draw(s: State, fx: Fx, h: HudInfo, f: number): void {
     const c = this.c; c.clearRect(0, 0, 640, 360);
     if (s.phase === 'cut') { this.scene(s, f, h.keys,fx.shakeScale); return; }
-    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 170 : 160; } if (this.intro > 0) this.intro--;
+    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 170 : 160; } if(s.bossOn)this.intro=0; if (this.intro > 0) this.intro--;
     this.panels(s, h, f);
     if (s.mission > 0 && s.phase !== 'won') { const t = this.objective(s); const w = t.length * 6 + 16; c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(320 - w / 2, 6, w, 15); c.fillStyle = s.goalDone ? '#7dff8a' : '#ff9d2e'; c.fillRect(320 - w / 2, 21, w, 2); text(c, t, 320, 10, '#fff3e0', 1, 0.5, ''); if(!h.views.length) this.arrow(s,h,f);
       else h.views.forEach((slot,i)=>{
@@ -71,12 +75,12 @@ export class Hud {
       } }
     if(!s.mission && s.phase==='hub' && !s.vote) {
       const m=META[unlockedTo(s.cleared)];
-      const next=s.cleared.length===40?'Campaign complete':`Next / ${m.id}. ${m.name}`;
+      const next=s.cleared.length===SITE_COUNT?'Campaign complete':`Next / ${m.id}. ${m.name}`;
       text(c,next,320,9,'#ffd23f',1,.5);
-      text(c,s.cleared.length===40?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
+      text(c,s.cleared.length===SITE_COUNT?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
     }
     if (s.outT > 0 && s.phase === 'play') text(c, `Leaving in ${Math.ceil((420 - s.outT) / 60)}`, 320, 28, '#7dff8a', 1, 0.5);
-    if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
+    if (s.voteT > 0 && s.vote) text(c, `${(s.vote < 0 ? drill(-1 - s.vote) : META[s.vote]).name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
     // Boss bars.
     let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; printArt(c,e.k,152,by-14,22); const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
     if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }
@@ -85,7 +89,7 @@ export class Hud {
         c.fillStyle='#71495c';c.fillRect(72,172,496,2);
         c.fillStyle='#ffc354';c.fillRect(72,172,Math.floor(496*progress),2);
         text(c,s.job?'Crew dispatch / '+s.job.name:s.mission?'ON SITE  '+setPiece(s.mission):'PAUSE / Mission board and crew kits',320,159,'#7aedd4',1,.5);
-        text(c,h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
+        text(c,h.keys.skip==='SKIP'?'SKIP':h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?s.job.name.toUpperCase():s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
     if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
       const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
         s.mission===26?'Take the flame crate and move above the acid':
@@ -142,16 +146,21 @@ export class Hud {
     text(c, 'KILLS   SAVED   DEATHS   SCORE', 500, 126, '#8c96ae', 1, 1); let y = 140; for (const p of s.players) if (p.on) { c.fillStyle = SLOT_COLOR[p.slot]; c.fillRect(140, y, 4, 14); printArt(c,p.hero,146,y-2,20);
       spr(c, `${h.slots.includes(p.slot)&&this.uniforms.includes(p.hero)?'night':'h'}/${p.hero}/13`, 161, y - 11); text(c, (h.names[p.slot] || HERO[p.hero].name).slice(0, 14), 192, y + 4); text(c, `${String(p.kills).padStart(5)}${String(p.rescues).padStart(8)}${String(p.deaths).padStart(9)}${String(p.score).padStart(8)}`, 500, y + 4, '#fff3e0', 1, 1); y += 24; }
     const r=s.result!;
+    if(!s.job?.party&&s.players.some(p=>p.on&&p.falls))text(c,s.players.filter(p=>p.on).map(p=>'P'+(p.slot+1)+' '+(p.falls||0)+' FALLS / '+(p.assists||0)+' ASSISTS').join('  '),320,222,'#88edff',1,.5);
     if(!s.job?.party)text(c,`${['','BRONZE','SILVER','GOLD'][medal(r)]}  /  ${r.rubble} BROKEN  /  ${r.largest} DROP  /  ${r.revives} REVIVES  /  ${r.wipes} RETRIES`,320,233,'#ffe9c0',1,.5);
-    if(s.job?.party)text(c,standings(s),320,230,'#ffe14a',1,.5);
-    if(s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job?.mode==='rush'&&s.mission<32)){
+    if(s.job?.party)text(c,(s.job.key===eveningKey&&s.job.party==='duo'?'TEAM '+['','BRONZE','SILVER','GOLD'][medal(r)]+' / ':'')+standings(s),320,230,'#ffe14a',1,.5);
+    if(!s.job?.key.startsWith('practice-')&&s.job?.mode!=='practice'&&s.job?.mode!=='studio' && s.job?.mode!=='yard' && !(s.job&&intermediate(s.job.key,s.mission,s.job.party))){
       const clean=!r.wipes&&!r.deaths;
       text(c,(r.assisted?'AI CREW / ':'')+(r.contract?'BONUS MET':'BONUS MISSED')+(clean?' / CLEAN':' / DEATH OR RETRY'),320,266,'#ffe9c0',1,.5);
       const next=!r.contract?bonus(s.job,s.mission):!clean?'Finish without deaths or retries':'Beat this time';
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
-    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
-    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&s.mission<40)&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
+    if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(intermediate(s.job.key,s.mission,s.job.party)?'STAGE CLEAR / NEXT ROUND':(s.job.key.startsWith('practice-')||s.job.mode==='practice'||s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
+    const voters=s.players.filter(p=>p.on&&!p.bot);
+    if(s.pt>=100){
+      text(c,h.keys.spec+' RETRY   '+voters.map(p=>'P'+(p.slot+1)+' '+(p.resultVote===64?'RETRY':p.resultVote===128?'HOME':p.resultVote?'NEXT':'...')).join('   '),320,306,'#8bebe1',1,.5)
+    }
+    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&nextSite(s.mission))&&!intermediate(s.job.key,s.mission,s.job.party)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   /** Replace only the final panel of an existing boss briefing. The caption,
    * skip controls and timing remain shared by every player. */
@@ -186,6 +195,19 @@ export class Hud {
       printArt(c,'region/'+META[s.cutThen].region,-32,-4,706,248);
     }else for (let l = 0; l < 4; l++) { const im = bg(S.bg, l); if (im) { const x = -(((f * [0, 0.05, 0.1, 0.18][l]) % 640)); c.drawImage(im, x, -40); c.drawImage(im, x + 640, -40); } }
     c.fillStyle='#17111f55';c.fillRect(0,26,640,210);
+    if(s.cutId==='post48'){
+      const offset=!shake?0:Math.round(f*.36)%160;
+      for(let x=offset-160;x<640;x+=160){
+        c.fillStyle='#161b2b';c.fillRect(x,104,158,112);
+        c.fillStyle='#217771';c.fillRect(x+4,109,150,90);
+        for(let i=0;i<4;i++){
+          const X=x+9+36*i;c.fillStyle='#ffdb87';c.fillRect(X,117,31,42);
+          spr(c,'o/cap/'+((f>>4)&1),X+1,132);
+        }
+        c.fillStyle='#ffbf51';c.fillRect(x+4,161,150,5);
+        text(c,'REPUBLIC RAIL',x+79,178,'#ffe9ba',1,.5)
+      }
+    }
     c.fillStyle = '#17111f'; c.fillRect(0, 236, 640, 130); for (let x = 0; x < 40; x++) { spr(c, `t/${S.bg}/dirt/${(x * 7) & 3}`, x * 16, 236); spr(c, `t/${S.bg}/cap/${(x * 5) & 3}`, x * 16, 233); }
     // Replay entrances, exits and walks up to the current line.
     const cast = new Map<string, { x: number; f: number; mv: boolean }>(); for (const [id, x, d] of S.cast) { const e = n === 0 ? Math.min(1, t / 40) : 1; cast.set(id, { x: d > 0 ? x - (1 - e) * 200 : x + (1 - e) * 200, f: d, mv: e < 1 }); }
@@ -197,7 +219,7 @@ export class Hud {
     if(enemies && n===S.lines.length-1)this.reveal(s,enemies);
     c.fillStyle = '#17111f'; c.fillRect(0, 268, 640, 92); this.hazard(266, 0); const who = SPEAKERS[L.w] ?? '', px = who ? 92 : 40; if (who) { c.fillStyle = '#3a2c4a'; c.fillRect(20, 280, 60, 62); if(!printArt(c,L.w,20,282,60))spr(c,`p/${L.w}`,20,282); text(c, who, px, 282, '#ff9d2e'); }
     const shown = Math.floor(t * 1.3); let left = shown; wrap(L.t, who ? 86 : 92).forEach((q, i) => { if (left > 0) text(c, q.slice(0, left), px, (who ? 298 : 292) + i * 14, who ? '#fff3e0' : '#ffe9c0'); left -= q.length; });
-    if (shown > L.t.length && (f >> 4) % 2) text(c, keys.jump, 620, 340, '#ffd23f', 1, 1); text(c, keys.skip+' skip', 632, 9, '#8c96ae', 1, 1); text(c, `${n + 1}/${S.lines.length}`, 8, 9, '#8c96ae');
+    if (shown > L.t.length && (f >> 4) % 2) text(c, keys.jump, 620, 340, '#ffd23f', 1, 1); text(c, keys.skip==='SKIP'?'':keys.skip+' skip', 632, 9, '#8c96ae', 1, 1); text(c, `${n + 1}/${S.lines.length}`, 8, 9, '#8c96ae');
   }
 }
 void MISSIONS;

@@ -1,3 +1,4 @@
+import {specialist,materialShot} from '../sim/specialists.ts';
 import { work,reserve,magnet,concrete } from './tools.ts';
 import { enemyScale } from '../content/break.ts';
 import { gameplayTick } from './state.ts';
@@ -7,7 +8,7 @@ import { MATS, T } from './tiles.ts';
 import { B, emit, freeze, type Enemy, type Player, type State } from './state.ts';
 import { HIT, damageTile, ignite, moveBody, scare, solidPx, tileAt } from './world.ts';
 import { MH, MW, PH, PW, explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
-import { HERO, MELEE } from '../content/heroes.ts';
+import { HERO,HEROES, MELEE } from '../content/heroes.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { SHOTS, WEAPONS } from '../content/weapons.ts';
 import { heroesFor } from '../content/campaign.ts';
@@ -19,7 +20,7 @@ export const RULES = {
 
 export function newPlayer(slot: number): Player {
   return {
-    slot, rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
+    slot, resultVote:0,callAim:0,tap:0,order:0,falls:0,assists:0,markId:0,rideId:0, rideX:0, lastCause:'', homePerk:'none', joined: 0, on: false, bot: false, hero: 'mags', start: 'mags', perk: 'none', hat: 0, x: 0, y: 0, vx: 0, vy: 0, ground: false, plat: 0, face: 1, alive: false, out: false,
     lives: 0, deadT: 0, inv: 0, prev: 0, coyote: 0, buf: 0, wall: 0, climb: false, air: 0, dashT: 0, cool: 0, spin: 0, spec: 0, melT: 0, melD: 0,
     shield: false, shieldT: 0, armor: false, gun: '', ammo: 0, jet: 0, mech: 0, over: 0, cloak: 0, rush: 0, gx: 0, gy: 0, grap: 0, burn: 0, work: 0, quake: false,
     kills: 0, streak: 0, rescues: 0, deaths: 0, score: 0, taunt: 0, shotT: 0, hold: 0, holdT: 0, grabT: 0, ram: 0, flip: 0, pending: 0, baton:false,points:0,tool:0,toolT:0,anchor:-1,chargeX:-1,chargeY:0,pingT:0,pingX:0,pingY:0,call:"",
@@ -27,7 +28,7 @@ export function newPlayer(slot: number): Player {
 }
 
 const footing = (s: State, x: number, y: number): boolean => solidPx(s, x, y) || tileAt(s, Math.floor(x / TS), Math.floor(y / TS)) === T.PLANK;
-export function setHero(p: Player, hero: string): void { p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; p.flip = 0; }
+export function setHero(p: Player, hero: string): void { p.secondRush=0;p.tag=0;p.hero = hero; p.spec = maxSpec(p); p.armor = has(p, 'armor'); p.spin = 0; p.grap = 0; p.quake = false; p.rush = 0; p.cloak = 0; p.flip = 0; }
 
 export function pickHero(s: State, p: Player): string {
   if (s.job?.hero) return s.job.hero;
@@ -39,7 +40,7 @@ export function pickHero(s: State, p: Player): string {
 }
 
 export function spawnPlayer(s: State, p: Player, x: number, y: number): void {
-  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.lastCause=''; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
+  p.tap=0;p.order=0;p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.lastCause=''; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
   p.armor = has(p, 'armor'); p.gun = ''; p.ammo = 0; p.mech = 0; p.spec = maxSpec(p);
   if (p.perk === 'padded') { p.shield = true; p.shieldT = 480; }
   emit(s, 'spawn', x, y - 8, { slot: p.slot, h: p.hero });
@@ -53,23 +54,35 @@ function respawn(s: State, p: Player): void {
   if (lift && !mate) { x = lift.x; y = lift.y; } // Rejoin the lift where it is.
   setHero(p, pickHero(s, p));
   spawnPlayer(s, p, x, y);
+  // No teammate can draw the crossfire away from a solo return.
+  if(s.job?.mode==='plus'&&s.goal==='boss'&&!s.players.some(q=>q!==p&&q.on))p.inv+=s.wipes>=2?120:60;
 }
 
-const ACTIONS = B.JUMP | B.FIRE | B.SPEC | B.MELEE | B.TAUNT;
+const ACTIONS = B.JUMP | B.FIRE | B.SPEC | B.MELEE | B.TAUNT | B.RESERVE | B.ORDER;
 const AIM = B.U | B.D | B.L | B.R;
 
 /** Track releases too, so a second press during a freeze can trigger a flip. */
 export function bufferActions(p: Player, inp: number): void {
   const press = inp & ~p.prev & ACTIONS;
-  if (press & (B.SPEC | B.MELEE)) p.pending = (p.pending & ~AIM) | (inp & AIM);
+  if (press & (B.SPEC | B.MELEE | B.ORDER | B.TAUNT)) p.pending = (p.pending & ~AIM) | (inp & AIM);
   // Preserve the tool chord (including rank) if its modifier was already held.
   if((press&~B.TAUNT)&&(inp&B.TAUNT))p.pending= (p.pending & ACTIONS) | (inp & (AIM|B.TAUNT|0x1c00));
+  if(press & (B.RESERVE|B.SPEC))p.pending=(p.pending&~0x9c00)|(inp&0x9c00);
   p.pending |= press;
   p.prev = inp;
 }
 
 export function stepPlayer(s: State, p: Player, inp: number): void {
-  const pending = p.pending;
+  if(p.secondRush&&--p.secondRush===0&&p.alive){p.rush=65;p.inv=Math.max(20,p.inv)}
+  let pending = p.pending;
+  // The remote hero can change between sampling the input and simulating it.
+  // Resolve both buffered and current actions against the same confirmed kit.
+  if(p.kits||s.job?.mode==='weekly'){
+    const code=s.job?.mode==='weekly'?'1':p.kits?.[HEROES.findIndex(h=>h.id===p.hero)]??'1';
+    const rank=code>='a'?((code.charCodeAt(0)-94)<<10)|B.VARIANT:Number(code)<<10;
+    const resolve=(bits:number)=>(bits&~0x9c00)|((bits&(B.TAUNT|B.SPEC|B.RESERVE))?rank:0);
+    inp=resolve(inp);pending=resolve(pending)
+  }
   let press = (inp & ~p.prev) | (pending & ACTIONS);
   p.pending = 0;
   p.prev = inp;
@@ -87,7 +100,8 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
   if (press & B.TAUNT) { p.taunt = 70; emit(s, 'taunt', p.x, p.y - 24, { slot: p.slot, h: p.hero }); }
 
-  const chord=(pending&B.TAUNT)?(inp&~(AIM|0x1c00))|pending:inp;
+  const chord=(pending&(B.TAUNT|B.RESERVE|B.ORDER))?(inp&~(AIM|0x9c00))|pending:inp;
+  if(pending&B.SPEC)inp=(inp&~0x9c00)|(pending&0x9c00);
   const consumed=work(s,p,chord,press,()=>special(s,p,inp,reserve(p.hero)));
   press&=~consumed;inp&=~consumed;
   // Horizontal movement.
@@ -237,7 +251,7 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
 function fire(s: State, p: Player, W: (typeof WEAPONS)[string]): void {
   const d = SHOTS[W.shot], boost = p.over > 0 || p.rush > 0;
   const y = p.y - (p.mech > 0 ? 17 : 7), x = p.x + p.face * (p.mech > 0 ? 12 : 7);
-  for (let i = 0; i < (W.count ?? 1); i++) {
+  if(!materialShot(s,p,p.gun||HERO[p.hero].weapon,false))for (let i = 0; i < (W.count ?? 1); i++) {
     const sp = (rnd(s) - 0.5) * (W.spread ?? 0) * 2;
     shoot(s, W.shot, x, y, p.face * d.spd * (W.count && W.count > 2 ? 0.8 + rnd(s) * 0.35 : 1), sp + (W.lift ?? 0), p.slot, p.over > 0 ? 2 : 1);
   }
@@ -329,10 +343,12 @@ function melee(s: State, p: Player): void {
 /** Long melees need a clear line. */
 const solidFree = (s: State, p: Player, e: Enemy): boolean => { for (let x = 10; x < Math.abs(e.x - p.x); x += 10) if (solidPx(s, p.x + p.face * x, p.y - 8)) return false; return true; };
 
-function special(s: State, p: Player, inp: number, spec=HERO[p.hero].spec): void {
+function special(s: State, p: Player, inp: number, override?:string): void {
   const h = HERO[p.hero];
   if (p.spec <= 0) { emit(s, 'nope', p.x, p.y - 20); return; }
   const x = p.x + p.face * 6, y = p.y - 9, up = !!(inp & B.U), f = p.face, own = p.slot;
+  if(!override&&s.job?.mode!=='weekly'&&inp&B.VARIANT&&((inp>>10)&7)>=3){specialist(s,p);p.spec--;return}
+  const spec=override??h.spec;
   const toss = (k: string, vx: number, vy: number) => shoot(s, k, x, y, f * vx + p.vx * 0.4, up ? vy - 2.2 : vy, own);
   switch (spec) {
     case 'polarity': magnet(s,p,true); break;

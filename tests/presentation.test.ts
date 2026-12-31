@@ -31,7 +31,7 @@ test('cinematics respect disabled flashes, reduced motion and hub copy', () => {
   assert.equal(sceneMotion('boom', 2, false, 0).shake, 0);
   assert.ok(sceneMotion('shake', 2, true, 0.5).shake > 0);
   assert.equal(siteTitle(0).includes('undefined'), false);
-  assert.ok(siteTitle(40).endsWith('40/40'));
+  assert.ok(siteTitle(48).endsWith('48/48'));
 });
 
 import { effects } from '../src/client/foley.ts';

@@ -1,7 +1,7 @@
 import type { HasRng } from './math.ts';
 
 /** Input bits. */
-export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 128, TAUNT: 256, SKIP: 512 } as const;
+export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 128, TAUNT: 256, SKIP: 512, RESERVE:8192, ORDER:16384, VARIANT:32768 } as const;
 
 export interface Body { x: number; y: number; vx: number; vy: number; ground: boolean; plat: number }
 export interface Player extends Body {
@@ -18,10 +18,11 @@ export interface Player extends Body {
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
   baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
-  pingT:number; pingX:number; pingY:number; call:string;
+  // One character per hero in content order. 1-5 are stock, a-c are ranks III-V with a variation.
+  kits?:string;uniforms?:string;resultVote?:number;callAim?:number;tap?:number; order?:number; tag?:number;secondRush?:number;falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
-  wave?: boolean;
+  visible?:number;wave?: boolean;
   id: number; k: string; hp: number; max: number; face: number; al: number; lost: number; cool: number; burst: number; t: number; st: number;
   froz: number; stun: number; burn: number; cloak: boolean; down: number; a: number; b: number; hurt: number; src: number;
   /** Panic ticks and direction, ticks left in the air after a throw, who threw it, and the carrier's slot plus one. */
@@ -31,15 +32,16 @@ export interface Enemy extends Body {
   /** Practice dummies return to the range after a throw. */
   rackX?: number; rackY?: number;
 }
-export interface Shot { id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
+export interface Shot {linear?:boolean; id: number; k: string; x: number; y: number; vx: number; vy: number; life: number; own: number; mul: number; hits: number; last: number; bn: number; stuck: boolean; ang: number }
 export interface Pick { id: number; k: string; x: number; y: number; vy: number; t: number }
 /** by is the player who set something off, for contracts. It is apart from own, which decides who a blast can hurt. */
 export interface Prop {
   // Tile index of the foot of a crane. A pending cut lasts until the stability pass.
-  mastBase?: number; cutBy?: number;
+  visible?:number;towX?:number;mastBase?: number; cutBy?: number;
   crewTnt?: boolean; by?: number; id: number; k: string; x: number; y: number; vx: number; vy: number; ground: boolean; plat: number; t: number; hp: number; n: number; w: number; h: number; s: string; on: boolean }
 /** cells is a flat, immutable list: x, y, tile, hp, ... */
 export interface Group {
+  owner?:number;
   id: number; cells: number[]; off: number; vy: number; x0: number; x1: number; y0: number; y1: number;
   /** A toppling group turns towards tip (-1 or 1) by ang (1024 per turn) around the pixel px, py. tip 0 falls straight down. */
   tip: number; ang: number; av: number; px: number; py: number;
@@ -56,13 +58,14 @@ interface Stats {
   saved: number; revives: number; deaths: number; wipes: number; rubble: number; largest: number; contract: boolean; assisted: boolean;
 }
 export interface Finish extends Stats {
+  round?:string;expert?:boolean;
   operation: string;
   diff: number;
   tick: number; mission: number; elapsed: number;
   crew: { high?:number; slot: number; joined: number; hero: string; bot: boolean; rescues: number; deaths: number; kills: number }[];
 }
 export interface State extends HasRng, Stats {
-  rescuedIds: number[];
+  route?:number;rescuedIds: number[];
   // Completed results are replaced as a whole so rollback snapshots can share them.
   result: Finish | null;
   feats:number; cutTick:number; jobStart: number; job: import('../content/operations.ts').Job | null; homeRules: Rules; homeSeed:number; runTicks: number;
@@ -90,6 +93,7 @@ export const gameplayTick = (s:State):number => s.tick-s.jobStart;
 export const freeze = (s: State, n: number): void => { if (s.tick - s.stopAt >= 24) { s.stop = n; s.stopAt = s.tick; } };
 
 /** Timed hazards, warning signs and AI share the same clock, which pauses during hit freeze. */
+export const powered=(s:State,o:Prop)=>s.mission!==37||s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x&&q.x>o.x-300);
 export const hazardPhase = (s: State, o: Prop): number => (s.time + o.t) % o.n;
 
 const copyList = <X extends object>(a: X[]): X[] => { const n = a.length, o = new Array<X>(n); for (let i = 0; i < n; i++) o[i] = { ...a[i] }; return o; };

@@ -1,8 +1,10 @@
+import {plusReady,SITE_COUNT} from '../content/sites.ts';
+import {drill,drills} from '../content/drills.ts';
 import {achievements} from './progress.ts';
 import {Studio} from './studio.ts';
-import {events,PARTIES,party,remix,workshop,starter,type Party,LABELS} from '../content/break.ts';
+import {PALETTE,events,PARTIES,party,remix,workshop,starter,type Party,LABELS} from '../content/break.ts';
 import type { Job } from '../content/operations.ts';
-import {recentServers} from './recent.ts';
+import {recentServers,parseInvite} from './recent.ts';
 // Menus. Plain DOM over the canvas. Every control works with mouse, touch, keyboard and gamepad.
 import {exportSave, hasCampaign, LIMIT, parseSave, type ProfileStore} from './storage.ts';
 import {contractFor} from '../content/contracts.ts';
@@ -15,10 +17,11 @@ import { play, previewSound } from './audio.ts';
 import { HERO } from '../content/heroes.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import type { Prompts } from './input.ts';
-import { operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
+import { circuits } from '../content/series.ts';
+import { rehearse,portWeek,circuit,aftershocks,evening,operation, gridFrom, MODES, type Mode } from '../content/operations.ts';
 import { workers, clock, recordKey } from './progress.ts';
 import { MISSIONS, contractName, heroesFor, unlockedTo, REGIONS, setPiece } from '../content/campaign.ts';
-import type { RoomInfo } from '../net/protocol.ts';
+import { PROTOCOL,type RoomInfo } from '../net/protocol.ts';
 export interface Opts { speech:boolean; detail:number; particles:number; reduced:boolean; lighting:boolean; weather:boolean; flash:boolean; ambience: number; sfx: number; music: number; shake: number; fps: boolean; low: boolean }
 import type { Book } from './progress.ts';
 export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules: { diff: number; lock: boolean; lives: number }; name: string; hero: string; hat: number; opt: Opts; binds: Binds; server: string }
@@ -31,7 +34,7 @@ export interface Hooks {
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const DIFF = [['Casual', 'Five reserves, slower enemies'], ['Normal', 'Three reserves, flags keep goals'], ['Ironhard', 'One life, friendly fire, no flags']];
 
-const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / flip / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Taunt' };
+const LABEL: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up / use', down: 'Down', jump: 'Jump / flip / climb', fire: 'Fire', spec: 'Special', melee: 'Melee / dig', taunt: 'Tool belt / taunt',reserve:'Reserve',order:'Ping / orders' };
 const keyName = (c: string): string => c.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('Numpad', 'Num ');
 const stampMissions = MISSIONS.filter(m => contractFor(m.id).revised);
 const materials = ['Air', 'Wood', 'Brick', 'TNT'];
@@ -43,6 +46,15 @@ const tileSummary = (grid: string, what = 'tile') => {
 export class Ui {
   private previewHero = '';
   private printId = '';
+  offerWatch(code:string,watch:()=>void){
+    this.say('Crew full. A spectator seat may be available.');
+    const el=document.createElement('button');el.textContent='Watch room '+code;
+    el.onclick=watch;(this.root.querySelector('nav.menu, section')??this.root).append(el)
+  }
+  private roomView = '';
+  private lobbyView(room: NetSession) {
+    return [room.slot, room.host, room.blueprint, room.rb.s.phase].join('|');
+  }
   private rosterMarkup = '';
   private crewStatus(){
     const n=this.h.room();if(!n)return '';
@@ -50,7 +62,7 @@ export class Ui {
       if(!name)return '';
       const pick=n.lobby[i],self=i===n.slot;
       const seat=i>=4?'Spectator':'P'+(i+1)+(i===n.host?' HOST':'');
-      const choice=pick?' · '+(HERO[pick.hero]?.name??'Starter')+' / '+pick.m+' / '+DIFF[pick.diff][0]+(pick.ready?' · READY':' · waiting'):'';
+      const choice=pick?' · '+(HERO[pick.hero]?.name??'Starter')+' / '+(HERO[pick.hero]?.specName??'')+' / '+(pick.op??'campaign')+' '+pick.m+' / '+DIFF[pick.diff][0]+(pick.ready?' · READY':' · waiting'):'';
       const hero=pick?.hero??n.rb.s.players[i]?.hero;
       return `<p>${i<4&&hero&&Object.hasOwn(HERO,hero)?sprite('p/'+hero):''}${seat} ${esc(name)}${self?' (you)':''}${esc(choice)}
         ${!self&&n.host===n.slot?`<button class="tiny" data-a="remove-peer" data-v="${i}">Remove</button>`:''}
@@ -59,6 +71,9 @@ export class Ui {
   }
   animate(frame:number) {
     if(this.screen==='lobby'&&frame%18===0){
+      const room=this.h.room();
+      if(room?.rb.s.phase!=='hub'&&this.root.querySelector('#vote-kit'))return this.h.resume();
+      if(room&&this.roomView !== this.lobbyView(room))return this.draw();
       const node=this.root.querySelector('#crew-status'), markup=this.crewStatus();
       // The browser normalizes quoted names when reading back innerHTML.
       if (node && this.rosterMarkup !== markup) {
@@ -66,7 +81,7 @@ export class Ui {
         node.innerHTML = markup;
         paintSprites(node);
       }
-      if(this.h.room()?.rb.s.phase!=='hub'&&this.root.querySelector('#vote-kit'))this.h.resume();
+
     }
     if(this.screen==='title') {
       const cv=this.root.querySelector<HTMLCanvasElement>('#runner');
@@ -88,6 +103,7 @@ export class Ui {
   private redo: string[] = [];
   private draft!: Save['rules'];
   private studio=new Studio();
+  checkedSite(grid:string){this.studio.confirm(grid)}
   private mix=0;
   private site=1;
   private brush=1; private region=-1;
@@ -116,15 +132,17 @@ export class Ui {
     root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null; if (b) { play(b.dataset.a === 'back' ? 'uiback' : 'ui'); this.act(b.dataset.a!, b.dataset.v ?? ''); } });
     root.addEventListener('change',e=>{
       const input=e.target as HTMLInputElement;
+      if(input.id.startsWith('vote-'))this.act('ballot','no');
       if(input.id==='blueprint'&&input.files?.[0]){
         void this.studio.read(input.files[0]).then(()=>{if(this.screen==='studio'){this.draw();this.say('Site imported. Undo restores the previous design.');}}).catch(e=>this.say(e.message));
         input.value='';
       }
+      if(input.id==='studio-slot'){this.studio.selected=Number(input.value);this.draw()}
       if(input.id==='mix-site'){this.site=Number(input.value);this.draw();}
       if(input.id==='restore-file') void this.readFile(input);
     });
     root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, s = h.save; if (t.dataset.o) { (s.opt as unknown as Record<string, number>)[t.dataset.o] = Number(t.value); h.apply(); h.persist(); } if (t.id === 'name') { s.name = t.value; h.persist(); } if (t.id === 'server') { s.server = t.value.trim(); h.persist(); } });
-    root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector('[data-a]') as HTMLElement | null)?.click(); } });
+    root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector(['code','jpass','server'].includes(t.id)?'[data-a=join]':'[data-a]') as HTMLElement | null)?.click(); } });
     addEventListener('keydown', (e) => { if (!this.screen || this.wait || (e.target as HTMLElement).tagName==='SELECT') return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
   }
   focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,select,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
@@ -166,6 +184,11 @@ export class Ui {
       case 'turn':
         if (collected(s,v)) {this.printId=v;this.draw();}
         return;
+      case 'variation': {
+        const id=this.previewHero;if(!(s.book.mastery[id]>=3))return;
+        const choices=new Set(s.book.variations);if(!choices.delete(id))choices.add(id);
+        s.book.variations=[...choices];h.persist();return this.draw()
+      }
       case 'uniform': {
         const id=this.previewHero;
         if (!HERO[id]||!collected(s,id)||!(s.book.mastery[id]>=UNIFORM_CLEARS)) return;
@@ -222,9 +245,36 @@ export class Ui {
       case 'launch':
         if (!h.info().touch) return h.play(Number(v));
         return this.previewMission(Number(v));
+      case 'drill':return h.play(drill(Number(v),s.hero));
       case 'deploy': return h.play(Number(v));
       case 'material':this.studio.brush=v;return this.draw();
-      case 'tile':this.msg='';this.studio.paint(Number(v));return this.draw();
+      case 'slot-save':this.studio.storeSlot(this.studio.selected,this.val('studio-label'));return this.draw();
+      case 'slot-load':this.studio.openSlot(this.studio.selected);return this.draw();
+      case 'slot-copy':try{this.studio.duplicate(this.studio.selected);return this.draw()}catch(e){return this.say((e as Error).message)}
+      case 'site-restore':this.studio.restore();return this.draw();
+      case 'test-here':this.studio.picking=!this.studio.picking;return this.draw();
+      case 'tile':
+        if(this.studio.picking){
+          try{
+            const job=workshop(this.studio.testAt(Number(v)));
+            this.studio.picking=false;return h.play({...job,key:'practice-here'})
+          }catch(e){return this.say((e as Error).message)}
+        }
+        this.msg='';this.studio.paint(Number(v));return this.draw();
+      case 'rehearse':{
+        const [id,phase]=v.split('/').map(Number);
+        return h.play(rehearse(id,phase))
+      }
+      case 'evening':{
+        if(!h.room())return h.play(evening());
+        this.open('lobby');
+        const job=this.root.querySelector<HTMLSelectElement>('#vote-job');
+        if(job){job.value='evening';this.act('ballot','no')}
+        return
+      }
+      case 'circuit':return h.play(circuit(v as keyof typeof circuits));
+      case 'shock':return h.play(aftershocks());
+      case 'port-job':return h.play(portWeek(Date.now(),v==='practice'));
       case 'site-undo':this.studio.undo(v!=='redo');return this.draw();
       case 'starter':this.studio.set(starter());return this.draw();
       case 'test-site':
@@ -235,7 +285,7 @@ export class Ui {
         }catch(e){return this.say((e as Error).message);}
       case 'mix':this.mix^=1<<Number(v);return this.draw();
       case 'start-mix':
-        if(v==='plus'&&s.cleared.length!==40)return this.say('Clear all 40 missions first.');
+        if(v==='plus'&&!plusReady(s.cleared))return this.say('Clear the original 40 missions first.');
         return h.play(remix(this.site,this.mix,v==='plus'));
       case 'party':{
         const room=h.room(),id=v as Party;
@@ -274,10 +324,24 @@ export class Ui {
       }
       case 'diff': this.draft.diff=Number(v); this.draft.lives=[5,3,0][this.draft.diff]; return this.draw();
       case 'lock': this.draft.lock=!this.draft.lock; return this.draw();
+      case 'parse-invite':{
+        const info=parseInvite(this.val('invitation'));
+        if(!info)return this.say('Paste the full invitation, including the room code.');
+        s.server=info.server;
+        for(const [id,value] of [['server',s.server],['code',info.code],['jpass','']]){
+          const input=this.root.querySelector<HTMLInputElement>('#'+id);if(input)input.value=value
+        }
+        this.setRooms([]);h.rooms();
+        return this.say(info.server+' · Room '+info.code+' · Client v'+PROTOCOL+'. Private rooms are hidden. Check the address before joining.')
+      }
+      case 'promote':h.room()?.promote();return;
+      case 'propose':try{
+        workshop(this.studio.grid);h.room()?.share(this.studio.grid);return this.say('Shared. Everyone must ready up again.')
+      }catch(e){return this.say((e as Error).message)}
       case 'recent':s.server=recentServers()[Number(v)]??s.server;h.persist();this.draw();h.rooms();return;
       case 'follow': {const n=h.room();if(n)n.follow=Number(v);return h.resume();}
       case 'remove-peer':h.room()?.remove(Number(v));return;
-      case 'ballot':h.room()?.ballot({hero:this.val('vote-kit'),diff:Number(this.val('vote-diff')),m:Number(this.val('vote-site')),ready:v==='yes'});return;
+      case 'ballot':h.room()?.ballot({op:this.val('vote-job'),hero:this.val('vote-kit'),diff:Number(this.val('vote-diff')),m:Number(this.val('vote-site')),ready:v==='yes'});return;
       case 'dispatch':h.room()?.dispatch();return;
       case 'watch':return h.join(this.val('code'),this.val('jpass'),true);
       case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
@@ -336,7 +400,7 @@ export class Ui {
     const lines=this.h.save.book.runs;
     const current=[false,true].map(ai=>{
       const line=lines[recordKey(id,diff,ai)];
-      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+' / '+line.rescued+' saved'+(line.high===undefined?'':' / Best '+line.high):'';
+      return line?(ai?'AI ':'')+['','Bronze','Silver','Gold'][line.medal]+' / '+clock(line.best)+(line.clean?' / Clean '+clock(line.clean):'')+' / '+line.rescued+' saved'+(line.high===undefined?'':' / Best '+line.high):'';
     }).filter(Boolean).join('<br>')||'Play';
     if(typeof id==='string' && id.endsWith('-v2')){
       const previous=this.record(id.slice(0,-3),diff);
@@ -387,7 +451,7 @@ export class Ui {
     el.addEventListener('focusin',show); el.addEventListener('pointerover',show);
   }
   private val(id: string): string { return (this.root.querySelector('#' + id) as HTMLInputElement | null)?.value.trim() ?? ''; }
-  private roomList(): string { return this.rooms.length ? this.rooms.map((r) => `<button type="button" class="room" data-a="join" data-v="${esc(r.code)}" ${r.n > 3 ? 'disabled' : ''}><b>${esc(r.name)}</b><span>${r.m ? esc(MISSIONS[r.m - 1]?.name ?? '') : 'Home turf'}</span><span>${r.n}/4${r.lock ? ' locked' : ''}</span></button>`).join('') : '<p class="dim">No open rooms on this server yet.</p>'; }
+  private roomList(): string { return this.rooms.length ? this.rooms.map((r) => `<button type="button" class="room" data-a="join" data-v="${esc(r.code)}" ${r.n > 3 || !!r.v&&r.v!==PROTOCOL ? 'disabled' : ''}><b>${esc(r.name)}</b><span>${r.m ? esc(MISSIONS[r.m - 1]?.name ?? '') : 'Home turf'}</span><span>${esc(r.code)} · ${r.n}/4 players · ${r.viewers??0}/2 watching · v${r.v??'?'}${r.lock ? ' locked' : ''}</span></button>`).join('') : '<p class="dim">No open rooms on this server yet.</p>'; }
   draw(): void {
     const h = this.h, s = h.save, i = h.info(), b = (a: string, t: string, v = '', c = '') => `<button type="button" data-a="${a}" data-v="${v}" class="${c}">${t}</button>`, msg = `<p class="msg" role="status">${esc(this.msg)}</p>`, back = b('back', 'Back', '', 'quiet'); let x = '';
     switch (this.screen) {
@@ -403,9 +467,9 @@ export class Ui {
         <div class="masthead">
           <canvas width="330" height="116" data-sprite="logo" aria-label="Rubble Republic"></canvas>
           <div><canvas id="runner" width="32" height="32" aria-hidden="true"></canvas><div><strong>${HERO[s.hero].name}</strong>
-          <small>${s.cleared.length} / 40 cleared · ${workers(s.book)} workers home</small></div></div>
+          <small>${s.cleared.length} / ${SITE_COUNT} cleared · ${workers(s.book)} workers home</small></div></div>
           <div class="shifts" aria-hidden="true">${MISSIONS.map(m=>s.cleared.includes(m.id)?'<i class="done"></i>':'<i></i>').join('')}</div>
-        </div></div><nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/40 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
+        </div></div><nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/${SITE_COUNT} cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
       case 'board': {
         const next=unlockedTo(s.cleared), reg=this.region>=0?this.region:MISSIONS[next-1].region;
         const total = workers(s.book), earned = stampMissions.filter(m => s.book.stamps[contractFor(m.id).id]).length;
@@ -413,7 +477,7 @@ export class Ui {
         const missing = this.missingStamps().length;
         x=`<section class="wide board"><header><h1>Mission board</h1>
           <div class="duo">${b('go','Special jobs','jobs')}${b('go','Crew & gear','gear')}</div></header>
-          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of 40</span></h2>
+          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of ${SITE_COUNT}</span></h2>
           <div class="regions">${REGIONS.map((_,k)=>b('region','0'+(k+1),String(k),'card '+(reg===k?'on':''))).join('')}</div>
           <div class="duo routes">
             ${s.cleared.length < MISSIONS.length ? b('find-next', 'Next mission · ' + next) : '<p>Campaign complete</p>'}
@@ -433,10 +497,11 @@ export class Ui {
           <div class="duo">${LABELS.map((label,j)=>b('mix',(this.mix&(1<<j)?'ON / ':'')+label,String(j),'card '+(this.mix&(1<<j)?'on':''))).join('')}</div>
           ${b('start-mix','Play challenge / '+this.record(job.key),'remix','hot')}
           <h2>New Game Plus</h2><p>Reinforcements, new patrols, weather and boss escorts. Continue through the next sites with these rules.</p>
-          ${s.cleared.length===40?b('start-mix','Start NG+ / '+this.record(plus.key),'plus'):'Clear all 40 missions to unlock.'}${msg}${back}</section>`;break;
+          ${plusReady(s.cleared)?b('start-mix','Start NG+ / '+this.record(plus.key),'plus'):'Clear the original 40 missions to unlock.'}${msg}${back}</section>`;break;
       }
       case 'party':{
         x=`<section class="wide"><h1>Crew events</h1><p>${i.online?'Host starts a round for the room.':'Practice solo, press F2 for two on keyboard or Start on another pad.'}</p>
+        ${b('evening','Crew evening · Derby → Relay → Double Trouble <small>Finish Derby on the left or right to choose the route. '+this.record(evening().key)+'</small>')}
         ${PARTIES.map(id=>b('party',`<strong>${events[id][0]}</strong><br>${events[id][1]}<br><small>${this.record(party(id).key)}</small>`,id,'card')).join('')}${back}</section>`;break;
       }
       case 'studio':{
@@ -446,9 +511,13 @@ export class Ui {
       }
       case 'jobs': {
         const now=Date.now();
-        x=`<section class="wide board"><h1>Special jobs</h1><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
+        x=`<section class="wide board"><h1>Special jobs</h1><h2>Home Turf / Training</h2><div class="row">${drills.map((name,i)=>b('drill',name,i+'')).join('')}</div><p class="dim">Practice freely. Retry resets the drill. Anchor with the winch, then Down + belt + Special to brace or release.</p><p class="dim">Separate records. Weekly crews get the same seed and hero on Normal every Monday UTC.</p>
           <div class="duo">${b('go','Challenges & NG+','mix')}${b('go','Crew events','party')}</div>
-          ${MODES.filter(m=>m!=='yard').map(mode=>{
+          <h2>Aftershocks</h2>${b('shock',aftershocks().brief+'<small>'+this.record(aftershocks().key)+'</small>')}
+          <h2>Circuits / Board after each fight</h2><div class="duo">${Object.entries(circuits).map(([key,c])=>b(key==='classic'?'job':'circuit',c.name+' · '+c.sites.length+' fights <small>'+this.record(c.key)+'</small>',key==='classic'?'rush':key)).join('')}</div>
+          <h2>Port week · ${HERO[portWeek(now).hero].name}</h2><p>${portWeek(now).brief}</p>
+          <div class="duo">${b('port-job',portWeek(now).name+'<small>'+this.record(portWeek(now).key,1)+'</small>')}${b('port-job','Practice unscored','practice')}</div>
+          ${MODES.filter(m=>m!=='yard'&&m!=='rush').map(mode=>{
             const job=operation(mode,now);
             return (mode==='dock'?'<h2>Docklands / Guest specialists</h2>':'')+b('job',`<span>${this.record(job.key,mode==='weekly'?1:s.rules.diff)}</span>${job.name}<small>${job.brief} ${job.hero?HERO[job.hero].name:''}</small>`,mode);
           }).join('')}${back}</section>`;break;
@@ -456,6 +525,9 @@ export class Ui {
       case 'gear': {
         const total=workers(s.book);
         x=`<section class="wide"><h1>Crew & gear</h1><p>Complete a contract for a blue helmet lamp. Finish three campaign missions as a hero to earn their gold chevrons. A replay counts.</p>
+          <h2>Expert marks · zero deaths or retries</h2>
+          ${['2 · Crush the booth with a crew drop','13 · Clear the cart route before arrival','29 · Release the crane within 10s of the last anchor'].map((name,i)=>'<p>'+(s.book.expert?.includes([2,13,29][i])?'★ ':'○ ')+name+'</p>').join('')}
+          <h2>Company Line / Ticket case</h2><p>${MISSIONS.slice(40).map(m=>s.cleared.includes(m.id)?m.reward.slice(6):'—').join(' · ')}</p>
           ${b('badge','Show earned gear / '+(s.book.badge?'On':'Off'))}
           <div class="two">${heroesFor(s.cleared).map(id=>`<p>${HERO[id].name} &middot; ${s.book.mastery[id]??0} clears · ${(s.book.mastery[id]??0)>=3?'Chevrons earned':(3-(s.book.mastery[id]??0))+' to chevrons'}</p>`).join('')}</div>
           <h2>Achievements</h2><div class="two">${achievements(s.book).map(q=>`<p>${q.earned?'★':'☆'} ${q.name}<br><small>${q.goal}</small></p>`).join('')}</div>
@@ -494,18 +566,24 @@ export class Ui {
         const room=h.room();if(!room)return this.back();
         const pick=room.lobby[room.slot],state=room.rb.s,hero=pick?.hero??state.players[room.slot]?.start;
         const option=(id:string|number,label:string,value:string|number)=>`<option value="${id}" ${id===value?'selected':''}>${esc(label)}</option>`;
+        this.roomView = this.lobbyView(room);
+        const jobs=[['campaign','Campaign'],['weekly','Weekly · fixed kit'],['port','Port week · fixed kit'],...(plusReady(state.cleared)?[['plus','NG+ · extra reinforcements']]:[]),
+          ...PARTIES.map(id=>[id,events[id][0]]),['evening','Three-round crew evening'],...(room.blueprint?[['studio','Workshop · practice']]:[])];
         this.rosterMarkup = this.crewStatus();
         x=`<section class="wide"><h1>Room ${esc(room.code)} / ${Math.round(room.rtt)} ms</h1>
           <div id="crew-status">${this.rosterMarkup}</div>
-          ${room.watching?b('follow','Watch the crew','-1'):state.phase==='hub'?`
+          ${room.blueprint?`<p>Workshop v1 · 1–4 players · Practice only</p><div style="display:grid;grid-template-columns:repeat(28,6px)">${[...room.blueprint].map(k=>'<i style="height:6px;background:'+(PALETTE[k]?.[1]??'#000')+'"></i>').join('')}</div>`:''}
+          ${room.watching?b('follow','Watch the crew','-1')+(state.phase==='hub'?b('promote','Take a free seat'):''):state.phase==='hub'?`
           <p>Every player votes. Ties favor the host. Confirm again after changing a vote.</p>
+          ${i.host?b('propose','Share my Workshop map'):''}
+          <label>Job<select id="vote-job">${jobs.map(([id,title])=>option(id,title,pick?.op??'campaign')).join('')}</select></label>
           <label>Hero<select id="vote-kit">${heroesFor(state.cleared).map(id=>option(id,HERO[id].name,hero)).join('')}</select></label>
           <label>Site<select id="vote-site">${MISSIONS.slice(0,unlockedTo(state.cleared)).map(q=>option(q.id,q.id+'. '+q.name,pick?.m??unlockedTo(state.cleared))).join('')}</select></label>
           <label>Difficulty<select id="vote-diff">${DIFF.map((d,i)=>option(i,d[0],pick?.diff??state.rules.diff)).join('')}</select></label>
           <div class="row">${b('ballot','Submit & ready','yes','hot')}${b('ballot','Wait','no')}${i.host?b('dispatch','Launch vote'):''}</div>`:'<p>Vote for the next site back at the hub.</p>'}
           ${msg}<div class="row">${back}</div></section>`;break;
       }
-      case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" type="password" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" type="password" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}${b('watch','Spectate')}${recentServers().map((v,i)=>b('recent',esc(v),String(i),'tiny')).join('')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
+      case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" type="password" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Paste invite<input id="invitation" maxlength="256" autocomplete="off"></label>${b('parse-invite','Use invite','','tiny')}<small>Local addresses need the same network. Desktop rooms close when the relay quits.</small><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" type="password" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}${b('watch','Spectate')}${recentServers().map((v,i)=>b('recent',esc(v),String(i),'tiny')).join('')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
       case 'recovery': {
         const incoming = this.preview;
         const undo = h.store.damaged ? 'The damaged copy will be set aside. Your previous backup stays.' : 'Any previous progress will be kept as a backup.';
@@ -528,7 +606,7 @@ export class Ui {
         break;
       }
       case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('go','Picture & accessibility','video')}${b('visual','Local story voice / '+(s.opt.speech?'On':'Off'),'speech')}${s.opt.speech?'<p>Uses an installed English voice if available. Captions stay on.</p>':''}${b('soundcheck', 'Test sound effects')}${b('low', `Quick preset / ${presets[s.opt.detail]}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
-      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Tool belt</h2><p>Hold Taunt (T, / for P2, LB or !) + Melee to cycle. Special uses the tool. Winch a wall before cutting its base or pull twice. Remote plants then detonates. Concrete builds cover, Down builds a bridge. Magnet pulls, Down pushes.</p><p>Taunt + Fire for alternate shots. Aim up or down. Taunt + Jump to slide, mantle, boost a mate or donate a reserve life. Add Down midair to slam. Tap Taunt to ping, Up to go, Down for help.</p><p>1 / 3 / 6 / 10 clears grant faster shots, reserve special (Taunt + Up + Special), faster tools and faster moves. Disabled on weekly jobs.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
+      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Tool belt</h2><p>Hold Taunt (T, / for P2, LB or !) + Melee to cycle. Special uses the tool. Winch a wall before cutting its base or pull twice. Remote plants then detonates. Concrete builds cover, Down builds a bridge. Magnet pulls, Down pushes.</p><p>Taunt + Fire for alternate shots. Aim up or down. Taunt + Jump to slide, mantle, boost a mate or donate a reserve life. Add Down midair to slam. Tap Taunt or Q to ping. Hold Q or left stick and aim for orders. Winch + Up aims high. Tap with Up to go, Down for help.</p><p>1 / 3 / 6 / 10 clears grant faster shots, reserve special (R, LT or ALT), faster tools and faster moves. Disabled on weekly jobs.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
       case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${i.host&&!i.mission?b('go','Crew events','party'):''}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${!i.online&&i.playing?b('go','Site workshop','studio'):''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
     const keep = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.a + '|' + document.activeElement.dataset.v : '';

@@ -41,11 +41,11 @@ function pixels(key: string, w: number, h: number) {
 }
 test('each crew member, boss and radio has one cell in the portrait atlas', () => {
   const ids = [...HEROES.map((h) => h.id), ...Object.keys(ENEMIES).filter((id) => ENEMIES[id].boss), 'radio'];
-  assert.equal(ids.length, 30);
+  assert.equal(ids.length, 32);
   assert.equal(portraits.size, ids.length);
   assert.deepEqual(new Set(ids), new Set(portraits.keys()));
   for (const [index, list] of plates.entries()) {
-    assert.equal(list.length, 6);
+    assert.equal(list.length, index===5?2:6);
     assert.equal(art('sheet' + index + '.webp').toString('ascii', 8, 12), 'WEBP');
   }
   for (const i of [0, 1]) assert.equal(art('land' + i + '.webp').toString('ascii', 8, 12), 'WEBP');
@@ -54,7 +54,7 @@ test('each crew member, boss and radio has one cell in the portrait atlas', () =
 });
 test('each campaign boss has the right warning and briefing, including both HR units', () => {
   const state = newGame(23);
-  for (let m = 1; m <= 40; m++) {
+  for (let m = 1; m <= 48; m++) {
     loadMission(state, m);
     const foes = state.ents.filter((e) => ENEMIES[e.k].boss).map((e) => e.k);
     assert.deepEqual(foes.sort(), [...(encounters[m] ?? [])].sort(), 'site ' + m);

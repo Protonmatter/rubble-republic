@@ -1,3 +1,4 @@
+import {railMachine,railPin} from "./rail.ts";
 // Art director's registration sheet. World origin is the centre of the collision
 // body at its feet, not the centre of the visible arm, rotor or wrecking ball.
 import { readFileSync } from 'node:fs';
@@ -7,6 +8,7 @@ import { Px, mix } from './px.ts';
 
 const master = PNG.sync.read(readFileSync(new URL('parts.png', import.meta.url)));
 export function part(id: string, w: number, h: number) {
+  if(id==='baron'||id==='turnstile')return railPin(id,w,h)
   const tile = portraits.get(id);
   if (tile === undefined) throw Error('No sprite part for ' + id);
   const sx = (tile % 6) * 128,
@@ -36,9 +38,11 @@ export const mounts: Record<string, [number, number, number, number, number]> = 
   slate: [29, 86, 76, 116, 66],
   harbor: [32, 79, 87, 69, 71],
   dread: [12, 104, 79, 69, 45],
+  turnstile:[31,65,62,81,54],baron:[15,94,58,99,55],
 };
 
 export function machine(id: string, frame: number) {
+  if(id==='baron'||id==='turnstile')return railMachine(id,frame)
   const [left, w, h, eyeX, eyeY] = mounts[id],
     top = 118 - h;
   const hot = frame >= 2,

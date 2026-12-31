@@ -1,5 +1,5 @@
 import { MOD } from '../content/break.ts';
-import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
+import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports, markRailDamage } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
 import { TS, EPS, rnd, len, clamp, icos, isin, sign } from './math.ts';
@@ -99,6 +99,7 @@ export function destroyTile(s: State, tx: number, ty: number, owner = -1): void 
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
   markCut(s, tx, ty, owner);
+  markRailDamage(s, tx, ty);
   // Only Derby's destructible towers score. Tool-built concrete, grates and
   // planks remain ineligible even if they collapse and land somewhere else.
   if (s.job?.party === 'derby' && s.timer < 3600 && s.players[owner]?.on &&
@@ -290,11 +291,12 @@ function strip(s: State, cells: number[]): void {
   if (hit) s.bg = bg;
 }
 /** Throws off whoever stood on a structure that starts to go over. */
-function ride(s: State, tip: number, x0: number, x1: number, y0: number, y1: number, n: number): void {
+function ride(s: State, owner:number,tip: number, x0: number, x1: number, y0: number, y1: number, n: number): void {
   const mid = ((x0 + x1 + 1) / 2) * TS, top = y0 * TS;
   emit(s, 'creak', mid, top, { n, tip });
   let by = -1, near = 240;
   for (const p of s.players) if (p.on && p.alive && Math.abs(p.x - mid) < near) { near = Math.abs(p.x - mid); by = p.slot; }
+  by=owner;
   for (const e of s.ents) if (e.hp > 0 && e.x > x0 * TS - 6 && e.x < (x1 + 1) * TS + 6 && e.y > top - 20 && e.y < y1 * TS && !ENEMIES[e.k].boss && !ENEMIES[e.k].fly && !e.held) { e.toss = 90; e.by = by; e.vx = tip * (0.8 + (y1 * TS - e.y) / 110); e.vy = -2; e.ground = false; }
   scare(s, mid + tip * (y1 - y0) * 8, y1 * TS, 60 + (y1 - y0) * 10, 90);
 }
@@ -349,11 +351,15 @@ export function scare(s: State, x: number, y: number, r: number, t: number): voi
 }
 
 function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0, av = 0): void {
+  const brace=s.props.find(o=>o.k==='brace'&&o.hp>0&&idx.includes(o.n));
+  if(brace){if(owner>=0)brace.cutBy=owner;return}
+  const cutter=owner;
   const cells: number[] = [];
   let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
   idx.sort((a, b) => a - b);
   for (const i of idx) {
     const x = i % s.W, y = (i - x) / s.W;
+    markRailDamage(s, x, y);
     cells.push(x, y, s.t[i], s.hp[i]);
     s.t[i] = 0; s.hp[i] = 0;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
@@ -369,8 +375,13 @@ function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0,
   markLoadSupports(s, owner, idx);
   markDrop(s,x0,x1,y0,y1,idx.length);
   s.largest = Math.max(s.largest, idx.length);
-  s.groups.push({ id: s.nid++, cells, off: 0, vy: tip ? 0 : 0.4, x0, x1, y0, y1, tip, ang: 0, av, px, py });
-  if (tip) return ride(s, tip, x0, x1, y0, y1, idx.length);
+  if(idx.length>=4 && s.players[owner]?.on){
+    const p=s.players[owner];p.falls=(p.falls??0)+1;
+    if(cutter!==owner&&s.players[cutter]?.on){const q=s.players[cutter];q.assists=(q.assists??0)+1}
+    if(tip)emit(s,'get',px,py-45,{s:'P'+(owner+1)+' PULL / '+idx.length+' DOWN'});
+  }
+  s.groups.push({ owner,id: s.nid++, cells, off: 0, vy: tip ? 0 : 0.4, x0, x1, y0, y1, tip, ang: 0, av, px, py });
+  if (tip) return ride(s, owner,tip, x0, x1, y0, y1, idx.length);
   if (idx.length > 6) emit(s, 'creak', ((x0 + x1) / 2) * TS, y0 * TS, { n: idx.length });
 }
 
