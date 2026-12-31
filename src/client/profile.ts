@@ -18,6 +18,11 @@ export function readProfile(raw: unknown): Save {
     if (Array.isArray(keys) && keys.every((k) => typeof k === 'string' && /^[a-z0-9]+$/i.test(k)))
       binds[action] = keys.slice(0, 2);
   }
+  for(const added of ['order','reserve'] as const){
+    if(!Array.isArray(s.binds?.[added])){
+      binds[added]=binds[added].filter(key=>!ACTIONS.some(a=>a!==added&&binds[a].includes(key)))
+    }
+  }
   const level = (v: unknown, fallback: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(v, 1)) : fallback;
   const diff = s.rules?.diff === 2 ? 2 : s.rules?.diff === 0 ? 0 : 1;

@@ -210,3 +210,73 @@ export function skyline(
   }
   c.restore();
 }
+
+// The service bus sits on the permanent upper landing. Its tires, lanyard
+// and diagonal bands distinguish the load from a destructible wall.
+export function supportRig(c: C, x: number, y: number, open: boolean, inspect: boolean) {
+  const rect = (dx: number, dy: number, w: number, h: number, color = ink) => {
+    c.fillStyle = color;
+    c.fillRect(Math.round(x + dx), Math.round(y + dy), w, h);
+  };
+  rect(80, -136, 97, 35);
+  rect(82, -135, 91, 32, '#d4492d');
+  rect(82, -131, 89, 15);
+  for (let j = 0; j < 6; j++) rect(84 + j * 14, -129, 11, 11, j === 5 ? '#ffe1a3' : '#71afae');
+  rect(82, -114, 91, 3, gold);
+  rect(167, -108, 10, 4, '#ffda8b');
+  for (const dx of [92, 149]) {
+    rect(dx, -106, 12, 10);
+    rect(dx + 3, -104, 6, 6, '#95888b');
+  }
+  if (open) return;
+  rect(-71, -162, 78, 6);
+  rect(-70, -161, 74, 2, '#7f7273');
+  rect(-67, -162, 2, 129);
+  rect(-61, -162, 2, 129);
+  rect(-68, -40, 8, 10);
+  rect(-76, -33, 24, 29);
+  rect(-74, -31, 20, 24, gold);
+  for (let j = 0; j < 4; j++) {
+    rect(-74, -27 + j * 6, 20, 2, '#a44a2a');
+    for (let i = 0; i < 4; i++) rect(-73 + j * 5 + i, -16 - i, 2, 4);
+  }
+  text(c, 'WINCH', x - 64, y - 53, gold, 1, 0.5);
+  for (let j = 0; j < 3; j++) rect(-7, -4 - j * 5, 14, 2, gold);
+  text(c, 'CUT >', x, y - 30, gold, 1, 0.5);
+  if (inspect) {
+    for (let j = 0; j < 5; j++) rect(-4 + j * 2, -82 + j * 2, 3, 3, '#fff7bb');
+    text(c, 'LEAN >>', x + 32, y - 93, '#aaf4ec', 1, 0.5);
+  }
+}
+
+export function fittings(c: C, k: string, x: number, y: number, live: boolean) {
+  const part = (dx: number, dy: number, w: number, h: number, color = ink) => {
+    c.fillStyle = color;
+    c.fillRect(Math.round(x + dx), Math.round(y + dy), w, h);
+  };
+  if (k === 'ticket' || k === 'box') {
+    part(-16, -32, 32, 10);
+    part(-14, -30, 28, 5, '#e7583c');
+    part(-9, -21, 18, 11);
+    part(-8, -20, 7, 9, '#ffcd81');
+    part(1, -20, 7, 9, '#ffcd81');
+    part(-14, -10, 28, 3);
+    part(-9, -5, 18, 2, '#7abfa9');
+  } else if (k === 'lever') {
+    part(-8, -14, 16, 8);
+    part(-2, -32, 5, 22, gold);
+    part(-6, -37, 14, 8);
+    part(-5, -36, 12, 5, '#ed5738');
+  } else if (k === 'clamp' || k === 'coupler') {
+    part(-12, -22, 24, 4);
+    part(-5, -25, 10, 19);
+    part(-2, -22, 4, 12, '#d53f32');
+    for (const dx of [-10, 7]) part(dx, -12, 3, 4);
+  } else if (k === 'live') {
+    for (let i = -11; i <= 10; i += 6) part(i, -5, 3, 5, live ? '#fff3b5' : ink);
+  } else if (k === 'leak') {
+    part(-13, -21, 26, 6);
+    part(-4, -25, 9, 24);
+    part(-2, -24, 5, 22, '#86d8dc');
+  }
+}

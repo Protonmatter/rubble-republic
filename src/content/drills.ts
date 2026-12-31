@@ -53,13 +53,13 @@ export function training(job: Job) {
   return b;
 }
 // Both solutions are permanent for the life of this map. The lower floor is indestructible.
-export function stepSpan(s: State) {
+export function stepSpan(s: State, restored = 0) {
   const base = s.props.find((o) => o.k === 'span');
   if (!base || s.route) return;
   const lift = s.props.find((o) => o.k === 'counterweight');
   const cut = !s.t[23 * s.W + 20] && !s.props.some((o) => o.k === 'brace' && o.n % s.W === 20);
-  if (!cut && !lift?.on) return;
-  s.route = lift?.on ? 2 : 1;
+  if (!cut && !lift?.on && !restored) return;
+  s.route = restored || (lift?.on ? 2 : 1);
   if (lift) lift.on = true;
   if (!cut) {
     for (let y = 14; y < 24; y++) {
@@ -75,6 +75,7 @@ export function stepSpan(s: State) {
         s.hp[at] = 6;
       }
     }
+  if (restored) return;
   if (s.saved) s.feats |= 1024;
   emit(s, 'get', base.x, base.y - 32, { s: s.route === 1 ? 'SPAN DOWN / RAMP' : 'BYPASS OPEN' });
 }

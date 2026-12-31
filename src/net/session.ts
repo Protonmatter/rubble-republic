@@ -32,16 +32,16 @@ export class NetSession implements Session {
   blueprint='';
   promote(){this.say({t:'promote'})}
   share(grid:string){this.say({t:'share',grid})}
-  uniforms(ids:string[]){this.say({t:'uniform',ids})}
+  uniforms(ids:string[],kits?:string){this.say({t:'uniform',ids,kits})}
   private lastMission=-1;
   private lastUniforms='';
-  syncCrew(ids:string[],m:number){
+  syncCrew(ids:string[],m:number,kits:string){
     if(!this.live||this.watching||!this.slots.length)return;
     if(this.host===this.slot && this.lastMission!==m){
       this.lastMission=m;this.say({t:'info',m});
     }
-    if(this.lastUniforms!==ids.join(',')){
-      this.lastUniforms=ids.join(',');this.uniforms(ids);
+    if(this.lastUniforms!==kits+ids.join(',')){
+      this.lastUniforms=kits+ids.join(',');this.uniforms(ids,kits);
     }
   }
   get watching(){return this.slot>=4;}

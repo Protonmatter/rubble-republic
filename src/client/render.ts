@@ -1,4 +1,5 @@
-import {machine,skyline,bossSignal,belt} from './signals.ts';
+import {powered} from '../sim/state.ts';
+import {supportRig,fittings,machine,skyline,bossSignal,belt} from './signals.ts';
 import {harbor} from './harbor.ts';
 import { enemyScale } from '../content/break.ts';
 import { TOOLS } from '../sim/tools.ts';
@@ -234,7 +235,9 @@ export class Renderer {
         spr(c,'h/'+['pip','doc','etta'][i]+'/'+((f>>5)&1),x+3,y-32);
         spr(c,['w/buzz','i/shield','i/life'][i],x+50,y-18);
       }
-      text(c,open?name:goal+' SAVED',x+53,y-29,open?'#fff3e0':'#b3a3bf',1,.5);
+      text(c,name,x+46,y-56,'#fff4b1',1,.5);
+      text(c,'DOWN + '+this.labels(0).skip,x+44,y+6,'#89ffcf',1,.5);
+      if(!open)text(c,goal+' SAVED',x+44,y-29,'#b3a3bf',1,.5);
     });
   }
   private tiles(s: State, ox: number, oy: number): void {
@@ -453,12 +456,12 @@ export class Renderer {
         c.fillStyle='#161828';c.fillRect(X-13,Y-(rail?6:25),26,rail?6:25);
         c.fillStyle=hot?'#ff593f':o.k==='coupler'||o.k==='clamp'?'#ffc850':o.k==='leak'?'#54dfff':'#399489';
         c.fillRect(X-11,Y-(rail?4:23),22,rail?4:19);
-        if(o.k==='lever'){c.fillStyle='#ffcc57';c.fillRect(X-2,Y-34,5,22)}
+        fittings(c,o.k,X,Y,hot);
         const label=rail?(o.on?hot?'! LIVE !':'PULSE':'SAFE'):o.k==='lever'?'UP':o.k==='ticket'?'SAVE':o.k.toUpperCase();
         text(c,label,X,Y-(rail?20:44),hot?'#ff814a':'#fff198',1,.5);break
       }
-      case 'counterweight': if(!o.on){c.fillStyle='#ffc441';c.fillRect(X-9,Y-33,18,28);text(c,'WINCH',X,Y-47,'#ffe14a',1,.5)}break;
-      case 'span':if(!s.route){c.fillStyle='#ffd547';for(let i=0;i<3;i++)c.fillRect(X-7,Y-4-i*5,14,2);text(c,'CUT >',X,Y-30,'#ffe14a',1,.5)}break;
+      case 'counterweight':break; // Drawn by the support rig.
+      case 'span':supportRig(c,X,Y,!!s.route,s.players.some(p=>slots.includes(p.slot)&&p.on&&!!(p.prev&256)));break;
       case 'brace':c.strokeStyle='#6edfd1';c.strokeRect(X-9,Y-9,18,18);text(c,'HOLD '+Math.ceil(o.t/60),X,Y-22,'#81ffdc',1,.5);break;
       case 'target': if(machine(c,s.mission,X,Y,this.reduced?0:f))break; put(`o/${o.s || 'target'}/${(f >> 4) & 1}`); if (o.h && size(`o/${o.s}/0`)[0]) { text(c, 'v', X, Y - size(`o/${o.s}/0`)[1] - 14 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); break; } text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
       case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) {
@@ -480,7 +483,7 @@ export class Renderer {
           text(c,s.outT?'ALL ABOARD':'LAST TRAIN',X,Y-63,'#7dff8a',1,.5);break
         }
         const b = Math.sin(f * 0.05) * 2; spr(c, `o/ship/${(f >> 1) & 1}`, X - 42, Y - 58 + b); text(c, s.outT?'CREW ABOARD':'EVAC', X, Y - 72 + b, '#7dff8a', 1, 0.5); break; }
-      case 'laser': { c.fillStyle = '#4a5268'; c.fillRect(X - 5, Y - o.h, 10, 5); c.fillRect(X - 5, Y - 5, 10, 5); const n = hazardPhase(s, o); if (o.on) { c.fillStyle = 'rgba(255,64,96,0.4)'; c.fillRect(X - 4, Y - o.h + 5, 8, o.h - 10); c.fillStyle = '#ffd1dc'; c.fillRect(X - 1, Y - o.h + 5, 2, o.h - 10); } else if (n > o.n - 24 && (f >> 1) % 2) { c.fillStyle = 'rgba(255,64,96,0.5)'; c.fillRect(X, Y - o.h + 5, 1, o.h - 10); } break; }
+      case 'laser': { c.fillStyle = '#4a5268'; c.fillRect(X - 5, Y - o.h, 10, 5); c.fillRect(X - 5, Y - 5, 10, 5); if(!powered(s,o)){text(c,'OFF',X,Y-24,'#89ffcf',1,.5);break} const n = hazardPhase(s, o); if (o.on) { c.fillStyle = 'rgba(255,64,96,0.4)'; c.fillRect(X - 4, Y - o.h + 5, 8, o.h - 10); c.fillStyle = '#ffd1dc'; c.fillRect(X - 1, Y - o.h + 5, 2, o.h - 10); } else if (n > o.n - 24 && (f >> 1) % 2) { c.fillStyle = 'rgba(255,64,96,0.5)'; c.fillRect(X, Y - o.h + 5, 1, o.h - 10); } break; }
       case 'ray': if (o.on) { const w = o.w * (0.7 + 0.3 * Math.sin(f)); c.fillStyle = 'rgba(255,90,60,0.5)'; c.fillRect(X - w, 0, w * 2, this.vh); c.fillStyle = '#ffd08a'; c.fillRect(X - w / 2, 0, w, this.vh); c.fillStyle = '#fff'; c.fillRect(X - 2, 0, 4, this.vh); } else { c.fillStyle = `rgba(255,64,96,${(f >> 2) % 2 ? 0.55 : 0.2})`; c.fillRect(X - 1, 0, 2, this.vh); c.fillStyle = 'rgba(255,64,96,0.12)'; c.fillRect(X - o.w / 2, 0, o.w, this.vh); } break;
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;
       case 'dome': c.globalAlpha = 0.22; c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(X, Y - 8, 40, 0, 6.283); c.fill(); c.globalAlpha = o.t < 60 && (f >> 2) % 2 ? 0.3 : 0.9; c.strokeStyle = '#d8ffe0'; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; break;

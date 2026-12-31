@@ -25,7 +25,7 @@ import { SCENES } from '../content/story.ts';
 
 export type Cmd =
   | { c: 'join'; slot: number; hero?: string; hat?: number; bot?: boolean }
-  | {c:'outfit';slot:number;ids:string}
+  | {c:'outfit';slot:number;ids:string;kits?:string;joined?:number}
   | { c: 'leave'; slot: number }
   | { c: 'go'; m: number }
   | { c:'dispatch'; m:number;diff:number;heroes:string[];op?:string;grid?:string;week?:number }
@@ -144,7 +144,11 @@ export function applyCmd(s: State, c: Cmd): void {
     if (s.phase !== 'cut') spawnPlayer(s, p, m ? m.x : s.cpx, m ? m.y : s.cpy);
     emit(s, 'join', p.x, p.y - 20, { slot: c.slot });
   } else if(c.c==='outfit'){
-    if(s.players[c.slot]?.on)s.players[c.slot].uniforms=c.ids
+    const p=s.players[c.slot];
+    if(p?.on&&(c.joined===undefined||p.joined===c.joined)){
+      p.uniforms=c.ids;
+      if(c.kits)p.kits=c.kits
+    }
   } else if (c.c === 'leave') {
     const p = s.players[c.slot];
     if (p.on) {
@@ -185,6 +189,7 @@ function restart(s: State): void {
   if (cp < 0) return;
   s.feats=feats;
   if(s.mission===46)s.route=route;
+  if(s.mission===42&&route)stepSpan(s,route);
   const remaining = new Map(props.map(o => [o.id, o]));
   s.props = s.props.filter(o => {
     const old = remaining.get(o.id);

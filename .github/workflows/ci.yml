@@ -30,6 +30,8 @@ jobs:
         run: node tools/playtest.ts
       - name: Check Docklands and workshop in the offline file
         run: node tools/dock-check.ts
+      - name: Check railway missions, practice, invitations and promoted seats
+        run: node tools/line-check.ts
       - name: Three browsers play online through the menus
         run: node tools/online.ts
       - name: Check lobby focus and recovery after a full room loses a guest

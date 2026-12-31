@@ -234,11 +234,11 @@ test('shared practice validates the map, cancels readiness and promotes a watche
   viewer.promote();
   await advance(()=>clients.every(n=>n.rb.s.players[2].on));
   assert.equal(viewer.slot,2);assert.deepEqual(viewer.slots,[2]);
-  viewer.uniforms(['mags','invalid']);
-  await advance(()=>clients.every(n=>n.rb.s.players[2].uniforms==='mags'));
+  const kits='a'+'1'.repeat(17);viewer.uniforms(['mags','invalid'],kits);
+  await advance(()=>clients.every(n=>n.rb.s.players[2].uniforms==='mags'&&n.rb.s.players[2].kits===kits));
   for(const n of clients)n.ballot({...pick,op:'studio'});
   await advance(()=>host.lobby.filter(b=>b?.ready).length===3);
   host.dispatch();
   await advance(()=>clients.every(n=>n.rb.s.job?.grid===starter()));
-  assert.equal(viewer.rb.s.players[2].kills,0);
+  assert.equal(viewer.rb.s.players[2].kills,0);assert.equal(viewer.rb.s.players[2].kits,kits);
 });

@@ -12,7 +12,7 @@ import { IDLE_MS, IDLE_SWEEP_MS, MAX_CTRL, MAX_SNAP, PORT, PROTOCOL, clean, read
 import type { Cmd } from '../sim/step.ts';
 
 const LOG = 1800, RATE = 260, JOIN_MS = 20000;
-interface Peer { pick?:Ballot; ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
+interface Peer { joined?:number; pick?:Ballot; ws: WebSocket; room: Room | null; slot: number; name: string; tokens: number; at: number; lastIn: number; playing: boolean; hero: string; hat: number; tries: number; joinAt: number }
 interface Room { grid?:string; code: string; name: string; pub: boolean; pass: string; peers: (Peer | null)[]; host: number; max: number; last: number[]; log: [number, number, number][]; cmds: [number, Cmd][]; hashes: Map<number, Map<number, number>>; m: number; resync: Map<number, number>; asked: Map<number, number> }
 export interface ServerOptions { port?: number; host?: string; dir?: string; maxRooms?: number; quiet?: boolean }
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -88,7 +88,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       }
       case 'ready': {
         if (!r || p.playing) return;
-        p.playing = true; p.lastIn = Date.now(); if(p.slot>=4)return; const tick = r.max + 24; r.last[p.slot] = tick - 1;
+        p.playing = true; p.lastIn = Date.now(); if(p.slot>=4)return; const tick = Math.max(r.max+24,r.last[p.slot]+2);p.joined=tick; r.last[p.slot] = tick - 1;
         return cmd(r, tick, { c: 'join', slot: p.slot, hero: p.hero, hat: p.hat });
       }
       case 'share': {
@@ -101,7 +101,8 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       case 'uniform': {
         if(!r||!p.playing||p.slot>=4||!Array.isArray(m.ids)||m.ids.length>HEROES.length)return;
         const ids=HEROES.filter(h=>m.ids.includes(h.id)).map(h=>h.id).join(',');
-        return cmd(r,Math.max(r.max+8,...r.last)+2,{c:'outfit',slot:p.slot,ids});
+        const kits=typeof m.kits==='string'&&m.kits.length===HEROES.length&&/^[1-5a-c]+$/.test(m.kits)?m.kits:undefined;
+        return cmd(r,Math.max(r.max+8,...r.last)+2,{c:'outfit',slot:p.slot,ids,kits,joined:p.joined});
       }
       case 'promote': {
         if(!r||!p.playing||p.slot<4||r.m!==0||r.asked.has(p.slot))return;
@@ -114,7 +115,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         tell(p,{t:'joined',code:r.code,slot,host:r.host,names:names(r),fresh:false});
         all(r,{t:'names',names:names(r),host:r.host});
         const tick=Math.max(r.max+24,r.last[slot]+2);
-        r.last[slot]=tick-1;
+        p.joined=tick;r.last[slot]=tick-1;
         cmd(r,tick,{c:'join',slot,hero:p.hero,hat:p.hat});
         return lobby(r);
       }

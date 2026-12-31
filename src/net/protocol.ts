@@ -25,7 +25,7 @@ export function readInput(b: Uint8Array): InputFrame | null {
 export interface RoomInfo { code: string; name: string; n: number; viewers?:number;v?:number;lock: boolean; m: number }
 export interface Ballot {op?:string;ready:boolean;hero:string;m:number;diff:number}
 export type ToServer =
-  | {t:'promote'} | {t:'share';grid:string} | {t:'uniform';ids:string[]}
+  | {t:'promote'} | {t:'share';grid:string} | {t:'uniform';ids:string[];kits?:string}
   | {t:'ballot';pick:Ballot} | {t:'dispatch'} | {t:'remove';slot:number}
   | { t: 'list' }
   | { t: 'create'; v: number; name: string; room: string; pub: boolean; pass: string; tick: number; m: number }

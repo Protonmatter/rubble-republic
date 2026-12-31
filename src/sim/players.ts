@@ -8,7 +8,7 @@ import { MATS, T } from './tiles.ts';
 import { B, emit, freeze, type Enemy, type Player, type State } from './state.ts';
 import { HIT, damageTile, ignite, moveBody, scare, solidPx, tileAt } from './world.ts';
 import { MH, MW, PH, PW, explode, has, hitPlayer, hitProp, hurtEnemy, killPlayer, maxSpec, ph, pw, shoot } from './combat.ts';
-import { HERO, MELEE } from '../content/heroes.ts';
+import { HERO,HEROES, MELEE } from '../content/heroes.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { SHOTS, WEAPONS } from '../content/weapons.ts';
 import { heroesFor } from '../content/campaign.ts';
@@ -64,7 +64,7 @@ const AIM = B.U | B.D | B.L | B.R;
 /** Track releases too, so a second press during a freeze can trigger a flip. */
 export function bufferActions(p: Player, inp: number): void {
   const press = inp & ~p.prev & ACTIONS;
-  if (press & (B.SPEC | B.MELEE)) p.pending = (p.pending & ~AIM) | (inp & AIM);
+  if (press & (B.SPEC | B.MELEE | B.ORDER | B.TAUNT)) p.pending = (p.pending & ~AIM) | (inp & AIM);
   // Preserve the tool chord (including rank) if its modifier was already held.
   if((press&~B.TAUNT)&&(inp&B.TAUNT))p.pending= (p.pending & ACTIONS) | (inp & (AIM|B.TAUNT|0x1c00));
   if(press & (B.RESERVE|B.SPEC))p.pending=(p.pending&~0x9c00)|(inp&0x9c00);
@@ -74,7 +74,15 @@ export function bufferActions(p: Player, inp: number): void {
 
 export function stepPlayer(s: State, p: Player, inp: number): void {
   if(p.secondRush&&--p.secondRush===0&&p.alive){p.rush=65;p.inv=Math.max(20,p.inv)}
-  const pending = p.pending;
+  let pending = p.pending;
+  // The remote hero can change between sampling the input and simulating it.
+  // Resolve both buffered and current actions against the same confirmed kit.
+  if(p.kits||s.job?.mode==='weekly'){
+    const code=s.job?.mode==='weekly'?'1':p.kits?.[HEROES.findIndex(h=>h.id===p.hero)]??'1';
+    const rank=code>='a'?((code.charCodeAt(0)-94)<<10)|B.VARIANT:Number(code)<<10;
+    const resolve=(bits:number)=>(bits&~0x9c00)|((bits&(B.TAUNT|B.SPEC|B.RESERVE))?rank:0);
+    inp=resolve(inp);pending=resolve(pending)
+  }
   let press = (inp & ~p.prev) | (pending & ACTIONS);
   p.pending = 0;
   p.prev = inp;
@@ -92,7 +100,7 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
   if (press & B.TAUNT) { p.taunt = 70; emit(s, 'taunt', p.x, p.y - 24, { slot: p.slot, h: p.hero }); }
 
-  const chord=(pending&(B.TAUNT|B.RESERVE))?(inp&~(AIM|0x9c00))|pending:inp;
+  const chord=(pending&(B.TAUNT|B.RESERVE|B.ORDER))?(inp&~(AIM|0x9c00))|pending:inp;
   if(pending&B.SPEC)inp=(inp&~0x9c00)|(pending&0x9c00);
   const consumed=work(s,p,chord,press,()=>special(s,p,inp,reserve(p.hero)));
   press&=~consumed;inp&=~consumed;

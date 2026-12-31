@@ -1,0 +1,57 @@
+# The Company Line
+
+This draft adds sites 41–48 to the campaign. It starts from the post-Docklands build at `af66724`. The original 40 site IDs, the original ending, the eight-stage Classic Rush record and the first weekly rotation keep their meanings. Back up with **Options → Save & recovery** before opening a profile in a previous build. An older build cannot retain the new chapter's progress.
+
+## What to try
+
+| Update | Where to start | What to check |
+| --- | --- | --- |
+| Clarity under fire | 34, 35, 37, then 11 and 16 | Match the objective to the machinery. Destroy a relay and check that its gate stays dark. Read the bomb lane and the Auditor's tracking marker with sound muted. |
+| Controlled demolition | Home Turf stalls or Mission board → Special jobs | Rebuild the practice span with Retry. Try the winch and the striped foot independently. A teammate can pin a seam and release it. Try both routes again at 42. |
+| Weapons and abilities | Canteen, then Field Guide | Try the Seam Saw, Foam Cannon and Signal Flare. At rank III, choose an alternate special for any of the 18 heroes. Returning to stock is free. Weekly challenges keep the fixed kit. |
+| Better crews | Online play → Paste invite, then Roster & voting | Join a mixed-history room, share a practice map, vote, follow a seat and move from watching to playing at Home Turf. A late join or promotion gets fresh personal credit. |
+| The Company Line | Finish 40, open region 8 | Reroute freight, isolate live rails and rescue the night shift. Pull a lever during the Turnstile's sweep. Break the Rail Baron's couplers before attacking the engine. |
+| Replay | Special jobs, Boss Intel and Site workshop | Try a circuit, a single boss phase, Port week, the three Aftershocks rescues and a crew evening. Save a Workshop design, duplicate it, test from a cell and then verify it from spawn. |
+
+### Compatibility and records
+
+- Use protocol 10 on every desktop, web client and relay. Install the relay and client together. Ranks and selections travel with the occupied seat. The active hero determines which selection applies when an input is simulated.
+- Each of sites 1–40 must be cleared for NG+. Site 40 and site 48 return to Home Turf. The railway and the original story each have their own NG+ run.
+- Classic ends at 32. Republic adds 36 and 40. Docklands is 36 and 40 only. The rail circuit is 44 and 48. Only the last encounter awards a circuit record. New clean times distinguish difficulty and AI assistance.
+- Workshop maps use version 1, 28 × 12 cells, a 2 KiB file limit, up to 24 enemies and 48 objects. K marks the checkpoint and V a required rescue. V and T cannot be mixed. The room receives the validated grid. Named slots and test results remain local to the author.
+- A dedicated relay can transfer leadership. A desktop-hosted room closes with its relay. The 30-second reconnect window retries an open seat without reserving one. A player who takes a free seat starts fresh.
+
+### Balance and validation
+
+Each case uses the real simulation with three reserves, up to four attempts and 300 seconds per attempt. The matrix uses solo and paired bots at seeds 11, 37, 73, 101 and 193. An attempt may contain team wipes and restarts. The last column counts only cases won on attempt one with zero wipes.
+
+| Mode | Sites | Cleared within budget | First attempt | First attempt without a wipe |
+| --- | --- | ---: | ---: | ---: |
+| Normal | 1–40 | 400/400 | 391 | 239 |
+| Normal | 41–48 | 80/80 | 80 | 73 |
+| NG+ | 1–40 | 400/400 | 374 | 225 |
+| NG+ | 41–48 | 80/80 | 80 | 67 |
+
+The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed. Normal sites 1–40 retained 391 first-attempt wins. Their wipe-free first attempts fell from 243 on the reviewed build to 239. Check repeated deaths and reserve pressure during playtesting.
+
+To repeat the matrix, run the **Campaign balance** workflow or use Bash with Node 22.18 or newer.
+
+```bash
+set -e
+for mode in normal plus; do
+  flags=()
+  if [[ "$mode" == plus ]]; then flags+=(--plus); fi
+  mkdir -p "reports/$mode"
+  for players in 1 2; do
+    for seed in 11 37 73 101 193; do
+      node tools/bot-run.ts "${flags[@]}" --players="$players" --seed="$seed" \
+        --lives=3 --tries=4 --max=300 --jsonl > "reports/$mode/$players-$seed.jsonl"
+    done
+  done
+  node tools/balance-report.ts "reports/$mode/"*.jsonl
+done
+```
+
+### Before release
+
+The automated runs verify completion and state agreement. Human playtesting remains open. Have new players discover both routes at 42 without coaching. Test the new bosses with sound off and reduced motion, repeat 11, 16, 26 and 32 with a controller, and compare stock and alternate kits with a partner. Check touch controls on physical devices. Verify all six native package jobs on GitHub before promoting the draft.

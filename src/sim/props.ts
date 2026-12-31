@@ -1,3 +1,4 @@
+import {powered} from './state.ts';
 import {MACHINES} from '../content/targets.ts';
 import { gameplayTick } from './state.ts';
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
@@ -60,6 +61,8 @@ export function stepProps(s: State): void {
       }
       case 'cp': // Only a vertical escape can use height instead of reaching the flag.
         fall(s, o);
+        // A forward checkpoint would respawn the rig beyond an unfinished link.
+        if(s.mission===47&&s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x))break;
         if (!o.on && s.players.some((q) => near(q, o, 16, 40) || (s.chK && s.chD === 'up' && (s.mission===23||s.mission===32) && q.on && q.alive && q.y < o.y - 4))) { o.on = true; s.cp = o.n; s.cpx = o.x; s.cpy = o.y; for (const q of s.players) if (q.on && q.alive) q.spec = Math.max(q.spec, maxSpec(q)); emit(s, 'cp', o.x, o.y - 20); }
         break;
       case 'spire': {
@@ -151,7 +154,7 @@ export function stepProps(s: State): void {
         if (o.hp <= 0 || o.y > s.H * TS + 40) { o.hp = 0; emit(s, 'brk', o.x, o.y - 12, { m: T.ROCK }); emit(s, 'boom', o.x, o.y - 12, { r: 12 }); }
         break;
       }
-      case 'laser': o.on = (s.mission!==37||s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x&&q.x>o.x-300)) && hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
+      case 'laser': o.on = powered(s,o) && hazardPhase(s, o) < o.n * 0.55; if (o.on) killBox(s, o.x - 3, o.y - o.h, o.x + 3, o.y, 'shock', 3); break;
       case 'ray': o.t--; o.on = o.t < 30; if (o.on) { killBox(s, o.x - o.w / 2, -400, o.x + o.w / 2, s.H * TS, 'shock', 4); if (o.t % 6 === 0) for (let y = Math.floor(o.y / TS) - 12; y < o.y / TS + 10; y++) damageTile(s, Math.floor(o.x / TS), y, 3, 'blast', -1); if (o.t === 29) emit(s, 'rayon', o.x, o.y); } if (o.t <= 0) o.hp = 0; break;
       case 'train': {
         const c = hazardPhase(s, o), span = s.W * TS + o.w * 2;

@@ -53,7 +53,7 @@ export class Hud {
     if(s.job?.party&&!s.goalDone)return standings(s)+(s.job.party==='derby'||s.job.party==='king'?'  /  '+Math.max(0,60-Math.floor(s.timer/60))+'s':'');
     if(!s.mission) return 'Home Turf / Pick a hero and a door';
     if(s.phase==='won') return 'Mission clear';
-    return s.goalDone?'Board the dropship':(GOAL[s.goal]??GOAL.none)(s);
+    return s.goalDone?(s.mission===48?'Board the worker train':'Board the dropship'):(GOAL[s.goal]??GOAL.none)(s);
   }
   draw(s: State, fx: Fx, h: HudInfo, f: number): void {
     const c = this.c; c.clearRect(0, 0, 640, 360);

@@ -29,7 +29,7 @@ function card(id: string, i: number) {
     ? [WEAPONS[hero.weapon].name, hero.specName, hero.pasName]
     : e.attacks!.map((phase, i) => 'Phase ' + (i + 1) + ' &nbsp; ' + phase.join(' / '));
   return `<article>
-    <div class="print" style="--image:var(--p${Math.floor(tile / 6)});background-position:${(tile % 3) * 50}% ${(Math.floor(tile / 3) % 2) * 100}%">
+    <div class="print" style="--image:var(--p${Math.floor(tile / 6)});--crop:${tile>=30?'200% 100%':'300% 200%'};background-position:${tile>=30?(tile%2)*100:(tile%3)*50}% ${tile>=30?0:(Math.floor(tile/3)%2)*100}%">
       <header>RUBBLE REPUBLIC &nbsp; / &nbsp; ${String(i + 1).padStart(2, '0')}</header>
       <footer><h1 style="font-size:${Math.min(6.6, 69 / name(id).length)}cqw">${name(id)}</h1><b>${tag}</b></footer>
     </div>
@@ -55,7 +55,7 @@ select{flex:1;min-width:0;background:#20364a;color:#fff4da}
 article{display:grid;grid-template-columns:53% 47%;border:.3cqw solid #ffb540;aspect-ratio:1.54;overflow:hidden}
 article[hidden]{display:none}
 .print{overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;position:relative}
-.print:before{content:'';position:absolute;height:102%;aspect-ratio:1;left:50%;top:-1%;transform:translateX(-50%);background-image:var(--image);background-size:300% 200%;background-position:inherit;clip-path:inset(.8%)}
+.print:before{content:'';position:absolute;height:102%;aspect-ratio:1;left:50%;top:-1%;transform:translateX(-50%);background-image:var(--image);background-size:var(--crop);background-position:inherit;clip-path:inset(.8%)}
 header{position:relative;font:bold 1.55cqw monospace;background:#20152c;padding:1cqw 1.5cqw;align-self:flex-start;margin:2cqw}
 footer{background:linear-gradient(transparent,#140f21ee 47%);padding:13cqw 2cqw 3cqw;position:relative}
 h1{margin:0 0 1cqw;font-weight:1000;letter-spacing:-.05em;line-height:1;text-transform:uppercase}

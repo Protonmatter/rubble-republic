@@ -139,6 +139,12 @@ export function playEvents(events: Ev[], ears: Ear[]): void {
     }
     const trim = t < quietUntil ? [0.35, 0.5, 0.72, 1][priority] : 1;
     sound(ev, t, gain * trim, pan, priority);
+    if(ev.e==='whistle'){
+      for(const dt of [0,.22,.4,.54,.65]){
+        N(.065,.23,1550,410)(t+dt,gain*trim,pan);
+        N(.045,.21,900,260)(t+dt+.042,gain*trim,pan);
+      }
+    }
     if(ev.e==='creak' && Number(ev.n)>12) {
       const v=gain*trim*.35;
       T(310,74,.38,.5,'triangle')(t,v,pan);

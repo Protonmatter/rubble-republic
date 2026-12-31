@@ -18,7 +18,8 @@ export interface Player extends Body {
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
   baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
-  uniforms?:string;resultVote?:number;callAim?:number;tap?:number; order?:number; tag?:number;secondRush?:number;falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
+  // One character per hero in content order. 1-5 are stock, a-c are ranks III-V with a variation.
+  kits?:string;uniforms?:string;resultVote?:number;callAim?:number;tap?:number; order?:number; tag?:number;secondRush?:number;falls?:number;assists?:number;markId?:number; pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
   visible?:number;wave?: boolean;
@@ -92,6 +93,7 @@ export const gameplayTick = (s:State):number => s.tick-s.jobStart;
 export const freeze = (s: State, n: number): void => { if (s.tick - s.stopAt >= 24) { s.stop = n; s.stopAt = s.tick; } };
 
 /** Timed hazards, warning signs and AI share the same clock, which pauses during hit freeze. */
+export const powered=(s:State,o:Prop)=>s.mission!==37||s.props.some(q=>q.k==='target'&&q.hp>0&&q.x<o.x&&q.x>o.x-300);
 export const hazardPhase = (s: State, o: Prop): number => (s.time + o.t) % o.n;
 
 const copyList = <X extends object>(a: X[]): X[] => { const n = a.length, o = new Array<X>(n); for (let i = 0; i < n; i++) o[i] = { ...a[i] }; return o; };

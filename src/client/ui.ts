@@ -49,7 +49,7 @@ export class Ui {
   offerWatch(code:string,watch:()=>void){
     this.say('Crew full. A spectator seat may be available.');
     const el=document.createElement('button');el.textContent='Watch room '+code;
-    el.onclick=watch;this.root.querySelector('section')?.append(el)
+    el.onclick=watch;(this.root.querySelector('nav.menu, section')??this.root).append(el)
   }
   private roomView='';
   private rosterMarkup = '';
@@ -139,7 +139,7 @@ export class Ui {
       if(input.id==='restore-file') void this.readFile(input);
     });
     root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, s = h.save; if (t.dataset.o) { (s.opt as unknown as Record<string, number>)[t.dataset.o] = Number(t.value); h.apply(); h.persist(); } if (t.id === 'name') { s.name = t.value; h.persist(); } if (t.id === 'server') { s.server = t.value.trim(); h.persist(); } });
-    root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector('[data-a]') as HTMLElement | null)?.click(); } });
+    root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector(['code','jpass','server'].includes(t.id)?'[data-a=join]':'[data-a]') as HTMLElement | null)?.click(); } });
     addEventListener('keydown', (e) => { if (!this.screen || this.wait || (e.target as HTMLElement).tagName==='SELECT') return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
   }
   focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,select,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
@@ -262,7 +262,13 @@ export class Ui {
         const [id,phase]=v.split('/').map(Number);
         return h.play(rehearse(id,phase))
       }
-      case 'evening':return h.play(evening());
+      case 'evening':{
+        if(!h.room())return h.play(evening());
+        this.open('lobby');
+        const job=this.root.querySelector<HTMLSelectElement>('#vote-job');
+        if(job){job.value='evening';this.act('ballot','no')}
+        return
+      }
       case 'circuit':return h.play(circuit(v as keyof typeof circuits));
       case 'shock':return h.play(aftershocks());
       case 'port-job':return h.play(portWeek(Date.now(),v==='practice'));

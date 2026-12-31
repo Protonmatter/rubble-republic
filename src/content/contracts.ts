@@ -221,16 +221,8 @@ export function progressLabel(s: State): string {
   const spec = contractFor(s.mission);
   let count = 0;
   switch (spec.rule) {
-    case 'rail':{
-      const keeps=(x:number,y:number)=>!!s.t[s.W*y+x];
-      if(s.mission===46&&s.goalDone&&s.time<=3600&&s.players.filter(p=>p.on).every(p=>p.alive&&Math.abs(p.x-1464)<85))s.feats|=1024;
-      s.contract=s.mission===42||s.mission===46?!!(s.feats&1024):
-        s.mission===43?keeps(41,20)&&keeps(86,20):
-        s.mission===44?!!(s.feats&1024)&&keeps(18,22)&&keeps(62,22):
-        s.mission===45?s.saved>=3&&!s.wipes:
-        s.props.some(o=>o.k==='ticket'&&o.hp>0);
-      break
-    }
+    case 'rail':
+      return s.mission===45?s.saved+'/3':'';
     case 'cables':
     case 'sacs':
       for (let bits = s.feats; bits; bits &= bits - 1) count++;

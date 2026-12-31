@@ -326,3 +326,82 @@ test('shooting a clamp releases the wagon and leaves an open path', () => {
   step(s, [0]);
   assert.notEqual(car.vx, 0);
 });
+
+import { progressLabel } from '../src/content/contracts.ts';
+test('painting contract text never mutates the campaign or a rollback snapshot', () => {
+  for (let id = 41; id <= 48; id++) {
+    const s = arena();
+    loadMission(s, id);
+    const before = hashState(s);
+    progressLabel(s);
+    assert.equal(hashState(s), before);
+  }
+});
+
+test('a legacy remap has priority over the new order and reserve defaults', () => {
+  const { binds } = readProfile({ v: 1, binds: { spec: ['KeyR'], jump: ['KeyQ'] } });
+  assert.deepEqual(binds.spec, ['KeyR']);
+  assert.deepEqual(binds.jump, ['KeyQ']);
+  assert.deepEqual(binds.reserve, []);
+  assert.deepEqual(binds.order, []);
+});
+test('railway retries keep both span solutions without awarding a late rescue', () => {
+  for (const route of [1, 2]) {
+    const s = arena();
+    loadMission(s, 42);
+    s.cp = 0;
+    s.goalDone = true;
+    s.done = 1;
+    s.route = route;
+    s.saved = 1;
+    applyCmd(s, { c: 'retry' });
+    assert.equal(s.route, route);
+    assert.equal(s.feats & 1024, 0);
+    assert.equal(s.t[s.W * 23 + 20], 0);
+    assert.equal(s.t[s.W * 23 + 19] === T.PLANK, route === 1);
+  }
+});
+test('a rig checkpoint cannot strand a required switch behind the crew', () => {
+  const s = arena();
+  loadMission(s, 47);
+  const flag = s.props.filter((q) => q.k === 'cp')[1],
+    p = s.players[0];
+  p.x = flag.x;
+  p.y = flag.y;
+  step(s, [0]);
+  assert.equal(s.cp, -1);
+  for (const o of s.props) if (o.k === 'target' && o.x < flag.x) o.hp = 0;
+  step(s, [0]);
+  assert.equal(s.cp, 1);
+});
+
+test('delayed inputs use the current hero loadout on swaps and the next occupant starts with stock', () => {
+  const s = arena(),
+    p = s.players[0];
+  const kits = HEROES.map((h) => (h.id === 'mags' ? 'a' : '1')).join('');
+  applyCmd(s, { c: 'outfit', slot: 0, ids: 'mags', kits });
+  setHero(p, 'sparks');
+  step(s, [B.SPEC | B.VARIANT | (3 << 10)]);
+  assert.equal(
+    s.ev.some((e) => e.e === 'variant'),
+    false,
+  );
+  setHero(p, 'mags');
+  step(s, [0]);
+  step(s, [B.SPEC]);
+  assert.ok(s.ev.some((e) => e.e === 'variant'));
+  loadMission(s, 1);
+  assert.equal(unpackState(packState(s)).players[0].kits, kits);
+  applyCmd(s, { c: 'leave', slot: 0 });
+  applyCmd(s, { c: 'join', slot: 0 });
+  assert.ok(!s.players[0].kits);
+});
+
+test('short directional orders and belt taps retain the direction through hit freeze', () => {
+  for (const button of [B.TAUNT, B.ORDER]) {
+    const s = arena();
+    s.stop = 2;
+    for (const input of [button | B.D, 0, 0, 0]) step(s, [input]);
+    assert.equal(s.players[0].call, 'HELP');
+  }
+});
