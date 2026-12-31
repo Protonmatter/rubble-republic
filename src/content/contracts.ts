@@ -205,7 +205,7 @@ export function evaluateContract(s: State) {
       s.contract=s.mission===42||s.mission===46?!!(s.feats&1024):
         s.mission===43?!(s.feats & RAIL_DAMAGE):
         s.mission===44?!!(s.feats&1024)&&!(s.feats & RAIL_DAMAGE):
-        s.mission===45?s.saved>=3&&!s.wipes:
+        s.mission===45?s.done>=s.need&&!s.wipes:
         s.props.some(o=>o.k==='ticket'&&o.hp>0);
       break
     }
@@ -232,7 +232,7 @@ export function progressLabel(s: State): string {
   let count = 0;
   switch (spec.rule) {
     case 'rail':
-      return s.mission===45?' '+s.saved+'/3':'';
+      return s.mission === 45 ? ' ' + s.done + '/' + s.need : '';
     case 'cables':
     case 'sacs':
       for (let bits = s.feats; bits; bits &= bits - 1) count++;

@@ -26,7 +26,7 @@ export function span(b: Builder) {
     .prop('counterweight', 16, 24, { h: 32, w: 18 })
     .prop('span', 20, 24)
     .sign(8, 'Cut the striped foot or winch the yellow weight.', 24)
-    .cap(12, 24)
+    .prop('cap', 12, 24, { s: 'operator' })
     .rect(25, 18, 7, 1, T.BEDROCK)
     .ladder(31, 17, 24);
   return b;
@@ -76,6 +76,7 @@ export function stepSpan(s: State, restored = 0) {
       }
     }
   if (restored) return;
-  if (s.saved) s.feats |= 1024;
+  // Rescued captives leave the map. The service-room worker is optional.
+  if (!s.props.some(o => o.k === 'cap' && o.s === 'operator')) s.feats |= 1024;
   emit(s, 'get', base.x, base.y - 32, { s: s.route === 1 ? 'SPAN DOWN / RAMP' : 'BYPASS OPEN' });
 }

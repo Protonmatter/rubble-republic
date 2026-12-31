@@ -15,6 +15,7 @@ This draft adds sites 41–48 to the campaign. It starts from the post-Docklands
 
 ### Railway retries and crew changes
 
+- Underground workers count toward total rescues. Only the operator beside the span counts toward the site 42 bonus, and only the three passengers count toward the site 45 bonus.
 - On site 46 the first signal sets both freight destinations. The second signal and checkpoint retries keep that line. On 47 the demolition rig continues to pursue the crew after the final link, including on a retry.
 - On 43 and 44 a retry rebuilds damaged scenery. Losing an emergency light or a ladder still costs the bonus for the run. Start the site again for a fresh contract.
 - In Boss Intel, Retry starts the selected phase again even after a kill. Campaign checkpoints and solo NG+ retain their own retry rules.
@@ -22,11 +23,20 @@ This draft adds sites 41–48 to the campaign. It starts from the post-Docklands
 
 ### Compatibility and records
 
-- Use protocol 11 on every desktop, web client and relay. Install the relay and client together. Ranks and selections travel with the occupied seat. The active hero determines which selection applies when an input is simulated.
+- Use protocol 12 on every desktop, web client and relay. Install the relay and client together. Ranks and selections travel with the occupied seat. The active hero determines which selection applies when an input is simulated.
 - Each of sites 1–40 must be cleared for NG+. Site 40 and site 48 return to Home Turf. The railway and the original story each have their own NG+ run.
 - Classic ends at 32. Republic adds 36 and 40. Docklands is 36 and 40 only. The rail circuit is 44 and 48. Only the last encounter awards a circuit record. New clean times distinguish difficulty and AI assistance.
 - Workshop maps use version 1, 28 × 12 cells, a 2 KiB file limit, up to 24 enemies and 48 objects. K marks the checkpoint and V a required rescue. V and T cannot be mixed. The room receives the validated grid. Named slots and test results remain local to the author.
 - A dedicated relay can transfer leadership. A desktop-hosted room closes with its relay. The 30-second reconnect window retries an open seat without reserving one. A player who takes a free seat starts fresh.
+
+### Layout of sites 41–48
+
+The ground is ballast over clay over a brick vault, and all of it can be dug. Service rooms sit under the track. Each room has one hatch with a ladder, and holds staff, supplies or a worker to free. Above ground there are station houses, scaffolds, chimneys, cranes and freight stacks. Sites 41, 42, 43, 45 and 46 have a new last stretch, so 42 and 43 no longer end after about 15 to 20 seconds.
+
+- Switches, live rails, bonus ladders and posts, and the signal box keep their positions. The trains on 45 and the first train on 46 run a shorter route.
+- Ground under machinery that cannot fall stays solid. So does the landing area of the span on 42.
+- On 44 and 48 only the top layer can be dug. In trials, deeper pits trapped bots after the fight. The crane masts stand at the arena edges, and the barrels on 48 stay away from the Baron, because closer ones cut the fight by more than half.
+- Per 40-tile screen, sites 41–48 went from 11 to 53 destructible built tiles above ground and from 1.1 to 5.0 enemies.
 
 ### Balance and validation
 
@@ -35,9 +45,11 @@ Each case uses the real simulation with three reserves, up to four attempts and 
 | Mode | Sites | Cleared within budget | First attempt | First attempt without a wipe |
 | --- | --- | ---: | ---: | ---: |
 | Normal | 1–40 | 400/400 | 391 | 239 |
-| Normal | 41–48 | 80/80 | 80 | 73 |
+| Normal | 41–48 | 80/80 | 80 | 76 |
 | NG+ | 1–40 | 400/400 | 385 | 223 |
-| NG+ | 41–48 | 80/80 | 80 | 67 |
+| NG+ | 41–48 | 80/80 | 80 | 68 |
+
+After the routing fix, all ten NG+ runs on site 46 still won on the first attempt. The solo run at seed 37 needed a checkpoint retry, bringing wipe-free first wins across the railway down by one. A separate site 46 check used seeds 211–235 in both modes, solo and paired. The bots won 99 of those 100 cases on the first attempt. The solo NG+ bot at seed 212 timed out in the service trench and won on the next attempt.
 
 The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed on that build, but sites 16 and 32 stayed close to the limit and ran out of attempts after an unrelated weapon fix.
 
