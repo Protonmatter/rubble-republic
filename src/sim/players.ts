@@ -39,7 +39,7 @@ export function pickHero(s: State, p: Player): string {
 }
 
 export function spawnPlayer(s: State, p: Player, x: number, y: number): void {
-  p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.lastCause=''; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
+  p.tap=0;p.order=0;p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.lastCause=''; p.alive = true; p.out = false; p.deadT = 0; p.inv = RULES.respawnInv; p.plat = 0; p.burn = 0; p.work = 0; p.melT = 0; p.cool = 0; p.climb = false; p.wall = 0; p.hold = 0; p.grabT = 0; p.ram = 0;
   p.armor = has(p, 'armor'); p.gun = ''; p.ammo = 0; p.mech = 0; p.spec = maxSpec(p);
   if (p.perk === 'padded') { p.shield = true; p.shieldT = 480; }
   emit(s, 'spawn', x, y - 8, { slot: p.slot, h: p.hero });
@@ -55,7 +55,7 @@ function respawn(s: State, p: Player): void {
   spawnPlayer(s, p, x, y);
 }
 
-const ACTIONS = B.JUMP | B.FIRE | B.SPEC | B.MELEE | B.TAUNT;
+const ACTIONS = B.JUMP | B.FIRE | B.SPEC | B.MELEE | B.TAUNT | B.RESERVE | B.ORDER;
 const AIM = B.U | B.D | B.L | B.R;
 
 /** Track releases too, so a second press during a freeze can trigger a flip. */
@@ -64,6 +64,7 @@ export function bufferActions(p: Player, inp: number): void {
   if (press & (B.SPEC | B.MELEE)) p.pending = (p.pending & ~AIM) | (inp & AIM);
   // Preserve the tool chord (including rank) if its modifier was already held.
   if((press&~B.TAUNT)&&(inp&B.TAUNT))p.pending= (p.pending & ACTIONS) | (inp & (AIM|B.TAUNT|0x1c00));
+  if(press & (B.RESERVE|B.SPEC))p.pending=(p.pending&~0x9c00)|(inp&0x9c00);
   p.pending |= press;
   p.prev = inp;
 }
@@ -87,7 +88,8 @@ export function stepPlayer(s: State, p: Player, inp: number): void {
   const dir = (inp & B.R ? 1 : 0) - (inp & B.L ? 1 : 0);
   if (press & B.TAUNT) { p.taunt = 70; emit(s, 'taunt', p.x, p.y - 24, { slot: p.slot, h: p.hero }); }
 
-  const chord=(pending&B.TAUNT)?(inp&~(AIM|0x1c00))|pending:inp;
+  const chord=(pending&(B.TAUNT|B.RESERVE))?(inp&~(AIM|0x9c00))|pending:inp;
+  if(pending&B.SPEC)inp=(inp&~0x9c00)|(pending&0x9c00);
   const consumed=work(s,p,chord,press,()=>special(s,p,inp,reserve(p.hero)));
   press&=~consumed;inp&=~consumed;
   // Horizontal movement.

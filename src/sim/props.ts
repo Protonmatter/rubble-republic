@@ -1,3 +1,4 @@
+import {MACHINES} from '../content/targets.ts';
 import { gameplayTick } from './state.ts';
 // Interactive objects: captives, checkpoints, goals, traps, vehicles, hub furniture.
 import { TS, approach, clamp, len, rint, rnd, sign } from './math.ts';
@@ -71,8 +72,8 @@ export function stepProps(s: State): void {
       }
       case 'target': {
         const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
-        if (o.hp <= 0) { s.done++; if(s.mission===35){s.chP+=64;emit(s,'get',o.x,o.y-30,{s:'DRAIN -4'});}
-          emit(s, 'planted', o.x, o.y - 10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
+        if (o.hp <= 0) { s.done++; if(s.mission===35)s.chP+=64;
+          const role=MACHINES[s.mission];emit(s,'get',o.x,o.y-30,{s:role?.[1]??'TARGET DOWN'});emit(s,role?.[2]??'clang',o.x,o.y-10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
       }
       case 'load': load(s, o); break;
       case 'tank': tank(s, o); break;

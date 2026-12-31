@@ -113,24 +113,37 @@ export function work(s: State, p: Player, inp: number, press: number, alternate:
   if (p.toolT > 0) p.toolT--;
   if (p.pingT > 0) p.pingT--;
   if (p.anchor >= 0 && !s.t[p.anchor]) p.anchor = -1;
-  if (!(inp & B.TAUNT) || s.job?.mode === 'weekly' || p.mech || p.hold) return 0;
-  const rank = Math.min(5, inp >>> 10);
-  if (press & B.TAUNT && !(inp & actions)) {
+  if (s.job?.mode==='weekly'||p.mech||p.hold){p.tap=p.order=0;return 0}
+  const rank=Math.min(5,(inp>>>10)&7);
+  if(p.markId&&p.pingT&&!s.props.some(o=>o.id===p.markId&&o.hp>0))p.pingT=0;
+  if(press&B.TAUNT)p.tap=1;
+  if(inp&actions){p.tap=0;if(inp&B.TAUNT)p.taunt=0}
+  if(p.tap&&inp&B.TAUNT)p.tap=p.tap>=16?0:p.tap+1;
+  const tap=p.tap&&!(inp&B.TAUNT);
+  if(p.tap&&inp&B.TAUNT)p.callAim=inp&(B.U|B.D);
+  if(tap)p.tap=0;
+  if(inp&B.ORDER){p.order=(p.order||0)+1;p.callAim=inp&15}
+  const order=!(inp&B.ORDER)&&p.order;
+  if(tap||order){
+    const aim=p.callAim??0;
     const foe = s.ents.find(
       (e) => e.hp > 0 && (e.x - p.x) * p.face > 0 && Math.abs(e.x - p.x) < 180 && Math.abs(e.y - p.y) < 60,
     );
     const q =
       foe ??
       s.props.find((o) => ['cage', 'target', 'roller', 'load', 'exit'].includes(o.k) && Math.abs(o.x - p.x) < 130);
+    p.markId=q&&"on" in q?q.id:0;
     p.pingX = q?.x ?? p.x;
     p.pingY = q?.y ?? p.y;
     p.pingT = 130;
-    p.call = inp & B.D ? 'HELP' : inp & B.U ? 'GO' : foe ? 'DANGER' : (q?.k.toUpperCase() ?? 'HERE');
+    p.call = order&&order>10 ? (aim&B.D?'HELP':aim&B.U?'PULL NOW':aim&B.L?'WAIT':aim&B.R?'CUT HERE':'OK') : aim & B.D ? 'HELP' : aim & B.U ? 'GO' : foe ? 'DANGER' : (q?.k.toUpperCase() ?? 'HERE');
   }
+  if(order)p.order=0;
+  if(press&B.RESERVE && rank>=3 && !p.toolT){alternate();p.toolT=rank>=4?14:22;return actions}
+  if(!(inp&B.TAUNT))return 0;
   if (press & B.MELEE) p.tool = (p.tool + 1) % TOOLS.length;
   if (press & B.SPEC && !p.toolT) {
-    if (inp & B.U && rank >= 3) alternate();
-    else equip(s, p, inp);
+    equip(s, p, inp);
     p.toolT = rank >= 4 ? 14 : 22;
   }
   if (inp & B.FIRE && !p.cool) {

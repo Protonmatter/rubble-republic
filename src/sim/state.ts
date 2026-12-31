@@ -1,7 +1,7 @@
 import type { HasRng } from './math.ts';
 
 /** Input bits. */
-export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 128, TAUNT: 256, SKIP: 512 } as const;
+export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, FIRE: 32, SPEC: 64, MELEE: 128, TAUNT: 256, SKIP: 512, RESERVE:8192, ORDER:16384, VARIANT:32768 } as const;
 
 export interface Body { x: number; y: number; vx: number; vy: number; ground: boolean; plat: number }
 export interface Player extends Body {
@@ -18,7 +18,7 @@ export interface Player extends Body {
   /** Action edges pressed during hit freeze, plus the aim of a queued strike or special. */
   pending: number;
   baton:boolean; points:number; tool:number; toolT:number; anchor:number; chargeX:number; chargeY:number;
-  pingT:number; pingX:number; pingY:number; call:string;
+  callAim?:number;tap?:number; order?:number; markId?:number; pingT:number; pingX:number; pingY:number; call:string;
 }
 export interface Enemy extends Body {
   wave?: boolean;

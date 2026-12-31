@@ -289,3 +289,4 @@ section.album { width:min(100%,calc(275 * var(--u))); gap:calc(4 * var(--u)); }
 .cover .shifts i { flex:1; background:#79718a; height:4px; }
 .cover .shifts i.done { background:#68e4ba; }
 @media(orientation:portrait){ .cover .shifts {display:none;} }
+.pads b[data-b=reserve],.pads b[data-b=order]{right:164px;width:44px;height:44px;bottom:108px;font-size:11px}.pads b[data-b=order]{bottom:10px}

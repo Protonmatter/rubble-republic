@@ -1,6 +1,6 @@
 // Wire format shared by client and server. See RR-0002.
 import type { Cmd } from '../sim/step.ts';
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 export const IDLE_MS = 9000, IDLE_SWEEP_MS = 2000;
 /** How long a dropped guest keeps trying. The relay frees one stale seat per sweep, so a full crew needs about 15 seconds. */
 export const RECOVERY_MS = 30000;
@@ -19,7 +19,7 @@ export function readInput(b: Uint8Array): InputFrame | null {
   if (b.length < 10 || b[0] !== INPUT) return null;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint8(7);
   if (n < 1 || n > 128 || b.length !== 8 + n * 2 || v.getUint8(1) > 3) return null;
-  const bits: number[] = []; for (let i = 0; i < n; i++) bits.push(v.getUint16(8 + i * 2, true) & 8191);
+  const bits: number[] = []; for (let i = 0; i < n; i++) bits.push(v.getUint16(8 + i * 2, true));
   return { slot: v.getUint8(1), first: v.getUint32(2, true), adv: v.getInt8(6), bits };
 }
 export interface RoomInfo { code: string; name: string; n: number; lock: boolean; m: number }

@@ -227,7 +227,7 @@ function tick(): void {
   const c = cur(); if (!c) return; const s0 = c.rb.s; R.mark(s0); frame++;
   const inputs = sess ? devices.map((d,i)=>{
     const bits=I.read(d),p=s0.players[sess!.slots[i]];
-    return p&&(bits&256)?bits|(tier(save.book.mastery[p.hero])<<10):bits;
+    return p&&(bits&8448)?bits|(tier(save.book.mastery[p.hero])<<10):bits;
   }) : []; I.consume(); if(inputs.some(v=>v&512))H.skipIntro();
   if (sess && paused && !sess.online) return;
   const was = s0.tick, ev = c.update(sess?.online && ui.screen ? [0] : inputs), s = c.rb.s; stall = s.tick === was ? stall + 1 : 0;

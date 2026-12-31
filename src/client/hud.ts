@@ -1,3 +1,4 @@
+import {targetLabel} from '../content/targets.ts';
 import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
 import { headline,sceneMotion,siteTitle } from './presentation.ts';
@@ -19,7 +20,7 @@ import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
 type C2 = CanvasRenderingContext2D;
 const GOAL: Record<string, (s: State) => string> = {
-  demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s) => `${({ board: 'Fell the billboards', spore: 'Burst the spore sacs', anchor: 'Cut the anchors' } as Record<string, string>)[s.props.find((o) => o.k === 'target')?.s ?? ''] ?? 'Destroy depots'} ${s.done}/${s.need}`, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
+  demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s)=>targetLabel(s)+" "+s.done+"/"+s.need, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
   boss: (s) => (s.bossOn ? 'Take it apart' : 'Find the boss'), escape: () => 'Run for the dropship', keys: (s) => `Find keycards ${s.done}/${s.need}`, escort: () => 'Escort the cart', nests: (s) => `Burn the nests ${s.done}/${s.need}`, none: () => '',
 };
 export interface HudInfo { views:number[];vw:number;keys:Prompts;slots: number[]; names: string[]; ping: number; stalled: boolean; chat: { s: string; t: number }[]; touch: boolean; fps: number; showFps: boolean; online: boolean; code: string }
@@ -55,7 +56,7 @@ export class Hud {
   draw(s: State, fx: Fx, h: HudInfo, f: number): void {
     const c = this.c; c.clearRect(0, 0, 640, 360);
     if (s.phase === 'cut') { this.scene(s, f, h.keys,fx.shakeScale); return; }
-    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 170 : 160; } if (this.intro > 0) this.intro--;
+    if (s.mission !== this.last) { this.last = s.mission; this.intro = s.mission ? 170 : 160; } if(s.bossOn)this.intro=0; if (this.intro > 0) this.intro--;
     this.panels(s, h, f);
     if (s.mission > 0 && s.phase !== 'won') { const t = this.objective(s); const w = t.length * 6 + 16; c.fillStyle = 'rgba(23,17,31,0.78)'; c.fillRect(320 - w / 2, 6, w, 15); c.fillStyle = s.goalDone ? '#7dff8a' : '#ff9d2e'; c.fillRect(320 - w / 2, 21, w, 2); text(c, t, 320, 10, '#fff3e0', 1, 0.5, ''); if(!h.views.length) this.arrow(s,h,f);
       else h.views.forEach((slot,i)=>{
@@ -85,7 +86,7 @@ export class Hud {
         c.fillStyle='#71495c';c.fillRect(72,172,496,2);
         c.fillStyle='#ffc354';c.fillRect(72,172,Math.floor(496*progress),2);
         text(c,s.job?'Crew dispatch / '+s.job.name:s.mission?'ON SITE  '+setPiece(s.mission):'PAUSE / Mission board and crew kits',320,159,'#7aedd4',1,.5);
-        text(c,h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
+        text(c,h.keys.skip==='SKIP'?'SKIP':h.keys.skip+' SKIP',577,99,'#ffd23f',1,.5); this.hazard(88, f); this.hazard(183, f); const m = META[s.mission]; text(c, s.job? (s.job.mode==='rush'?'BOSS RUSH  '+(RUSH.indexOf(s.mission)+1)+'/8':s.job.mode==='dock'||s.job.mode==='dig'?'DOCKLANDS':'SPECIAL JOB') : siteTitle(s.mission), 320, 100, '#ffb13d', 1, 0.5); text(c, s.job&&s.job.mode!=='rush'?s.job.name.toUpperCase():m ? m.name.toUpperCase() : 'THE RUBBLE REPUBLIC', 320, 114, '#fff3e0', 3, 0.5); text(c, s.job?.brief??(m ? m.brief : 'Pick a hero and a door. '+h.keys.up+' to use.'), 320, 146, '#ffe9c0', 1, 0.5); c.globalAlpha = 1; c.restore(); }
     if(s.phase==='lost'&&this.confirmed?.phase==='lost'&&s.mission===this.confirmed.mission){
       const hint=s.mission===11?'Use the launcher by the flag and dodge the volley':
         s.mission===26?'Take the flame crate and move above the acid':
@@ -197,7 +198,7 @@ export class Hud {
     if(enemies && n===S.lines.length-1)this.reveal(s,enemies);
     c.fillStyle = '#17111f'; c.fillRect(0, 268, 640, 92); this.hazard(266, 0); const who = SPEAKERS[L.w] ?? '', px = who ? 92 : 40; if (who) { c.fillStyle = '#3a2c4a'; c.fillRect(20, 280, 60, 62); if(!printArt(c,L.w,20,282,60))spr(c,`p/${L.w}`,20,282); text(c, who, px, 282, '#ff9d2e'); }
     const shown = Math.floor(t * 1.3); let left = shown; wrap(L.t, who ? 86 : 92).forEach((q, i) => { if (left > 0) text(c, q.slice(0, left), px, (who ? 298 : 292) + i * 14, who ? '#fff3e0' : '#ffe9c0'); left -= q.length; });
-    if (shown > L.t.length && (f >> 4) % 2) text(c, keys.jump, 620, 340, '#ffd23f', 1, 1); text(c, keys.skip+' skip', 632, 9, '#8c96ae', 1, 1); text(c, `${n + 1}/${S.lines.length}`, 8, 9, '#8c96ae');
+    if (shown > L.t.length && (f >> 4) % 2) text(c, keys.jump, 620, 340, '#ffd23f', 1, 1); text(c, keys.skip==='SKIP'?'':keys.skip+' skip', 632, 9, '#8c96ae', 1, 1); text(c, `${n + 1}/${S.lines.length}`, 8, 9, '#8c96ae');
   }
 }
 void MISSIONS;

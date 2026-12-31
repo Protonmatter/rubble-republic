@@ -1,3 +1,4 @@
+import {machine,skyline,bossSignal,belt} from './signals.ts';
 import {harbor} from './harbor.ts';
 import { enemyScale } from '../content/break.ts';
 import { TOOLS } from '../sim/tools.ts';
@@ -105,8 +106,8 @@ export class Renderer {
     const [cx, cy] = focus ? [focus.x+focus.face*22,focus.y-22] : this.at('cam', this.cx, this.cy), k = motion.shake * this.fx.shakeScale;
     const panel = this.views.length > 2 ? 0.5 : 1;
     const ox = snapOrigin(Math.round(cx - this.vw / 2 + (Math.random() - 0.5) * k + motion.kx * this.fx.shakeScale), panel), oy = snapOrigin(Math.round(cy - this.vh / 2 + (Math.random() - 0.5) * k + motion.ky * this.fx.shakeScale), panel);
-    this.back(s, ox, oy);
-    if(s.mission>=33&&s.mission!==38)harbor(c,ox,oy,this.vw,this.vh,this.reduced?0:f);
+    this.back(s, ox, oy);if(!this.low)skyline(c,s,this.biome,ox,oy,this.vw,this.vh,this.reduced?0:f);
+    if(s.mission>=33&&s.mission<=40&&s.mission!==38)harbor(c,ox,oy,this.vw,this.vh,this.reduced?0:f);
     const hue:Record<string,string>={city:'#ffe8a9',jungle:'#b8e983',ice:'#e4faff',bio:'#c1ff52',desert:'#f9c67f',hq:'#ff877b',hub:'#ffe9a7'};
     c.fillStyle=hue[this.biome]??'#a3f2ff'; c.globalAlpha=.55;
     for(let j=0;j<this.budget.accents;j++){
@@ -124,8 +125,10 @@ export class Renderer {
       c.fillStyle='#ffbf42';
       for(let i=0;i<3;i++) c.fillRect(x-5+i*4,y+4,2,8);
       if(label){
+        const lift=this.labels(slots[0]??0).skip==='SKIP'&&x>this.vw*.6?60:0;
+        c.save();c.translate(0,-lift);
         c.fillStyle='#211929';c.fillRect(x-label.length*3-3,y-15,label.length*6+6,11);
-        text(c,label,x,y-13,'#ffe14a',1,.5);
+        text(c,label,x,y-13,'#ffe14a',1,.5);c.restore();
       }
     }
     if(!s.mission) this.workshops(ox,oy,f);
@@ -141,7 +144,7 @@ export class Renderer {
       if(p.anchor>=0){c.strokeStyle=col;c.beginPath();c.moveTo(x,y-8);c.lineTo((p.anchor%s.W)*16+8-ox,Math.floor(p.anchor/s.W)*16+8-oy);c.stroke();}
       if(p.chargeX>=0){c.fillStyle='#ff5643';c.fillRect(p.chargeX-ox-4,p.chargeY-oy-4,8,5);}
       if(p.pingT)text(c,'P'+(p.slot+1)+' '+p.call,Math.max(38,Math.min(this.vw-38,p.pingX-ox)),Math.max(35,Math.min(this.vh-22,p.pingY-oy-54)),col,1,.5);
-      if(slots.includes(p.slot)&&(p.prev&256)&&s.job?.mode!=='weekly')text(c,TOOLS[p.tool]+(p.toolT?' ...':' +SPEC'),x,y-39,'#ffe14a',1,.5);
+      if(slots.includes(p.slot)&&p.alive&&s.job?.mode!=='weekly') belt(c,p,x,y);
     }
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
     for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k==='cargo'){
@@ -272,7 +275,7 @@ export class Renderer {
     else {
       const rise = RISE[p.hero] ?? 0; let fr = 0, sx = 1, sy = 1, hop = 0, tilt = 0;
       const was = this.air.get(p.slot) ?? 0; if (p.ground && was > 3.4) this.squash.set(p.slot, 7); this.air.set(p.slot, p.ground ? 0 : Math.max(p.vy, 0.01)); const sq = this.squash.get(p.slot) ?? 0; if (sq > 0) { this.squash.set(p.slot, sq - 1); sx = 1 + sq * 0.035; sy = 1 - sq * 0.03; } else if (!p.ground && !p.climb && !p.wall && p.vy < -3) { sx = 0.92; sy = 1.08; }
-      if (p.hold) fr = 15; else if (p.melT > 12) fr = 14; else if (p.ram > 0 || p.dashT > 0) fr = 2; else if (p.melT > 5) fr = 12; else if (p.taunt > 0) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) { const g = GAIT[p.hero] ?? [9, 1, 0], ph = (s.tick * Math.abs(p.vx)) / g[0]; fr = 2 + (Math.floor(ph) % 6); hop = Math.round(Math.abs(Math.sin((ph * Math.PI) / 3)) * g[1]); tilt = g[2] * p.face; } else fr = sq > 2 ? 18 : (s.tick >> 5) & 1;
+      if (p.hold) fr = 15; else if (p.melT > 12) fr = 14; else if (p.ram > 0 || p.dashT > 0) fr = 2; else if (p.melT > 5) fr = 12; else if (p.taunt > 0 && !(p.prev&256)) fr = 13; else if (p.climb || p.wall) fr = 10 + ((s.tick >> 3) & (Math.abs(p.vy) > 0.2 ? 1 : 0)); else if (!p.ground) fr = p.vy < 0 ? 8 : 9; else if (Math.abs(p.vx) > 0.25) { const g = GAIT[p.hero] ?? [9, 1, 0], ph = (s.tick * Math.abs(p.vx)) / g[0]; fr = 2 + (Math.floor(ph) % 6); hop = Math.round(Math.abs(Math.sin((ph * Math.PI) / 3)) * g[1]); tilt = g[2] * p.face; } else fr = sq > 2 ? 18 : (s.tick >> 5) & 1;
       if(!this.reduced){
         if (s.phase==='won') {fr=13;hop+=Math.max(0,Math.round(Math.sin((f+p.slot*13)*.13)*5));}
         else if(p.ground && !p.climb && !p.hold && p.melT===0 && Math.abs(p.vx)<.2) {
@@ -280,7 +283,12 @@ export class Renderer {
           tilt+=Math.sin(cycle*.06)*.032*p.face;
           if(cycle>287 && !p.shotT)fr=p.hero==='ton'||p.hero==='jill'?14:13;
         }
-        tilt-=p.face*Math.min(1,p.shotT/5)*(p.gun ? .095 : .055);
+        const heavy=['ton','bruno','jill','etta'].includes(p.hero);
+        tilt-=p.face*Math.min(1,p.shotT/5)*(heavy?.14:p.gun?.095:.055);
+        if(p.melT>5){tilt+=p.face*(p.melT>12?-.13:.18);sy*=.93}
+        else if(p.hold){sy*=.94;tilt-=p.face*.09}
+        else if(p.climb)tilt+=Math.sin(f*.32)*.06;
+        else if(p.ground&&Math.abs(p.vx)>.5)hop+=Math.abs(Math.sin(f*.24))*(heavy?1:2);
       }
       // Body, hat, tool and gun lean and bounce as one.
       c.save(); c.translate(X, Y - hop); c.rotate(tilt); c.translate(-X, -Y);
@@ -298,7 +306,7 @@ export class Renderer {
         // The hero's own tool, swung from behind the shoulder through the target.
         const t = p.melT > 12 ? 0 : Math.min(1, (13 - p.melT) / 4), base = p.melD === 1 ? -1.5 : p.melD === 2 ? 1.5 : 0, a = base + (p.melT > 12 ? -2.3 : -1.1 + t * 1.5), z = 1.15;
         c.save(); c.translate(Math.round(X + p.face * 4), Math.round(Y - 11 - rise)); c.scale(p.face * z, z); c.rotate(a); spr(c, `m/${p.hero}`, 0, -12); c.restore();
-      } else if (!p.climb && !p.wall && !p.hold && p.taunt <= 0) { const w = p.gun || HERO[p.hero].weapon, kick = p.shotT > 0 ? Math.min(5, p.shotT) : 0, bob = fr === 1 || fr === 3 || fr === 6 ? 1 : 0; c.save(); c.translate(Math.round(X - p.face * kick), Math.round(Y - 8 - rise + bob)); c.scale(p.face, 1); c.rotate(-kick * 0.045); spr(c, `w/${w}`, -6, -7); c.restore(); }
+      } else if (!p.climb && !p.wall && !p.hold && (p.taunt <= 0 || p.prev&256)) { const w = p.gun || HERO[p.hero].weapon, kick = p.shotT > 0 ? Math.min(5, p.shotT) : 0, bob = fr === 1 || fr === 3 || fr === 6 ? 1 : 0; c.save(); c.translate(Math.round(X - p.face * kick), Math.round(Y - 8 - rise + bob)); c.scale(p.face, 1); c.rotate(-kick * 0.045); spr(c, `w/${w}`, -6, -7); c.restore(); }
       if(slots.includes(p.slot) && this.lamp) {
         c.fillStyle='#17111f';c.fillRect(X+p.face*6-3,Y-24-rise,6,6);
         c.fillStyle='#6fe3ff';c.fillRect(X+p.face*6-2,Y-23-rise,4,4);
@@ -330,6 +338,7 @@ export class Renderer {
       const act = e.a === 1 ? (this.reduced?1:(f >> 3) % 2) : e.a === 2 ? 1 : 0, n = `b/${e.k}/${((s.tick >> 3) & 1) + act * 2}`;
       if (e.k === 'auditor') { let t = this.trails.get(e.id); if (!t) this.trails.set(e.id, (t = [])); if (!t.length || Math.hypot(t[0][0] - x, t[0][1] - y) > 6) t.unshift([x, y]); if (t.length > 26) t.pop(); for (let i = Math.min(t.length - 1, 24); i > 3; i -= 4) { c.fillStyle = i % 8 ? '#a8442a' : '#c4562e'; c.beginPath(); c.arc(t[i][0] - ox, t[i][1] - oy - 12, 15 - i * 0.35, 0, 6.283); c.fill(); c.strokeStyle = '#17111f'; c.lineWidth = 1; c.stroke(); } }
       const up = e.k === 'auditor' && e.vy > 1; if (up) { c.save(); c.translate(Math.round(X), Math.round(Y - 20)); c.scale(1, -1); spr(c, n, -64, -98); c.restore(); } else spr(c, n, X - 64, Y - 118, fl);
+      bossSignal(c,e,X,Y,oy,d.w,d.h,this.reduced?0:f);
       if(e.a===1) {
         const attacks=d.attacks![bossPhase(e,d)], act=attacks[e.st%attacks.length];
         const danger=act==='charge'||act==='laser';
@@ -341,6 +350,7 @@ export class Renderer {
             for(let i=1;i<10;i++)c.fillRect(Math.round(sx+(target.x-ox-sx)*i/10),Math.round(sy+(target.y-oy-8+offset-sy)*i/10),3,2);
           }
         }
+        if(act==='bombs'){for(let i=0;i<7;i++){c.fillStyle=i%2?'#ff6751':'#fff491';c.fillRect(X-4,Y+5+i*14,8,6)}}
         if(danger) { c.fillStyle='#ff4060';for(let dx=44;dx<380;dx+=14) c.fillRect(X+dx*e.face,Y-d.h/2,8,2); }
         const label=act.toUpperCase()+' !', ly=Math.max(8,Y-d.h-22);
         c.fillStyle='#17111f';c.fillRect(Math.round(X)-label.length*3-3,Math.round(ly)-2,label.length*6+6,11);
@@ -408,7 +418,7 @@ export class Renderer {
         const at = this.fallen.get(o.id) ?? this.frame; this.fallen.set(o.id, at); const k = Math.min(1, (this.frame - at) / 34), dir = o.s === 'L' ? -1 : 1, n = 'o/spire/0';
         sprFeet(c, n, X, Y + 1, false, 1, 1, dir * k * k * 1.55); if (k < 1 && f % 2) this.fx.puff(o.x + dir * k * 60, o.y - 60 * (1 - k), 2, 1.4); break;
       } put(`o/spire/${(f >> 4) & 1}`); if (!o.on && o.n > 0) this.bar(X, Y - 104, o.n / 80, '#ff9d2e', 30); else if (!o.on) text(c, 'v', X, Y - 112 + Math.sin(f * 0.1) * 3, '#ff9d2e', 2, 0.5); if (o.on && (f >> 2) % 2) { c.fillStyle = '#ff4040'; c.fillRect(X - 3, Y - 60, 6, 6); } break;
-      case 'target': put(`o/${o.s || 'target'}/${(f >> 4) & 1}`); if (o.h && size(`o/${o.s}/0`)[0]) { text(c, 'v', X, Y - size(`o/${o.s}/0`)[1] - 14 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); break; } text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
+      case 'target': if(machine(c,s.mission,X,Y,this.reduced?0:f))break; put(`o/${o.s || 'target'}/${(f >> 4) & 1}`); if (o.h && size(`o/${o.s}/0`)[0]) { text(c, 'v', X, Y - size(`o/${o.s}/0`)[1] - 14 + Math.sin(f * 0.1) * 2, '#ff9d2e', 2, 0.5); break; } text(c, 'v', X, Y - 54 + Math.sin(f * 0.1) * 2, '#ff9d2e', 1, 0.5); break;
       case 'barrel': case 'gas': case 'crate': case 'sign': case 'dart': put(`o/${o.k}/0`, o.k === 'dart' && o.n < 0); if (o.k === 'sign') { const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 40 && Math.abs(q.y - o.y) < 40); if (p) {
         if(s.mission===1 && o.x<12*16 && (p.shotT>0||!p.ground||!s.t[21*s.W+27]))break;
         const labels=this.labels(p.slot);
