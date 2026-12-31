@@ -88,7 +88,7 @@ Open the board from the title or the local Home Turf pause menu. Each region is 
 
 Finish the original 40 missions to unlock NG+ and site 41. Both chapters have their own ending. Sites 41–48 take the worker train home through switchyards, live rails and a moving rescue. The Turnstile and the Rail Baron have dossiers and practice rounds in Boss Intel. Try both routes on **42 · The Last Support**. Cut the striped foot or use the winch beside the yellow load. Rescue the operator before opening either route for the stamp.
 
-- **Mission board → Special jobs** opens three training drills. You can also press Down and Skip at the Home Turf stalls. Retry rebuilds the drill. The Canteen has a material-cutting Seam Saw, a temporary landing pad from the Foam Cannon and a Signal Flare that draws ordinary patrols.
+- **Mission board → Special jobs** opens three training drills. You can also press Down and Skip at the Home Turf stalls. A stall starts the same countdown as a door, so the crew can still pick another. Retry rebuilds the drill. The Canteen has a material-cutting Seam Saw, a temporary landing pad from the Foam Cannon and a Signal Flare that draws ordinary patrols.
 - **Circuits** keeps the classic eight encounters ending at site 32. Docklands, Republic and Company Line have their own finish lines, records and clean times. Practice never grants campaign clears.
 - **Aftershocks** follows three rescue calls in the quarry, frozen cable line and flooded port. **Port week** adds a fixed Monday UTC rotation with an unscored practice copy.
 - **Crew evening** runs Derby, Relay and Double Trouble in sequence. The Derby winner's finishing position chooses the Relay obstacles. Each arena resets. The team earns a medal at the end.

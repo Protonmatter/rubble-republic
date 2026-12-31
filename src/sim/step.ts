@@ -1,7 +1,7 @@
 import {following,rounds,eveningKey} from '../content/series.ts';
 import {nextSite,siteValid,plusReady} from '../content/sites.ts';
 import {stepGear} from '../sim/specialists.ts';
-import {stepSpan,drill} from '../content/drills.ts';
+import {stepSpan,drill,drills} from '../content/drills.ts';
 import { remix,party,type Party,PARTIES,workshop } from '../content/break.ts';
 import { stepEvent } from './party.ts';
 import { evaluateContract, retireCause } from '../content/contracts.ts';
@@ -390,14 +390,17 @@ function stepChaser(s: State): void {
 }
 
 function stepHub(s: State): void {
-  for(const p of s.players)if(p.on&&p.alive&&(p.prev&B.D)&&(p.prev&B.SKIP)){
+  // A stall starts the same countdown as a door. A negative vote is a drill.
+  for(const p of s.players)if(p.on&&p.alive&&!p.work&&(p.prev&B.D)&&(p.prev&B.SKIP)){
     const i=Math.round((p.x-908)/98);
-    if(i>=0&&i<3)return startJob(s,drill(i))
+    if(i>=0&&i<drills.length&&s.vote!==-1-i){
+      p.work=18;s.vote=-1-i;s.voteT=Math.max(s.voteT,1);emit(s,'vote',p.x,p.y,{n:s.vote})
+    }
   }
   if (!s.vote) return;
   s.voteT++;
   const on = s.players.filter((p) => p.on);
-  if (s.voteT > (on.length > 1 ? 180 : 36)) { const m = s.vote; s.vote = 0; launch(s, m); }
+  if (s.voteT > (on.length > 1 ? 180 : 36)) { const m = s.vote; s.vote = 0; if (m < 0) startJob(s, drill(-1 - m)); else launch(s, m); }
 }
 
 function stepWon(s: State, pressed: number): void {

@@ -4,7 +4,7 @@ import { glyphCols } from './font.ts';
 export type Img = HTMLImageElement | HTMLCanvasElement;
 declare global { interface Window { RR_ASSETS?: Record<string, string>; rr?: { host(port: number): Promise<{ port: number; lan: string[] }>; stop(): Promise<void>; quit(): void; fullscreen(on: boolean): void; platform: string } } }
 let atlas: HTMLImageElement, idx: Record<string, [number, number, number, number]> = {};
-const prints = new Map<string, HTMLImageElement>();
+const prints = new Map<string, HTMLImageElement | ImageBitmap>();
 const miniatures = new Map<string, HTMLCanvasElement>();
 const bgs = new Map<string, HTMLImageElement>(), tints = new Map<string, HTMLCanvasElement>();
 const url = (n: string): string => window.RR_ASSETS?.[n] ?? `assets/${n}`;
@@ -14,7 +14,9 @@ export async function loadAssets(progress: (p: number) => void): Promise<void> {
   const sheets = [...plates.map((_,i) => 'sheet'+i), 'land0','land1'];
   const biomes = ['jungle', 'city', 'desert', 'ice', 'bio', 'hq', 'hub']; let n = 0; const total = biomes.length * 4 + 2 + sheets.length, tick = () => progress(++n / total);
   const inline = window.RR_ASSETS?.['atlas.json']; idx = inline ? JSON.parse(atob(inline.split(',')[1])) : await (await fetch(url('atlas.json'))).json(); tick(); atlas = await img('atlas.png'); tick();
-  await Promise.all([...sheets.map(async name => { prints.set(name, await img(name + '.webp')); tick(); }), ...biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); }))]);
+  await Promise.all([...sheets.map(async name => { const art = await img(name + '.webp');
+    // Decode the district backdrops now. A first draw during the briefing would stall play on slow machines.
+    prints.set(name, name.startsWith('land') ? await createImageBitmap(art) : art); tick(); }), ...biomes.flatMap((b) => [0, 1, 2, 3].map(async (l) => { bgs.set(`${b}${l}`, await img(`bg-${b}-${l}.png`)); tick(); }))]);
 }
 export const bg = (b: string, l: number): HTMLImageElement | undefined => bgs.get(`${b}${l}`);
 export const size = (n: string): [number, number] => { const r = idx[n]; return r ? [r[2], r[3]] : [0, 0]; };

@@ -1,5 +1,6 @@
 import {nextSite,SITE_COUNT} from '../content/sites.ts';
 import {targetLabel} from '../content/targets.ts';
+import {drill} from '../content/drills.ts';
 import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
 import { headline,sceneMotion,siteTitle } from './presentation.ts';
@@ -79,7 +80,7 @@ export class Hud {
       text(c,s.cleared.length===SITE_COUNT?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
     }
     if (s.outT > 0 && s.phase === 'play') text(c, `Leaving in ${Math.ceil((420 - s.outT) / 60)}`, 320, 28, '#7dff8a', 1, 0.5);
-    if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
+    if (s.voteT > 0 && s.vote) text(c, `${(s.vote < 0 ? drill(-1 - s.vote) : META[s.vote]).name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
     // Boss bars.
     let by = 336; if (s.bossOn) for (const e of s.ents) { const d = ENEMIES[e.k]; if (!d.boss) continue; printArt(c,e.k,152,by-14,22); const w = 280, v = Math.max(0, e.hp / e.max); c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 - 2, by - 2, w + 4, 10); c.fillStyle = '#5a1f3a'; c.fillRect(320 - w / 2, by, w, 6); c.fillStyle = e.hurt > 2 ? '#ffffff' : '#e5383b'; c.fillRect(320 - w / 2, by, Math.round(w * v), 6); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(320 - w / 2, by, Math.round(w * v), 1); for (let i = 1; i < d.attacks!.length; i++) { c.fillStyle = '#17111f'; c.fillRect(320 - w / 2 + Math.round((w * i) / d.attacks!.length), by, 1, 6); } text(c, d.name, 320, by - 12, '#fff3e0', 1, 0.5); by -= 26; }
     if (fx.bannerT > 0) { const t = fx.bannerT, a = Math.min(1, t / 20, (150 - t) / 8 + 0.1), y = 58; c.globalAlpha = a; c.fillStyle = 'rgba(23,17,31,0.72)'; c.fillRect(0, y - 14, 640, fx.sub ? 58 : 44); this.hazard(y - 18, f); this.hazard(y + (fx.sub ? 44 : 30), f); text(c, fx.banner, 320, y, '#ffd23f', fx.banner.length > 24 ? 2 : 3, 0.5); if (fx.sub) text(c, fx.sub, 320, y + 28, '#fff3e0', 1, 0.5); c.globalAlpha = 1; }

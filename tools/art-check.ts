@@ -72,12 +72,25 @@ export async function checkArt(page: Page) {
   await click('region', '5');
   assert.equal(await page.locator('[data-v="30"] canvas[data-sprite^="pin/"]').count(), 2);
   await click('region', '6');
+  // A backdrop decoded on its first draw stalls the start of a mission on slow machines.
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
+    const seen: string[] = ((window as unknown as { backdrops: string[] }).backdrops = []);
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+      const im = a[0] as { width: number; height: number };
+      if (im.width === 864 && im.height === 1152) seen.push(im instanceof ImageBitmap ? 'ready' : 'late');
+      return draw.apply(this, a);
+    } as typeof CanvasRenderingContext2D.prototype.drawImage;
+  });
   await click('launch', '36');
   await page.waitForFunction('__rr.s.phase==="cut" && __rr.s.cutT>14');
   await page.keyboard.press('Space');
   await page.waitForFunction('__rr.s.cutLine===1 && __rr.s.cutT>5');
   await page.keyboard.press('Tab');
   await page.waitForFunction('__rr.s.phase==="play" && __rr.s.mission===36 && __rr.s.time>20');
+  const backdrops = (await page.evaluate('backdrops')) as string[];
+  assert.ok(backdrops.length, 'the briefing draws its district backdrop');
+  assert.ok(!backdrops.includes('late'), 'district backdrops are decoded while the game loads');
   assert.deepEqual(await page.evaluate('__rr.R.uniforms'), ['mags']);
   console.log(
     'All 31 offline profiles and animations, prints, twin pins, mastery outfit and skippable reveal passed',

@@ -222,7 +222,7 @@ export function progressLabel(s: State): string {
   let count = 0;
   switch (spec.rule) {
     case 'rail':
-      return s.mission===45?s.saved+'/3':'';
+      return s.mission===45?' '+s.saved+'/3':'';
     case 'cables':
     case 'sacs':
       for (let bits = s.feats; bits; bits &= bits - 1) count++;

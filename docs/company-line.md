@@ -8,7 +8,7 @@ This draft adds sites 41–48 to the campaign. It starts from the post-Docklands
 | --- | --- | --- |
 | Clarity under fire | 34, 35, 37, then 11 and 16 | Match the objective to the machinery. Destroy a relay and check that its gate stays dark. Read the bomb lane and the Auditor's tracking marker with sound muted. |
 | Controlled demolition | Home Turf stalls or Mission board → Special jobs | Rebuild the practice span with Retry. Try the winch and the striped foot independently. A teammate can pin a seam and release it. Try both routes again at 42. |
-| Weapons and abilities | Canteen, then Field Guide | Try the Seam Saw, Foam Cannon and Signal Flare. At rank III, choose an alternate special for any of the 18 heroes. Returning to stock is free. Weekly challenges keep the fixed kit. |
+| Weapons and abilities | Canteen, then Field Guide | Try the Seam Saw, Foam Cannon and Signal Flare. Connie's normal shot always fires. Her belt shot braces a wall, then hardens concrete while the brace holds. At rank III, choose an alternate special for any of the 18 heroes. Returning to stock is free. Weekly challenges keep the fixed kit. |
 | Better crews | Online play → Paste invite, then Roster & voting | Join a mixed-history room, share a practice map, vote, follow a seat and move from watching to playing at Home Turf. A late join or promotion gets fresh personal credit. |
 | The Company Line | Finish 40, open region 8 | Reroute freight, isolate live rails and rescue the night shift. Pull a lever during the Turnstile's sweep. Break the Rail Baron's couplers before attacking the engine. |
 | Replay | Special jobs, Boss Intel and Site workshop | Try a circuit, a single boss phase, Port week, the three Aftershocks rescues and a crew evening. Save a Workshop design, duplicate it, test from a cell and then verify it from spawn. |
@@ -29,10 +29,10 @@ Each case uses the real simulation with three reserves, up to four attempts and 
 | --- | --- | ---: | ---: | ---: |
 | Normal | 1–40 | 400/400 | 391 | 239 |
 | Normal | 41–48 | 80/80 | 80 | 73 |
-| NG+ | 1–40 | 400/400 | 374 | 225 |
+| NG+ | 1–40 | 398/400 | 370 | 223 |
 | NG+ | 41–48 | 80/80 | 80 | 67 |
 
-The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed. Normal sites 1–40 retained 391 first-attempt wins. Their wipe-free first attempts fell from 243 on the reviewed build to 239. Check repeated deaths and reserve pressure during playtesting.
+The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed on that build. After the Grout Pump fix, site 16 at seed 37 and site 32 at seed 73 run out of attempts. On 60 fresh solo seeds per site, first-attempt wins moved from 16 to 14 on site 16 and from 36 to 41 on site 32, which is within chance. A bot wins about a quarter of its solo attempts on site 16, so four attempts are often too few. Normal sites 1–40 retained 391 first-attempt wins. Their wipe-free first attempts fell from 243 on the reviewed build to 239. Check repeated deaths and reserve pressure during playtesting.
 
 To repeat the matrix, run the **Campaign balance** workflow or use Bash with Node 22.18 or newer.
 

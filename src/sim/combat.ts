@@ -103,7 +103,7 @@ export function explode(s: State, x: number, y: number, r: number, d: number, ow
   const friendly = (own >= 0 && own < 4) || own === FORMER_CREW;
   blastTiles(s, x, y, r, d, by);
   for (const e of s.ents) {
-    const def = ENEMIES[e.k], cx = clamp(x, e.x - def.w / 2, e.x + def.w / 2), cy = clamp(y, e.y - def.h, e.y), q = len(cx - x, cy - y);
+    const def = ENEMIES[e.k], big = enemyScale(s.job?.flags, def.boss), cx = clamp(x, e.x - def.w * big / 2, e.x + def.w * big / 2), cy = clamp(y, e.y - def.h * big, e.y), q = len(cx - x, cy - y);
     if (q < r + 4) {
       const hp=e.hp;
       hurtEnemy(s, e, Math.max(1, d * (1.1 - 0.5 * (q / r))), 'blast', own >= 0 && own < 4 ? own : -1, sign(e.x - x));

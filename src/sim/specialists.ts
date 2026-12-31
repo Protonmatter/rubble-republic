@@ -87,7 +87,8 @@ export function materialShot(s: State, p: Player, id: string, alt: boolean) {
     field(s, p, id, X, y + (id === 'foam' ? 12 : -12), id === 'foam' ? 240 : 170);
     return true;
   }
-  if (id === 'seam' || id === 'grout') {
+  // The Grout Pump works on walls from the belt. Its normal shot is always a real one.
+  if (id === 'seam' || (id === 'grout' && alt)) {
     for (let j = 1; j < 10; j++) {
       const X = tx + j * f;
       if (X < 0 || X >= s.W) break;
@@ -96,7 +97,6 @@ export function materialShot(s: State, p: Player, id: string, alt: boolean) {
       if (!k) continue;
       if (id === 'grout') {
         if (
-          alt &&
           MATS[k].solid &&
           MATS[k].hp < 255 &&
           !s.props.some((o) => o.k === 'brace' && o.by === p.slot)
@@ -120,11 +120,10 @@ export function materialShot(s: State, p: Player, id: string, alt: boolean) {
       emit(s, 'spark', x + f * 36, y);
       return true;
     }
+  }
+  if (id === 'grout') {
     const leak = s.props.find((o) => o.k === 'leak' && ahead(o.x, o.y));
-    if (leak) {
-      leak.t = 180;
-      return true;
-    }
+    if (leak) leak.t = 180;
   }
   if (id === 'spray') {
     const flame = s.fires.findIndex((o) => ahead(o.x * 16, o.y * 16));

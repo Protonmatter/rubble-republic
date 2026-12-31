@@ -405,3 +405,94 @@ test('short directional orders and belt taps retain the direction through hit fr
     assert.equal(s.players[0].call, 'HELP');
   }
 });
+
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { explode } from '../src/sim/combat.ts';
+import { MOD } from '../src/content/break.ts';
+import { newGame } from '../src/sim/step.ts';
+
+test('the Grout Pump always fires at an enemy, and only its belt shot hardens concrete', () => {
+  const s = arena(),
+    p = s.players[0];
+  setHero(p, 'connie');
+  p.inv = 999;
+  p.face = 1;
+  const tx = Math.floor(p.x / 16),
+    ty = Math.floor((p.y - 8) / 16);
+  set(s, tx + 6, ty, T.CONCRETE);
+  const wall = ty * s.W + tx + 6,
+    full = s.hp[wall];
+  const guard = spawnEnemy(s, 'guard', p.x + 40, p.y, 1);
+  guard.stun = 999;
+  step(s, [0]);
+  for (let i = 0; i < 30 && guard.hp > 0; i++) step(s, [B.FIRE]);
+  assert.ok(guard.hp <= 0, 'a guard in front of concrete takes damage');
+  assert.equal(s.hp[wall], full);
+
+  // The first belt shot braces the wall. The next one hardens it.
+  for (let i = 0; i < 160; i++) step(s, [i % 40 ? 0 : B.TAUNT | B.FIRE]);
+  assert.ok(s.props.some((o) => o.k === 'brace'));
+  assert.ok(s.hp[wall] > full);
+});
+
+test('a training stall uses the same countdown as a door, so nobody moves the crew at once', () => {
+  const s = newGame(5);
+  for (let i = 0; i < 3; i++) applyCmd(s, { c: 'join', slot: i });
+  s.players[1].x = 1006;
+  step(s, [0, 0, 0]);
+  const input = [0, B.D | B.SKIP, 0];
+  for (let i = 0; i < 150; i++) step(s, input);
+  assert.equal(s.phase, 'hub');
+  assert.ok(s.vote);
+  assert.equal(s.ev.filter((e) => e.e === 'vote').length <= 1, true);
+  for (let i = 0; i < 40 && s.phase === 'hub'; i++) step(s, [0, 0, 0]);
+  assert.equal(s.job?.key, 'practice-clinic');
+
+  // A door chosen during the countdown replaces the drill.
+  const other = newGame(5);
+  for (let i = 0; i < 2; i++) applyCmd(other, { c: 'join', slot: i });
+  other.players[1].x = 1006;
+  step(other, [0, 0]);
+  step(other, [0, B.D | B.SKIP]);
+  step(other, [0, B.D | B.SKIP]);
+  const door = other.props.find((o) => o.k === 'portal' && o.n === 1)!;
+  Object.assign(other.players[0], { x: door.x, y: door.y });
+  step(other, [B.U, 0]);
+  step(other, [B.U, 0]);
+  assert.equal(other.vote, 1);
+  for (let i = 0; i < 200 && other.phase === 'hub'; i++) step(other, [0, 0]);
+  assert.equal(other.job, null);
+  // Mission 1 opens with its story scene.
+  assert.equal(other.phase, 'cut');
+  assert.equal(other.cutThen, 1);
+});
+
+test('blasts reach the enlarged body of a giant, and bosses keep their size', () => {
+  const hit = (kind: string, flags: number, dx: number, dy: number) => {
+    const s = arena();
+    s.job = remix(1, flags);
+    s.ents = [];
+    const e = spawnEnemy(s, kind, 400, 200, 1),
+      before = e.hp;
+    explode(s, 400 + dx, 200 - dy, 40, 16, 0);
+    return e.hp < before;
+  };
+  const d = ENEMIES.guard;
+  // Just outside the reach of the normal body, and just inside the giant one.
+  assert.equal(hit('guard', 0, 0, d.h + 46), false);
+  assert.equal(hit('guard', MOD.giant, 0, d.h + 46), true);
+  assert.equal(hit('guard', 0, d.w / 2 + 45, 4), false);
+  assert.equal(hit('guard', MOD.giant, d.w / 2 + 45, 4), true);
+  const b = ENEMIES.turnstile;
+  assert.equal(hit('turnstile', MOD.giant, 0, b.h + 46), false);
+});
+
+test('every bonus counter is separated from its title', () => {
+  for (let m = 1; m <= 48; m++) {
+    const s = newGame(5);
+    loadMission(s, m);
+    s.contract = false;
+    const label = progressLabel(s);
+    assert.ok(!label || label.startsWith(' '), 'site ' + m + ' shows "' + label + '"');
+  }
+});
