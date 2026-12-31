@@ -62,6 +62,7 @@ export function contractStatus(s: State) {
     if (s.wipes || s.phase === 'lost') return 'MISSED';
     return s.phase === 'won' && (!s.job||!intermediate(s.job.key,s.mission,s.job.party)) ? 'DONE' : 'ON TRACK';
   }
+  if ((s.mission === 43 || s.mission === 44) && s.feats & RAIL_DAMAGE) return 'MISSED';
   return s.contract ? 'DONE' : 'BONUS';
 }
 // Slots 0–3 identify current crew. Effects survive the person who triggered them,
@@ -111,6 +112,16 @@ export function markLoadSupports(s: State, owner: number, cells: readonly number
 export function clearPendingCuts(s: State) {
   if (loadContract(s)) for (const o of s.props) if (o.cutBy !== undefined) delete o.cutBy;
 }
+// Losing an original fixture is permanent for this run, even if a collapse
+// fills the same cell or a retry reconstructs the entire level.
+export const RAIL_DAMAGE = 1 << 12;
+export function markRailDamage(s: State, x: number, y: number) {
+  if ((s.mission === 43 && y === 20 && (x === 41 || x === 86)) ||
+      (s.mission === 44 && y >= 18 && y <= 23 && (x === 18 || x === 62))) {
+    s.feats |= RAIL_DAMAGE;
+  }
+}
+
 export function markCut(s: State, x: number, y: number, owner: number) {
   if (!campaignRules(s)) return;
   if (loadContract(s)) {
@@ -190,11 +201,10 @@ export function evaluateContract(s: State) {
   const spec = contractFor(s.mission);
   switch (spec.rule) {
     case 'rail':{
-      const keeps=(x:number,y:number)=>!!s.t[s.W*y+x];
       if(s.mission===46&&s.goalDone&&s.time<=3600&&s.players.filter(p=>p.on).every(p=>p.alive&&Math.abs(p.x-1464)<85))s.feats|=1024;
       s.contract=s.mission===42||s.mission===46?!!(s.feats&1024):
-        s.mission===43?keeps(41,20)&&keeps(86,20):
-        s.mission===44?!!(s.feats&1024)&&keeps(18,22)&&keeps(62,22):
+        s.mission===43?!(s.feats & RAIL_DAMAGE):
+        s.mission===44?!!(s.feats&1024)&&!(s.feats & RAIL_DAMAGE):
         s.mission===45?s.saved>=3&&!s.wipes:
         s.props.some(o=>o.k==='ticket'&&o.hp>0);
       break

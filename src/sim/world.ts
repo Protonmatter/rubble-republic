@@ -1,5 +1,5 @@
 import { MOD } from '../content/break.ts';
-import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports } from '../content/contracts.ts';
+import { clearPendingCuts, crewCause, markCut, markDrop, markLoadSupports, markRailDamage } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // Terrain queries, body movement, destruction, structural collapse, fire and explosions.
 import { TS, EPS, rnd, len, clamp, icos, isin, sign } from './math.ts';
@@ -99,6 +99,7 @@ export function destroyTile(s: State, tx: number, ty: number, owner = -1): void 
   const i = ty * s.W + tx, k = s.t[i], m = MATS[k];
   if (!k || m.hp >= 255) return;
   markCut(s, tx, ty, owner);
+  markRailDamage(s, tx, ty);
   // Only Derby's destructible towers score. Tool-built concrete, grates and
   // planks remain ineligible even if they collapse and land somewhere else.
   if (s.job?.party === 'derby' && s.timer < 3600 && s.players[owner]?.on &&
@@ -358,6 +359,7 @@ function detach(s: State, idx: number[], owner: number, tip = 0, px = 0, py = 0,
   idx.sort((a, b) => a - b);
   for (const i of idx) {
     const x = i % s.W, y = (i - x) / s.W;
+    markRailDamage(s, x, y);
     cells.push(x, y, s.t[i], s.hp[i]);
     s.t[i] = 0; s.hp[i] = 0;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);

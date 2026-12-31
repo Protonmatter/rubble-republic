@@ -48,6 +48,19 @@ const killBox = (s: State, x0: number, y0: number, x1: number, y1: number, type:
   } }
 };
 
+// A checkpoint rebuilds the carriages at their origins. Restore the chosen
+// destination and speed without simulating another switch throw.
+export function routeFreight(s: State, route: number, switching: boolean): void {
+  for (const car of s.plats) if (car.k === 'rail') {
+    car.by = (route === 1 ? 14 : 21) * TS;
+    car.spd = 1.75;
+    if (switching) {
+      car.dir = -car.dir;
+      car.wait = 0;
+    }
+  }
+}
+
 export function stepProps(s: State): void {
   const fast = (p: Player) => (p.perk === 'fastplant' ? 2 : 1);
   // Something breakable that is hit after its turn stays one more tick, so that it still counts or blows up.
@@ -100,10 +113,11 @@ export function stepProps(s: State): void {
         const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
         if (o.hp <= 0) { s.done++; if(s.mission===29&&s.done===s.need)s.cutTick=s.tick; if(s.mission===35)s.chP+=64;
           if(s.mission>=41){
-            for(const car of s.plats)if(car.k==='rail'){
-              car.dir=car.dir===1?-1:1;car.by=o.y<24*16?14*16:21*16;car.spd=1.75;car.wait=0
+            if (s.mission === 46 && s.done === 1) {
+              s.route = o.s === 'high' ? 1 : 2;
+              drop(s, s.route === 1 ? 'seam' : 'foam', o.x, o.y - 18);
             }
-            if(s.mission===46&&s.done===1){s.route=o.y<24*16?1:2;drop(s,s.route===1?'seam':'foam',o.x,o.y-18)}
+            routeFreight(s, s.route || 2, true);
             emit(s,'whistle',o.x,o.y);break
           }
           const role=MACHINES[s.mission];emit(s,'get',o.x,o.y-30,{s:role?.[1]??'TARGET DOWN'});emit(s,role?.[2]??'clang',o.x,o.y-10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
@@ -260,11 +274,18 @@ function cart(s: State, o: Prop): void {
   if (o.x >= o.n && !s.goalDone) { s.done = s.need; emit(s, 'planted', o.x, o.y - 10); }
 }
 
+export function voteDestination(s: State, destination: number, x: number, y: number): void {
+  if (destination === s.vote) return;
+  s.vote = destination;
+  s.voteT = 1;
+  emit(s, 'vote', x, y, { n: destination });
+}
+
 function hubProp(s: State, o: Prop): void {
   for (const p of s.players) {
     if (!near(p, o, 15) || !(p.prev & B.U) || p.work > 0) { continue; }
     p.work = 18;
-    if (o.k === 'portal') { if (o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n)) { s.vote = o.n; s.voteT = Math.max(s.voteT, 1); emit(s, 'vote', o.x, o.y, { n: o.n }); } else emit(s, 'nope', o.x, o.y - 30); }
+    if (o.k === 'portal') { if (o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n)) { voteDestination(s, o.n, o.x, o.y); } else emit(s, 'nope', o.x, o.y - 30); }
     else if (o.k === 'stand') { if (heroesFor(s.cleared).includes(o.s)) { p.start = o.s; setHero(p, o.s); emit(s, 'swap', p.x, p.y - 8, { slot: p.slot, h: o.s }); } else emit(s, 'nope', o.x, o.y - 30); }
     else if (o.k === 'perk') { const l = perksFor(s.cleared); p.perk = l[(l.indexOf(p.perk) + 1) % l.length]; emit(s, 'get', o.x, o.y - 34, { s: p.perk }); }
     else if (o.k === 'hat') { const l = hatsFor(s.cleared); p.hat = l[(l.indexOf(p.hat) + 1) % l.length]; emit(s, 'get', o.x, o.y - 34, { s: 'HAT' }); }

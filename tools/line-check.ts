@@ -101,9 +101,22 @@ try {
     await guest.evaluate('JSON.parse(localStorage.getItem("rubble-republic.save")).cleared'),
     [],
   );
+  // Keep the roster open during a dedicated relay handoff. The former guest
+  // must be able to launch and share immediately, with their existing ballot.
+  await host.evaluate(() => __rr.sess.command({ c: 'go', m: 0 }));
+  await guest.waitForFunction(() => __rr.s.phase === 'hub');
+  await guest.keyboard.press('Escape');
+  await click(guest, 'go', 'lobby');
+  await guest.waitForSelector('#vote-kit');
+  assert.equal(await guest.locator('[data-a="dispatch"]').count(), 0);
+  await host.close();
+  await guest.waitForFunction(() => __rr.sess.host === 1 && document.querySelector('#crew-status')?.textContent?.includes('P2 HOST'));
+  for (const action of ['dispatch', 'propose'])
+    assert.ok(await guest.locator('[data-a="' + action + '"]').isVisible(), 'new host needs ' + action);
+  assert.equal(await guest.inputValue('#vote-site'), '42');
   assert.deepEqual(errors, []);
   console.log(
-    'All railway launches, jobs, rehearsal, invitation, promotion and a mixed-profile NG+ crew passed.',
+    'All railway launches, jobs, rehearsal, invitation, promotion, host transfer and a mixed-profile NG+ crew passed.',
   );
 } finally {
   await browser.close();
