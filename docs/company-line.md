@@ -21,6 +21,15 @@ This draft adds sites 41–48 to the campaign. It starts from the post-Docklands
 - Workshop maps use version 1, 28 × 12 cells, a 2 KiB file limit, up to 24 enemies and 48 objects. K marks the checkpoint and V a required rescue. V and T cannot be mixed. The room receives the validated grid. Named slots and test results remain local to the author.
 - A dedicated relay can transfer leadership. A desktop-hosted room closes with its relay. The 30-second reconnect window retries an open seat without reserving one. A player who takes a free seat starts fresh.
 
+### Layout of sites 41–48
+
+The ground is ballast over clay over a brick vault, and all of it can be dug. Service rooms sit under the track. Each room has one hatch with a ladder, and holds staff, supplies or a worker to free. Above ground there are station houses, scaffolds, chimneys, cranes and freight stacks. Sites 41, 42, 43, 45 and 46 have a new last stretch, so 42 and 43 no longer end after about 15 to 20 seconds.
+
+- Switches, live rails, bonus ladders and posts, and the signal box keep their positions. The trains on 45 and the first train on 46 run a shorter route.
+- Ground under machinery that cannot fall stays solid. So does the landing area of the span on 42.
+- On 44 and 48 only the top layer can be dug. In trials, deeper pits trapped bots after the fight. The crane masts stand at the arena edges, and the barrels on 48 stay away from the Baron, because closer ones cut the fight by more than half.
+- Per 40-tile screen, sites 41–48 went from 11 to 53 destructible built tiles above ground and from 1.1 to 5.0 enemies.
+
 ### Balance and validation
 
 Each case uses the real simulation with three reserves, up to four attempts and 300 seconds per attempt. The matrix uses solo and paired bots at seeds 11, 37, 73, 101 and 193. An attempt may contain team wipes and restarts. The last column counts only cases won on attempt one with zero wipes.
@@ -28,9 +37,9 @@ Each case uses the real simulation with three reserves, up to four attempts and 
 | Mode | Sites | Cleared within budget | First attempt | First attempt without a wipe |
 | --- | --- | ---: | ---: | ---: |
 | Normal | 1–40 | 400/400 | 391 | 239 |
-| Normal | 41–48 | 80/80 | 80 | 73 |
+| Normal | 41–48 | 80/80 | 80 | 76 |
 | NG+ | 1–40 | 400/400 | 385 | 223 |
-| NG+ | 41–48 | 80/80 | 80 | 67 |
+| NG+ | 41–48 | 80/80 | 80 | 69 |
 
 The first run of the expanded build ran out of attempts in seven solo NG+ cases. The final solo NG+ boss respawn rule adds 60 ticks of protection, increasing to 120 extra ticks after two wipes. It leaves the initial spawn, boss health, multiplayer and the Auditor escort interval unchanged. All 60 solo boss cases passed on that build, but sites 16 and 32 stayed close to the limit and ran out of attempts after an unrelated weapon fix.
 
