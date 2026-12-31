@@ -8,10 +8,10 @@ import { RUSH } from '../src/content/operations.ts';
 test('old saves open the docks, new saves survive migration and rush keeps its finale', () => {
   const all = Array.from({ length: 40 }, (_, i) => i + 1);
   assert.equal(unlockedTo(all.slice(0, 32)), 33);
-  assert.equal(unlockedTo(all), 40);
+  assert.equal(unlockedTo(all), 41);
   assert.equal(RUSH.at(-1), 32);
   assert.equal(heroesFor(all).length, 18);
-  assert.deepEqual(readProfile({ v: 1, cleared: [...all, 41] }).cleared, all);
+  assert.deepEqual(readProfile({ v: 1, cleared: [...all, 41] }).cleared, [...all, 41]);
 });
 test('dock sites are reachable from hub with distinct foes and bosses', () => {
   const s = newGame(
@@ -19,7 +19,7 @@ test('dock sites are reachable from hub with distinct foes and bosses', () => {
     undefined,
     MISSIONS.map((m) => m.id),
   );
-  assert.equal(s.props.filter((o) => o.k === 'portal').length, 40);
+  assert.equal(s.props.filter((o) => o.k === 'portal').length, 48);
   const mob = new Set<string>();
   for (let i = 33; i <= 40; i++) {
     applyCmd(s, { c: 'go', m: i });

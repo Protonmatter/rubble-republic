@@ -147,7 +147,12 @@ export class Renderer {
       if(slots.includes(p.slot)&&p.alive&&s.job?.mode!=='weekly') belt(c,p,x,y);
     }
     for (const o of s.props) this.prop(s, o, ox, oy, f, slots);
-    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if (p.k==='cargo'){
+    for (const p of s.plats) { const [x, y] = this.at('l' + p.id, p.x, p.y); if(p.k==='rail'){
+       const l=x-ox-p.w/2,u=y-oy;c.fillStyle='#171629';c.fillRect(l,u,p.w,24);
+       c.fillStyle='#24827b';c.fillRect(l+2,u+2,p.w-4,17);
+       for(let j=6;j<p.w-8;j+=15){c.fillStyle='#ffd491';c.fillRect(l+j,u+5,10,7);c.fillStyle='#542f38';c.fillRect(l+j,u+20,10,6)}
+       c.fillStyle='#ffbb48';c.fillRect(l,u,p.w,2);text(c,p.dir===1?'>>':'<<',l+45,u+12,'#fff5b2')
+    }else if (p.k==='cargo'){
       const left=Math.round(x-ox-p.w/2),top=Math.round(y-oy);
       c.fillStyle='#321f30';c.fillRect(left-1,top-1,p.w+2,27);
       c.fillStyle='#b6403e';c.fillRect(left,top,p.w,23);
@@ -363,7 +368,7 @@ export class Renderer {
     const hum = HUMAN.has(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
     if (e.burst > 0 || (e.k === 'sniper' && e.st > 0) || (e.k === 'bomber' && e.st > 0 && (f >> 2) % 2)) fr = 5; else if (Math.abs(e.vx) > 0.15 || e.k === 'drone' || e.k === 'crawler' || e.k === 'nest') fr = 1 + ((s.tick >> (Math.abs(e.vx) > 1.4 ? 2 : 3)) & 3);
     const loose = hum && (e.toss > 0 || !!e.held), out = hum && !loose && e.stun > 14 && e.ground, wildly = hum && e.fear > 0; if (loose || wildly) fr = 6 + ((s.tick >> 2) & 1); else if (out) fr = 6;
-    const n = `e/${e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
+    const n = `e/${e.k==='pointsman'?'watchman':e.k==='patcher'?'welder':e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
     const scale=enemyScale(s.job?.flags,d.boss);
     if(scale!==1){c.save();c.translate(X,Y);c.scale(scale,scale);c.translate(-X,-Y);}
     if (e.cloak) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);
@@ -425,6 +430,15 @@ export class Renderer {
         if(o.k==='pocket'){c.strokeStyle='#86f6de';c.beginPath();c.arc(X,Y,110,0,7);c.stroke()}
         if(o.k==='decoy')sprTint(c,'h/whisper/0','#62fff1',X-16,Y-32,false,.65);
         text(c,o.k.toUpperCase()+' '+Math.ceil(o.t/60),X,Y-14,'#ffdfa0',1,.5);break}
+      case 'lever':case 'box':case 'ticket':case 'live':case 'leak':case 'coupler':{
+        const rail=o.k==='live',hot=rail&&o.on&&s.time%105<33;
+        c.fillStyle='#161828';c.fillRect(X-13,Y-(rail?6:25),26,rail?6:25);
+        c.fillStyle=hot?'#ff593f':o.k==='coupler'?'#ffc850':o.k==='leak'?'#54dfff':'#399489';
+        c.fillRect(X-11,Y-(rail?4:23),22,rail?4:19);
+        if(o.k==='lever'){c.fillStyle='#ffcc57';c.fillRect(X-2,Y-34,5,22)}
+        const label=rail?(o.on?hot?'! LIVE !':'PULSE':'SAFE'):o.k==='lever'?'UP':o.k==='ticket'?'SAVE':o.k.toUpperCase();
+        text(c,label,X,Y-(rail?20:44),hot?'#ff814a':'#fff198',1,.5);break
+      }
       case 'counterweight': if(!o.on){c.fillStyle='#ffc441';c.fillRect(X-9,Y-33,18,28);text(c,'WINCH',X,Y-47,'#ffe14a',1,.5)}break;
       case 'span':if(!s.route){c.fillStyle='#ffd547';for(let i=0;i<3;i++)c.fillRect(X-7,Y-4-i*5,14,2);text(c,'CUT >',X,Y-30,'#ffe14a',1,.5)}break;
       case 'brace':c.strokeStyle='#6edfd1';c.strokeRect(X-9,Y-9,18,18);text(c,'HOLD '+Math.ceil(o.t/60),X,Y-22,'#81ffdc',1,.5);break;
@@ -445,7 +459,7 @@ export class Renderer {
       case 'train': if (o.on) spr(c, 'o/train/0', X - 120, Y - 46, o.vx < 0); break;
       case 'dome': c.globalAlpha = 0.22; c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(X, Y - 8, 40, 0, 6.283); c.fill(); c.globalAlpha = o.t < 60 && (f >> 2) % 2 ? 0.3 : 0.9; c.strokeStyle = '#d8ffe0'; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; break;
       case 'mechsuit': put('o/mechsuit/4'); text(c, this.labels(slots[0]??0).up, X, Y - 50, '#ff9d2e', 1, 0.5); break;
-      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - ${this.labels(p.slot).up} to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27, 33].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
+      case 'portal': { const open = o.n <= unlockedTo(s.cleared) || s.cleared.includes(o.n), done = s.cleared.includes(o.n); put(`o/portal/${done ? 2 : open ? 1 : 0}`); text(c, String(o.n), X, Y - 40, '#17111f', 1, 0.5, ''); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) this.bubble(open ? `${o.n}. ${META[o.n].name} - ${this.labels(p.slot).up} to go` : 'Locked. Clear the one before.', X, Y - 48); if (o.n === 1 || [7, 12, 17, 22, 27, 33, 41].includes(o.n)) text(c, REGIONS[META[o.n].region].name, X + 70, Y - 214, '#ffd08a', 1, 0.5); break; }
       case 'stand': { const own = heroesFor(s.cleared).includes(o.s); put(`o/stand/${own ? 1 : 0}`); if (own) spr(c, `h/${o.s}/${(s.tick >> 5) & 1}`, X - 16, Y - 38); else sprTint(c, `h/${o.s}/0`, '#17111f', X - 16, Y - 38, false, 0.9); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15 && Math.abs(q.y - o.y) < 20); if (p) { const h = HERO[o.s]; this.bubble(own ? `${h.name}: ${h.specName}. ${h.pasDesc}. ${this.labels(p.slot).up} to pick` : '??? Clear missions to recruit', X, Y - 44); } break; }
       case 'perk': case 'hat': { put(`o/${o.k}/0`); const p = s.players.find((q) => slots.includes(q.slot) && q.on && q.alive && Math.abs(q.x - o.x) < 15); if (p) this.bubble(o.k === 'perk' ? this.labels(p.slot).up+' change perk' : this.labels(p.slot).up+' change hat', X, Y - 46); break; }
     }

@@ -58,8 +58,9 @@ export function printArt(c:Ctx,id:string,x:number,y:number,w:number,h=w) {
   const landscape=id.startsWith('region/');
   const tile=landscape?Number(id.slice(7)):i;
   if(tile===undefined) return false;
-  const cols=landscape?1:3, rows=landscape?4:2;
-  const source=prints.get((landscape?'land':'sheet')+Math.floor(tile/(cols*rows)));
+  const rail=!landscape&&tile>=30;
+  const cols=landscape?1:rail?2:3, rows=landscape?4:rail?1:2;
+  const source=prints.get(rail?'sheet5':(landscape?'land':'sheet')+Math.floor(tile/(cols*rows)));
   if(!source) return false;
   const sw=source.width/cols, sh=source.height/rows;
   const sx=(tile%cols)*sw+4, sy=(Math.floor(tile/cols)%rows)*sh+4;

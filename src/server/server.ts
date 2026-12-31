@@ -1,3 +1,4 @@
+import {SITE_COUNT} from '../content/sites.ts';
 import { PARTIES } from '../content/break.ts';
 // Lobby and relay server. Never runs the game. One process, one port: static client, /healthz and WebSocket.
 import { createServer, type Server } from 'node:http';
@@ -92,7 +93,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
       case 'ballot': {
         if(!r||p.slot>=4||!p.playing||!m.pick)return;
         const {m:id,diff,hero,ready}=m.pick;
-        if(!Number.isInteger(id)||id<1||id>40||![0,1,2].includes(diff))return;
+        if(!Number.isInteger(id)||id<1||id>SITE_COUNT||![0,1,2].includes(diff))return;
         p.pick={m:id,diff,hero:clean(hero,14),ready:ready===true};lobby(r);return;
       }
       case 'remove': {
@@ -127,7 +128,7 @@ export function startServer(o: ServerOptions = {}): Promise<{ port: number; clos
         if (!r || p.slot !== r.host || !p.playing) return;
         const c = m.cmd;
         if(c?.c==='party'&&PARTIES.includes(c.id))return cmd(r,Math.max(r.max+8,...r.last)+1,{c:'party',id:c.id});
-        if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(40, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
+        if (c?.c === 'go') return cmd(r, r.max + 8, { c: 'go', m: Math.max(0, Math.min(SITE_COUNT, Number(c.m) | 0)) }); if (c?.c === 'retry') return cmd(r, r.max + 8, { c: 'retry' }); return;
       }
       case 'chat': { const t = clean(m.m, 80); if (r && t) all(r, { t: 'chat', slot: p.slot, m: t }); return; }
       case 'info': if (r && p.slot === r.host) r.m = Number(m.m) | 0; return;

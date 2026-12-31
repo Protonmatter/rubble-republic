@@ -7,6 +7,12 @@ export interface EnemyDef {
   fear?: number; light?: boolean; attacks?: string[][]; move?: string; intro?: string;
 }
 export const ENEMIES: Record<string, EnemyDef> = {
+  pointsman:{name:'Switch operator',hp:5,w:12,h:17,ai:'sniper',spd:0,shot:'epellet',rate:165,range:126,react:54,score:32},
+  patcher:{name:'Maintenance unit',hp:6,w:12,h:17,ai:'medic',spd:1,range:166,react:25,score:38},
+  turnstile:{name:'THE TURNSTILE',hp:176,w:65,h:62,ai:'boss',spd:.75,boss:true,mech:true,score:1800,contact:true,move:'ground',
+    attacks:[['sweep','volley'],['sweep','charge','sweep','stomp']],intro:'Jump low beams / pull the lever'},
+  baron:{name:'THE RAIL BARON',hp:230,w:94,h:58,ai:'boss',spd:.85,boss:true,mech:true,score:2900,contact:true,move:'ground',
+    attacks:[['volley','charge'],['charge','steam','rockets'],['steam','charge','stomp','volley']],intro:'Break the gold couplers'},
   rigger:{name:'Union Buster',hp:4,w:11,h:16,ai:'thrower',spd:.65,shot:'egrenade',rate:138,range:185,react:44,light:true,score:26},
   watchman:{name:'Gantry Watch',hp:3,w:10,h:17,ai:'sniper',spd:0,shot:'esniper',rate:172,range:310,react:60,light:true,score:32},
   skimmer:{name:'Skimmer',hp:3,w:11,h:16,ai:'fly',spd:1.3,fly:true,shot:'epellet',rate:110,burst:2,range:180,react:38,score:32},

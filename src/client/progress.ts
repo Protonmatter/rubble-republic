@@ -1,3 +1,4 @@
+import {SITE_COUNT} from '../content/sites.ts';
 import type { Finish, State } from '../sim/state.ts';
 import { contractFor } from '../content/contracts.ts';
 import { UNIFORM_CLEARS } from './field-guide.ts';
@@ -49,7 +50,7 @@ export function bookFrom(raw: unknown): Book {
       continue;
     book.runs[key] = { ...(r.high!==undefined&&count(r.high)?{high:r.high}:{}), best: r.best, rescued: r.rescued, medal: r.medal, contract: r.contract === true };
   }
-  for (let m = 1; m <= 40; m++) {
+  for (let m = 1; m <= SITE_COUNT; m++) {
     const { id, revised } = contractFor(m);
     if (revised && data?.stamps?.[id] === true) book.stamps[id] = true;
   }
@@ -63,7 +64,7 @@ export function workers(book: Book): number {
   const top = new Map<number, number>();
   for (const [key, line] of Object.entries(book.runs)) {
     const id = Number(key.split('/')[0]);
-    if (id >= 1 && id <= 40) top.set(id, Math.max(top.get(id) ?? 0, line.rescued));
+    if (id >= 1 && id <= SITE_COUNT) top.set(id, Math.max(top.get(id) ?? 0, line.rescued));
   }
   return [...top.values()].reduce((a, b) => a + b, 0);
 }

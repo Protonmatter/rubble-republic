@@ -1,3 +1,4 @@
+import {SITE_COUNT} from "../src/content/sites.ts";
 // node tools/balance-report.ts reports/*.jsonl
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -55,5 +56,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ),
   );
   console.log(JSON.stringify(result, null, 2));
-  if (result.incomplete.length || result.exhausted.length || result.cases !== 400) process.exitCode = 1;
+  if (result.incomplete.length || result.exhausted.length || result.cases !== SITE_COUNT * 10) process.exitCode = 1;
 }

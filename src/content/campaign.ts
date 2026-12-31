@@ -35,6 +35,8 @@ const SET_PIECES = [
   'Three moving freight lines','Reversing magnets and pipe racks','Release valves on a flooded quay',
   'Twin cranes carrying stone and TNT','Laser gates wired to the relays','A drill and three packed seams',
   'Conveyors on a sinking freighter','Two moving decks and a final flood',
+  'Freight points and ticket booth','A suspended bus span','Two isolated power feeds','A brake drum and two trip levers',
+  'Three moving carriages','Two linked routing switches','An advancing demolition rig','Armored couplers and the last train',
 ];
 export const setPiece = (id: number): string => SET_PIECES[id - 1];
 /** Column of the last ladder in mission 32. The level, the arrow and the marker all use it. */
@@ -52,6 +54,7 @@ export const REGIONS = [
   { name: 'THE COMPOST', biome: 'bio' as Biome, sub: 'Research. Development. Mould.' },
   { name: 'MONOLITH TOWER', biome: 'hq' as Biome, sub: 'Visitor parking: 900 credits an hour' },
   {name:'THE DOCKLANDS',biome:'city' as Biome,sub:'All debts payable on delivery'},
+  {name:'THE COMPANY LINE',biome:'city' as Biome,sub:'Last train for Home Turf'},
 ];
 const M = (id: number, region: number, name: string, brief: string, novelty: string, reward: string, music = ''): MissionMeta =>
   ({ id, region, name, brief, novelty, reward, biome: REGIONS[region].biome, music: music || REGIONS[region].biome });
@@ -96,6 +99,14 @@ export const MISSIONS: MissionMeta[] = [
   M(38,6,'Deep Trouble','Drill through to the spire.','A buried freight tunnel','hero:etta','dock'),
   M(39,6,'Abandon Ship','Outrun the sinking stern.','A disintegrating deck','hat:7','dock'),
   M(40,6,'Liquid Assets','Sink the floating fortress.','Boss · The Foreclosure','hat:8','final'),
+  M(41,7,'Punch In','Shoot the switch to divert freight.','A split railway','print:Signal lamp'),
+  M(42,7,'The Last Support','Cut the span or winch the weight.','A controlled collapse','print:Bridge plans'),
+  M(43,7,'Live Wires','Isolate both feeds and cross the rails.','Electrified sleepers','print:Line tester'),
+  M(44,7,'The Turnstile','Stop the inspection machine.','Boss · Sweep and brake','print:Brass token','boss'),
+  M(45,7,'Quiet Car','Rescue all three night workers.','A moving rescue','print:Night pass'),
+  M(46,7,'Change Here','Switch both lines to release freight.','A two-level interchange','print:Timetable'),
+  M(47,7,'End of the Line','Restore three track links before the rig arrives.','A live demolition train','print:Rail spike'),
+  M(48,7,'The Rail Baron','Break off the cars and wreck the engine.','Boss · The Rail Baron','print:Last ticket','final'),
 ];
 export const META: Record<number, MissionMeta> = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 
@@ -109,6 +120,6 @@ export const hatsFor = (c: number[]): number[] => [0, ...got(c, 'hat').map(Numbe
 export const unlockedTo = (c: number[]): number => { let n = 1; while (n < MISSIONS.length && c.includes(n)) n++; return n; };
 export const REWARD_TEXT = (r: string, heroName: (id: string) => string, weapon: (id: string) => string, power: (id: string) => string): string => {
   const [k, v] = r.split(':');
-  return k === 'hero' ? `NEW HERO: ${heroName(v)}` : k === 'weapon' ? `CRATE WEAPON: ${weapon(v)}` : k === 'power' ? `POWER-UP: ${power(v)}`
+  return k==='print'?'SOUVENIR / '+v:k === 'hero' ? `NEW HERO: ${heroName(v)}` : k === 'weapon' ? `CRATE WEAPON: ${weapon(v)}` : k === 'power' ? `POWER-UP: ${power(v)}`
     : k === 'perk' ? `PERK: ${PERKS[v].name}` : `HAT: ${HATS[Number(v)]}`;
 };

@@ -1,3 +1,4 @@
+import {nextSite,siteValid} from '../content/sites.ts';
 import {stepGear} from '../sim/specialists.ts';
 import {stepSpan,drill} from '../content/drills.ts';
 import { remix,party,type Party } from '../content/break.ts';
@@ -148,7 +149,7 @@ export function applyCmd(s: State, c: Cmd): void {
     s.rules=s.homeRules={...s.rules,diff:c.diff,lives:[5,3,0][c.diff]};
     launch(s,c.m);
   }
-  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && c.m >= 1 && c.m <= 40 && c.m <= unlockedTo(s.cleared) + (s.cleared.includes(c.m) ? 40 : 0)) launch(s, c.m); }
+  else if (c.c === 'go') { if (c.m === 0) loadMission(s, 0); else if (!s.job && siteValid(c.m)&&(c.m<=unlockedTo(s.cleared)||s.cleared.includes(c.m))) launch(s, c.m); }
   else if(c.c==='retry'&&s.job?.mode==='practice')startJob(s,s.job);
   else if (c.c === 'retry' && s.mission > 0 && s.phase !== 'cut' && s.phase !== 'won') restart(s);
 }
@@ -167,10 +168,11 @@ function restart(s: State): void {
   const remaining = new Map(props.map(o => [o.id, o]));
   s.props = s.props.filter(o => {
     const old = remaining.get(o.id);
+    if(o.k==='target'&&!old&&s.mission>=41)for(const car of s.plats)car.spd=1.75;
     if (o.k === 'gate' && !old) openGate(s, o);
     if (o.k === 'spire' && old?.on) o.on = true;
     if (o.k === 'cart' && old) { o.x = old.x; o.y = old.y; }
-    return !!old || !['cap','key','gate','target','booth'].includes(o.k);
+    return !!old || !['cap','key','gate','target','booth','coupler','ticket'].includes(o.k);
   });
   if (s.goal === 'nests') s.ents = s.ents.filter(e => e.k !== 'nest' || ents.some(old => old.id === e.id && old.hp > 0));
   if (s.goal === 'hunt') s.ents = s.ents.filter(e => !e.mark || ents.some(old => old.id === e.id && old.hp > 0));
@@ -265,6 +267,7 @@ const SMASHABLE = new Set(['barrel', 'gas', 'crate', 'tank', 'roller', 'target',
 function stepPlats(s: State): void {
   for (const p of s.plats) {
     p.vx = p.vy = 0;
+    if(p.k==='rail'&&p.wait===5)emit(s,'whistle',p.x,p.y);
     if (p.k === 'rise') {
       // Rises while someone is aboard. An empty lift returns to its start.
       const aboard = s.players.some((q) => q.on && q.alive && Math.abs(q.x - p.x) < p.w / 2 && q.y <= p.y + 6 && p.y - q.y < 90);
@@ -294,6 +297,7 @@ function stepGoal(s: State): void {
   }
   stepChaser(s);
   if (!s.goalDone) {
+    if(s.goal==='span'&&s.route)s.done=1;
     if (s.goal === 'boss') { if (!s.ents.some((e) => ENEMIES[e.k].boss && e.hp > 0)) s.done = s.need; }
     else if (s.goal === 'nests') s.done = s.need - s.ents.filter((e) => e.k === 'nest').length;
     else if (s.goal === 'hunt') s.done = s.need - s.ents.filter((e) => e.mark && e.hp > 0).length;
@@ -358,7 +362,7 @@ function stepWon(s: State, pressed: number): void {
   const go = pressed & (B.JUMP | B.FIRE), hub = pressed & (B.MELEE | B.SPEC);
   if (!go && !hub && s.pt < 1500) return;
   if (s.job) {
-    if(s.job.mode==='plus'&&!hub&&s.mission<40)return startJob(s,remix(s.mission+1,s.job.flags??0,true));
+    if(s.job.mode==='plus'&&!hub&&nextSite(s.mission))return startJob(s,remix(nextSite(s.mission),s.job.flags??0,true));
     const nextBoss=RUSH[RUSH.indexOf(s.mission)+1];
     if (hub || s.job.mode!=='rush' || !nextBoss) return loadMission(s,0);
     const total=statsOf(s);
@@ -367,7 +371,7 @@ function stepWon(s: State, pressed: number): void {
     Object.assign(s,total);
     return;
   }
-  const next = hub || s.mission >= 40 ? 0 : s.mission + 1;
+  const next = hub ? 0 : nextSite(s.mission);
   if (SCENES[`post${s.mission}`]) startCut(s, `post${s.mission}`, next); else launch(s, next);
 }
 

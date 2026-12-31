@@ -1,8 +1,9 @@
+import {SITE_COUNT} from '../content/sites.ts';
 import type { State, Prop } from '../sim/state.ts';
 import { TS } from '../sim/math.ts';
 
 type Rule =
-  'event' | 'all' | 'rubble' | 'clean' | 'drop' | 'scaffold' | 'wave' | 'cables' | 'chimney' | 'sacs' | 'orbit';
+  'rail' | 'event' | 'all' | 'rubble' | 'clean' | 'drop' | 'scaffold' | 'wave' | 'cables' | 'chimney' | 'sacs' | 'orbit';
 interface Contract {
   id: string;
   title: string;
@@ -11,6 +12,14 @@ interface Contract {
   revised: boolean;
 }
 const authored: Partial<Record<number, [Rule, string, number?]>> = {
+  41:['rail','Keep the ticket booth standing'],
+  42:['rail','Save the signal operator before releasing the span'],
+  43:['rail','Keep emergency lighting intact'],
+  44:['rail','Stop a sweep and keep both ladders'],
+  45:['rail','Bring the whole shift home without a wipe'],
+  46:['rail','Regroup at the signal box in 60 seconds'],
+  47:['rail','Protect the workshop carriage'],
+  48:['rail','Preserve the passenger carriage'],
   33:['all','Collect the three stevedores'],
   34:['rubble','Scrap 35 tiles',35],
   35:['all','Rescue the valve crew'],
@@ -35,7 +44,7 @@ const recurring: [Rule, string, number][] = [
   ['clean', 'Finish without retrying', 1],
   ['drop', 'Drop 12 tiles together', 12],
 ];
-const contracts = Array.from({ length: 41 }, (_, id): Contract => {
+const contracts = Array.from({ length: SITE_COUNT+1 }, (_, id): Contract => {
   const [rule, title, target = 1] = authored[id] ?? recurring[id % 3];
   const revised = id > 4 && !!authored[id];
   return { id: 'm' + id + '-' + rule + '-1', title, rule, target, revised };
@@ -176,6 +185,16 @@ export function evaluateContract(s: State) {
   if (mode === 'dock') return;
   const spec = contractFor(s.mission);
   switch (spec.rule) {
+    case 'rail':{
+      const keeps=(x:number,y:number)=>!!s.t[s.W*y+x];
+      if(s.mission===46&&s.goalDone&&s.time<=3600&&s.players.filter(p=>p.on).every(p=>p.alive&&Math.abs(p.x-1464)<85))s.feats|=1024;
+      s.contract=s.mission===42||s.mission===46?!!(s.feats&1024):
+        s.mission===43?keeps(41,20)&&keeps(86,20):
+        s.mission===44?!!(s.feats&1024)&&keeps(18,22)&&keeps(62,22):
+        s.mission===45?s.saved>=3&&!s.wipes:
+        s.props.some(o=>o.k==='ticket'&&o.hp>0);
+      break
+    }
     case 'all':
       s.contract = !s.props.some((o) => o.k === 'cap');
       break;
@@ -198,6 +217,16 @@ export function progressLabel(s: State): string {
   const spec = contractFor(s.mission);
   let count = 0;
   switch (spec.rule) {
+    case 'rail':{
+      const keeps=(x:number,y:number)=>!!s.t[s.W*y+x];
+      if(s.mission===46&&s.goalDone&&s.time<=3600&&s.players.filter(p=>p.on).every(p=>p.alive&&Math.abs(p.x-1464)<85))s.feats|=1024;
+      s.contract=s.mission===42||s.mission===46?!!(s.feats&1024):
+        s.mission===43?keeps(41,20)&&keeps(86,20):
+        s.mission===44?!!(s.feats&1024)&&keeps(18,22)&&keeps(62,22):
+        s.mission===45?s.saved>=3&&!s.wipes:
+        s.props.some(o=>o.k==='ticket'&&o.hp>0);
+      break
+    }
     case 'cables':
     case 'sacs':
       for (let bits = s.feats; bits; bits &= bits - 1) count++;

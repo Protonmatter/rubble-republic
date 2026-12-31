@@ -11,7 +11,7 @@ const ADDS: Record<string, string[]> = {
   harbor:['rigger','scrapper'], dread:['skimmer','diver'],
   crusher: ['guard', 'hound'], rainmaker: ['jet'], auditor: ['burrow'], frostbite: ['skier'], mother: ['mite', 'crawler', 'mite'], slate: ['enforcer', 'consultant'], monolith: ['drone', 'exo'], hrone: ['shield'], hrtwo: ['drone'],
 };
-const TIME: Record<string, number> = { volley: 60, rockets: 80, lob: 60, charge: 80, stomp: 90, adds: 30, laser: 130, bombs: 120, spiral: 110, burrow: 260, snow: 80, acid: 80 };
+const TIME: Record<string, number> = { sweep:100,steam:80,volley: 60, rockets: 80, lob: 60, charge: 80, stomp: 90, adds: 30, laser: 130, bombs: 120, spiral: 110, burrow: 260, snow: 80, acid: 80 };
 const REACH = 190;
 
 export const bossPhase = (e: Enemy, d: EnemyDef): number => { const n = d.attacks!.length; return clamp(Math.floor((1 - e.hp / e.max) * n), 0, n - 1); };
@@ -27,7 +27,7 @@ export function stepBoss(s: State, e: Enemy, d: EnemyDef, p: Player): void {
   if (e.burst !== ph) { e.burst = ph; e.st = 0; e.a = 0; e.t = 50; e.vx = 0; emit(s, 'phase', e.x, e.y - d.h / 2, { k: e.k, n: ph }); return; }
   const dx = p.x - e.x, dir = sign(dx) || 1, ground = d.move === 'ground', fast = 1 + ph * 0.25;
   // Keep the opening check at tick 220, then give the Auditor twice the gap between escorts.
-  const escortInterval = s.mission === 16 ? 520 : 260;
+  const escortInterval = s.mission === 16 || s.mission===48 ? 520 : 260;
   if (s.job?.mode === 'plus' && s.timer % escortInterval === 220 && s.ents.length < 18) {
     const guard = spawnEnemy(s, 'skimmer', e.x, e.y - d.h, dir);
     guard.al = 90;
@@ -39,7 +39,10 @@ export function stepBoss(s: State, e: Enemy, d: EnemyDef, p: Player): void {
   if (ground) {
     if (e.a === 0) e.vx = approach(e.vx, Math.abs(dx) > 70 ? dir * d.spd * fast : 0, 0.05); else if (act !== 'charge' && e.ground) e.vx = approach(e.vx, 0, 0.1);
     e.vy = Math.min(e.vy + 0.29 * s.mods.grav, 7);
-    if (e.x + e.vx < e.src - REACH || e.x + e.vx > e.src + REACH) e.vx = 0;
+    const reach=e.k==='baron'?156:REACH;
+    if (e.x + e.vx < e.src - reach || e.x + e.vx > e.src + reach){
+      e.vx=0;if(e.k==='baron'&&act==='charge'&&e.a===2)e.t=0
+    }
     if (gameplayTick(s) % 6 === 0 && (e.vx || e.vy > 1)) chew(s, e, d);
     const fall = e.vy, hit = moveBody(s, e, d.w, d.h);
     if (hit & HIT.DOWN && fall > 4) { emit(s, 'quake', e.x, e.y); for (const f of [-1, 1]) for (let i = 0; i < 1 + ph; i++) shoot(s, 'ewave', e.x + f * d.w * 0.4, e.y - 6, f * (3.6 + i), 0, -1); }
@@ -57,6 +60,12 @@ export function stepBoss(s: State, e: Enemy, d: EnemyDef, p: Player): void {
   const c = TIME[act] - e.t, x = e.x + e.face * d.w * 0.4, y = e.y - d.h * 0.55;
   const target = (o = 0) => aim(s, 'ebullet', x, y, p.x, p.y - 8 + o);
   switch (act) {
+    case 'sweep':
+      if(c%32===1){const lane=8+Math.floor(c/32)*20;
+        for(const f of [-1,1])shoot(s,'ebullet',e.x,e.y-lane,f*3.5,0,-1);
+        emit(s,'eshot',e.x,e.y-lane,{k:'ebullet',d:e.face})} break;
+    case 'steam':
+      if(c%20===1)for(const f of [-1,1])shoot(s,'egrenade',e.x,e.y-37,f*(1+c/30),-3,-1);break;
     case 'volley': if (c % Math.round(18 / fast) === 0) { target(-40); target(); target(40); emit(s, 'eshot', x, y, { k: 'ebullet', d: e.face }); } break;
     case 'rockets': if (c % 16 === 0) { shoot(s, 'ehoming', e.x + (rnd(s) - 0.5) * d.w, e.y - d.h, (rnd(s) - 0.5) * 3, -2.6, -1); emit(s, 'eshot', x, y, { k: 'erocket', d: e.face }); } break;
     case 'lob': if (c % 14 === 0) { aim(s, 'egrenade', x, y, p.x + (rnd(s) - 0.5) * 90, p.y - 10); emit(s, 'eshot', x, y, { k: 'egrenade', d: e.face }); } break;

@@ -1,3 +1,4 @@
+import {T} from './tiles.ts';
 import { MOD } from '../content/break.ts';
 import { gameplayTick } from './state.ts';
 // Enemy perception and behaviour. Data lives in content/enemies.ts.
@@ -66,6 +67,21 @@ export function stepEnemies(s: State): void {
     const wake = d.boss ? s.bossOn : !!p && Math.abs(p.x - e.x) < 440 && Math.abs(p.y - e.y) < 300;
     if (!wake && (e.ground || d.fly || d.ai === 'nest')) continue;
     if (slow) continue;
+    if(e.k==='pointsman'||e.k==='patcher'){
+      const phase=s.time%240;
+      if(phase===160)emit(s,'get',e.x,e.y-22,{s:e.k==='patcher'?'WELD':'SWITCH'});
+      if(phase===215&&!e.stun&&!e.froz){
+        if(e.k==='pointsman'){
+          for(const v of s.plats)if(v.k==='rail'){v.dir=-v.dir;v.wait=0}
+          emit(s,'whistle',e.x,e.y)
+        }else if(!e.b){
+          const x=Math.floor(e.x/16)+e.face*2,y=Math.floor((e.y-2)/16),n=y*s.W+x;
+          if(x>1&&x<s.W-2&&!s.t[n]&&Math.abs(x*16-s.ex)>64&&!s.props.some(o=>Math.abs(o.x-x*16)<31)&&!s.players.some(q=>q.on&&Math.abs(q.x-x*16)<32)){
+            s.t[n]=T.CONCRETE;s.hp[n]=5;e.b=1;emit(s,'clang',x*16,y*16)
+          }
+        }
+      }
+    }
     if (e.burn > 0) { if (d.fear && e.fear < 6) { if (!e.fear) emit(s, 'panic', e.x, e.y - 20, { k: e.k }); e.fear = 24; e.run = e.run || -e.face; } e.burn--; if (e.burn % 26 === 0) { e.hp -= d.boss ? 0 : 1; emit(s, 'singe', e.x, e.y - 8); if (e.hp <= 0) { killEnemy(s, e, 'fire', -1, 0); continue; } } }
     for (const f of s.fires) if (!d.boss && Math.abs(f.x * TS + 8 - e.x) < 12 && Math.abs(f.y * TS + 12 - e.y) < 12) { if (d.res?.fire !== 0 && !d.mech) e.burn = Math.max(e.burn, 60); break; }
     if (e.down > 0) { if (--e.down === 0) { emit(s, 'rise', e.x, e.y); } e.vx = approach(e.vx, 0, 0.15); e.vy = Math.min(e.vy + 0.29 * s.mods.grav, 6.5); moveBody(s, e, d.w, d.h); continue; }

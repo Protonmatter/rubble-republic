@@ -1,3 +1,4 @@
+import {siteValid} from '../content/sites.ts';
 import type { Save } from './ui.ts';
 import { ACTIONS, DEFAULT_BINDS } from './input.ts';
 import { bookFrom } from './progress.ts';
@@ -9,7 +10,7 @@ export function readProfile(raw: unknown): Save {
   const data = raw as Partial<Save> | null;
   const s = data?.v === 1 ? data : {};
   const cleared = [
-    ...new Set((Array.isArray(s.cleared) ? s.cleared : []).filter((n) => Number.isInteger(n) && n > 0 && n <= 40)),
+    ...new Set((Array.isArray(s.cleared) ? s.cleared : []).filter((n) => siteValid(n))),
   ].sort((a, b) => a - b);
   const binds = structuredClone(DEFAULT_BINDS);
   for (const action of ACTIONS) {

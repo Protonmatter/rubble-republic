@@ -13,7 +13,7 @@ import { ENEMIES } from '../content/enemies.ts';
 /** Owner of a panicked shot. It hurts anyone. */
 export const WILD = -3;
 /** Props that react to shots and blasts. */
-export const SHOOTABLE = new Set(['barrel', 'gas', 'target', 'crate', 'load', 'tank', 'roller']);
+export const SHOOTABLE = new Set(['ticket','coupler','barrel', 'gas', 'target', 'crate', 'load', 'tank', 'roller']);
 export const PW = 10, PH = 15, MW = 18, MH = 28;
 export const pw = (p: Player): number => (p.mech > 0 ? MW : PW);
 export const ph = (p: Player): number => (p.mech > 0 ? MH : PH);
@@ -36,6 +36,7 @@ export function hurtEnemy(s: State, e: Enemy, dmg: number, type: Dmg, own: numbe
   const def = ENEMIES[e.k];
   if (e.hp <= 0 || e.down > 0) return;
   let d = dmg * (def.res?.[type] ?? 1);
+  if(e.k==='baron')d*=1-.25*s.props.filter(o=>o.k==='coupler'&&o.hp>0).length;
   if (e.froz > 0 && type !== 'ice') d *= 2.5;
   if (type === 'ice' && !def.boss) { e.froz = Math.min(200, e.froz + 34); }
   if (type === 'fire' && d > 0 && !def.mech) e.burn = Math.max(e.burn, 80);
@@ -130,6 +131,7 @@ export function hitProp(s: State, o: Prop, d: number, own: number, dir = 1, by =
     // A porter's lit bottle is already in the blast that killed its carrier.
     // Let its flight end on contact or fuse expiry, even through overlapping blasts.
     if (o.on && (o.k === 'gas' || o.k === 'load' || o.k === 'tank' || o.k === 'roller')) return;
+    if(o.k==='coupler')o.by=by;
     o.hp -= d;
     if (o.k === 'load' || o.k === 'tank' || o.k === 'roller') {
       if (o.hp > 0) { emit(s, 'clang', o.x, o.y - 12); return; }

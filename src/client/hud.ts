@@ -1,3 +1,4 @@
+import {nextSite,SITE_COUNT} from '../content/sites.ts';
 import {targetLabel} from '../content/targets.ts';
 import { standings } from '../sim/party.ts';
 // Heads-up display and cutscene stage, on their own 640 by 360 canvas.
@@ -20,7 +21,7 @@ import { SCENES, SPEAKERS } from '../content/story.ts';
 import { maxSpec } from '../sim/combat.ts';
 type C2 = CanvasRenderingContext2D;
 const GOAL: Record<string, (s: State) => string> = {
-  demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s)=>targetLabel(s)+" "+s.done+"/"+s.need, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
+  span:()=> 'Cut the span or winch the weight',demolition:(s)=>'Workers and booth '+s.done+'/3', plant: () => 'Plant the charge on the spire', targets: (s)=>targetLabel(s)+" "+s.done+"/"+s.need, hunt: (s) => `Evict the landlords ${s.done}/${s.need}`, rescue: (s) => `Free the workers ${s.done}/${s.need}`, survive: (s) => `Hold out ${Math.max(0, s.need - s.done)}s`,
   boss: (s) => (s.bossOn ? 'Take it apart' : 'Find the boss'), escape: () => 'Run for the dropship', keys: (s) => `Find keycards ${s.done}/${s.need}`, escort: () => 'Escort the cart', nests: (s) => `Burn the nests ${s.done}/${s.need}`, none: () => '',
 };
 export interface HudInfo { views:number[];vw:number;keys:Prompts;slots: number[]; names: string[]; ping: number; stalled: boolean; chat: { s: string; t: number }[]; touch: boolean; fps: number; showFps: boolean; online: boolean; code: string }
@@ -72,9 +73,9 @@ export class Hud {
       } }
     if(!s.mission && s.phase==='hub' && !s.vote) {
       const m=META[unlockedTo(s.cleared)];
-      const next=s.cleared.length===40?'Campaign complete':`Next / ${m.id}. ${m.name}`;
+      const next=s.cleared.length===SITE_COUNT?'Campaign complete':`Next / ${m.id}. ${m.name}`;
       text(c,next,320,9,'#ffd23f',1,.5);
-      text(c,s.cleared.length===40?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
+      text(c,s.cleared.length===SITE_COUNT?'Mission board in pause menu':REWARD_TEXT(m.reward,i=>HERO[i].name,i=>WEAPONS[i].name,i=>POWERS[i].name),320,23,'#fff3e0',1,.5);
     }
     if (s.outT > 0 && s.phase === 'play') text(c, `Leaving in ${Math.ceil((420 - s.outT) / 60)}`, 320, 28, '#7dff8a', 1, 0.5);
     if (s.voteT > 0 && s.vote) text(c, `${META[s.vote].name.toUpperCase()} IN ${Math.max(1, Math.ceil(((s.players.filter((p) => p.on).length > 1 ? 180 : 36) - s.voteT) / 60))}`, 320, 60, '#ffd23f', 2, 0.5);
@@ -153,7 +154,7 @@ export class Hud {
       text(c,'NEXT  '+next,320,276,'#ffb13d',1,.5);
     }
     if (s.pt > 50) { c.fillStyle = '#ff9d2e'; c.fillRect(150, 245, 340, 18); text(c, s.job?(s.job.mode==='rush'&&s.mission<32?'STAGE CLEAR / NEXT BOSS':(s.job.mode==='practice'||s.job.mode==='yard'||s.job.mode==='studio')?'PRACTICE COMPLETE':'SPECIAL JOB COMPLETE'):REWARD_TEXT(m.reward, (i) => HERO[i].name, (i) => WEAPONS[i].name, (i) => POWERS[i].name).toUpperCase(), 320, 250, '#17111f', 1, 0.5, ''); }
-    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&s.mission<40)&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
+    if (s.pt > 100) text(c, s.job&&!(s.job.mode==='plus'&&nextSite(s.mission))&&(s.job.mode!=='rush'||s.mission===32)?h.keys.jump+' return home':h.keys.jump+' next     '+h.keys.melee+' home', 320, 290, '#fff3e0', 1, 0.5);
   }
   /** Replace only the final panel of an existing boss briefing. The caption,
    * skip controls and timing remain shared by every player. */

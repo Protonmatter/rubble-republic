@@ -1,3 +1,4 @@
+import {isPort} from '../content/sites.ts';
 import {narrate} from './narration.ts';
 import type { Job } from '../content/operations.ts';
 import {recentServers} from './recent.ts';
@@ -256,7 +257,7 @@ function tick(): void {
   events(ev, s, !sess); R.camera(s,sess instanceof NetSession&&sess.watching&&sess.follow>=0?[sess.follow]:sess?.slots??[]); R.fx.update(s); for (const q of chat) q.t--; chat = chat.filter((q) => q.t > 0);
   if (sess instanceof NetSession && isHost(sess) && frame % 300 === 0) sess['link'].send(JSON.stringify({ t: 'info', m: s.mission }));
   if (!sess && (s.phase === 'won' || s.phase === 'hub' || s.tick > 7200)) startDemo();
-  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? ((s.mission === 32||s.mission===40) ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
+  const m = !sess ? 'title' : s.phase === 'cut' ? SCENES[s.cutId]?.music ?? 'story' : s.mission === 0 ? 'hub' : s.bossOn && !s.goalDone ? ((s.mission === 32||s.mission===40||s.mission===48) ? 'final' : 'boss') : META[s.mission].music === 'boss' || META[s.mission].music === 'final' ? META[s.mission].biome : META[s.mission].music; if (frame % 10 === 0) { music(m, sess?intensity(s):1); document.body.classList.toggle('cut', !!sess && s.phase === 'cut'); }
   if (sess && s.players[sess.slots[0]] && s.phase === 'hub') { const h = s.players[sess.slots[0]].hat; if (h !== save.hat) { save.hat = h; persist(); } }
 }
 function draw(a: number): void {
@@ -265,7 +266,7 @@ function draw(a: number): void {
   if(saveWarning.textContent!==warning){saveWarning.textContent=warning;saveWarning.hidden=!warning;}
   const active = sess && (s.phase === 'play' || s.phase === 'hub');
   narrate(s,sess&&save.opt.speech&&!ui.screen?save.opt.sfx:0);
-  soundScene(active ? s.mission>=33?'dock':R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
+  soundScene(active ? isPort(s.mission)?'dock':R.biome : ui.screen === 'opts' ? 'hub' : '', !!sess && paused && !sess.online);
   if(frame%3===0) ui.animate(frame);
   R.budget=budget(save.opt,R.views.length);R.fx.quality=R.budget.particles; H.allowFlash=R.budget.flash;
   if (s.phase !== 'cut') R.draw(s, sess ? sess.slots : [], a);

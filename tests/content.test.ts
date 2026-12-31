@@ -10,8 +10,8 @@ import { MATS, SOLID } from '../src/sim/tiles.ts';
 import { hashState } from '../src/sim/state.ts';
 import { rnd } from '../src/sim/math.ts';
 
-test('40 missions, each with its own novelty, name and reward', () => {
-  assert.equal(MISSIONS.length, 40); for (const k of ['name', 'novelty', 'reward', 'brief'] as const) assert.equal(new Set(MISSIONS.map((m) => m[k])).size, 40, k);
+test('48 missions, each with its own novelty, name and reward', () => {
+  assert.equal(MISSIONS.length, 48); for (const k of ['name', 'novelty', 'reward', 'brief'] as const) assert.equal(new Set(MISSIONS.map((m) => m[k])).size, 48, k);
   assert.equal(heroesFor(MISSIONS.map((m) => m.id)).length, HEROES.length, 'every hero can be unlocked'); assert.equal(unlockedTo([1, 2, 4]), 3);
 });
 test('no two heroes share a weapon, special or passive', () => { for (const k of ['weapon', 'spec', 'pas', 'specName', 'pasName'] as const) assert.equal(new Set(HEROES.map((h) => h[k])).size, 18, k); });
@@ -21,7 +21,7 @@ test('tables only point at things that exist', () => {
 });
 test('maps are different from each other', () => {
   const sig = MISSIONS.map((m) => { const b = buildLevel(m.id); return { id: m.id, foes: new Set(b.ents.map((e) => e.k)), str: `${b.W}x${b.H}:` + Array.from({ length: 64 }, (_, i) => b.t[Math.floor((i / 64) * b.t.length + 7)]).join('') }; });
-  assert.equal(new Set(sig.map((s) => s.str)).size, 40);
+  assert.equal(new Set(sig.map((s) => s.str)).size, 48);
 });
 for (const m of MISSIONS) test(`map ${m.id} is sound: supported, in bounds, start and exit clear`, () => {
   const b = buildLevel(m.id), at = (x: number, y: number) => b.get(x, y);

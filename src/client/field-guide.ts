@@ -5,6 +5,7 @@ export const plates = [
   ['bruno', 'connie', 'redline', 'inspector', 'pip', 'etta'],
   ['crusher', 'rainmaker', 'auditor', 'frostbite', 'mother', 'monolith'],
   ['hrone', 'hrtwo', 'slate', 'harbor', 'dread', 'radio'],
+  ['turnstile','baron'],
 ];
 export const portraits = new Map(plates.flat().map((id, i) => [id, i]));
 export const encounters: Record<number, string[]> = {
@@ -17,7 +18,7 @@ export const encounters: Record<number, string[]> = {
   31: ['slate'],
   32: ['monolith'],
   36: ['harbor'],
-  40: ['dread'],
+  40: ['dread'],44:['turnstile'],48:['baron'],
 };
 export const bosses = Object.entries(encounters).flatMap(([mission, ids]) =>
   ids.map((id) => ({ id, mission: Number(mission) })),
@@ -45,6 +46,8 @@ export const biographies: Record<string, string> = {
 };
 
 export const intel: Record<string, string> = {
+ turnstile:'Three beams sweep from low to high. Press Up at a lever during the sweep to jam the drum.',
+ baron:'Each gold coupler absorbs a quarter of incoming damage. Break both before the final steam charge.',
   crusher: 'Jump the charge. Keep moving when the bucket rises and leave room for the landing.',
   rainmaker: 'Move out from under the bomb run. Watch the three dotted lanes before a volley.',
   auditor: 'Step away from the drill line. Take the gap between spirals as it surfaces.',

@@ -61,3 +61,18 @@ test('Seam Saw respects material boundaries, spends ammo and restores the starte
 test('mastery choices migrate only when unlocked',()=>{
  const a=bookFrom({mastery:{mags:3,ton:1},variations:['mags','ton']} as any);assert.deepEqual(a.variations,['mags'])
 });
+
+import {MISSIONS,unlockedTo} from '../src/content/campaign.ts';
+import {readProfile} from '../src/client/profile.ts';
+import {remix} from '../src/content/break.ts';
+test('the original finale returns home, opening the separate rail chapter',()=>{
+ const all=Array.from({length:40},(_,i)=>i+1);
+ const s=arena();s.cleared=all;loadMission(s,40);s.phase='won';s.pt=1499;step(s,[0]);
+ assert.equal(s.cutThen,0);assert.equal(unlockedTo(all),41);
+ assert.equal(MISSIONS.length,48);
+ assert.deepEqual(readProfile({v:1,cleared:[...all,41,49]}).cleared,[...all,41]);
+ for(let m=41;m<=48;m++)for(const plus of [true,false]){
+  if(plus)startJob(s,remix(m,0,true));else {loadMission(s,0);loadMission(s,m)}
+  assert.equal(s.mission,m);assert.ok(s.need||s.goal==='escape');
+ }
+});

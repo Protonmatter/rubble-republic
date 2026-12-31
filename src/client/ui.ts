@@ -1,3 +1,4 @@
+import {plusReady,SITE_COUNT} from '../content/sites.ts';
 import {drill,drills} from '../content/drills.ts';
 import {achievements} from './progress.ts';
 import {Studio} from './studio.ts';
@@ -242,7 +243,7 @@ export class Ui {
         }catch(e){return this.say((e as Error).message);}
       case 'mix':this.mix^=1<<Number(v);return this.draw();
       case 'start-mix':
-        if(v==='plus'&&s.cleared.length!==40)return this.say('Clear all 40 missions first.');
+        if(v==='plus'&&!plusReady(s.cleared))return this.say('Clear the original 40 missions first.');
         return h.play(remix(this.site,this.mix,v==='plus'));
       case 'party':{
         const room=h.room(),id=v as Party;
@@ -410,9 +411,9 @@ export class Ui {
         <div class="masthead">
           <canvas width="330" height="116" data-sprite="logo" aria-label="Rubble Republic"></canvas>
           <div><canvas id="runner" width="32" height="32" aria-hidden="true"></canvas><div><strong>${HERO[s.hero].name}</strong>
-          <small>${s.cleared.length} / 40 cleared · ${workers(s.book)} workers home</small></div></div>
+          <small>${s.cleared.length} / ${SITE_COUNT} cleared · ${workers(s.book)} workers home</small></div></div>
           <div class="shifts" aria-hidden="true">${MISSIONS.map(m=>s.cleared.includes(m.id)?'<i class="done"></i>':'<i></i>').join('')}</div>
-        </div></div><nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/40 cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
+        </div></div><nav class="menu">${s.cleared.length ? b('continue', `Continue <small>${s.cleared.length}/${SITE_COUNT} cleared</small>`, '', 'hot') : b('go', 'Start digging', 'new', 'hot')}<div class="duo">${b('go','Mission board','board')}${b('go','Crew','crew')}</div><div class="duo">${b('go','Same screen','same')}${b('go','Online','friends')}</div>${s.cleared.length ? b('go', 'New republic', 'new') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${h.app ? b('exit', 'Quit', '', 'quiet') : ''}</nav>${msg}`; break;
       case 'board': {
         const next=unlockedTo(s.cleared), reg=this.region>=0?this.region:MISSIONS[next-1].region;
         const total = workers(s.book), earned = stampMissions.filter(m => s.book.stamps[contractFor(m.id).id]).length;
@@ -420,7 +421,7 @@ export class Ui {
         const missing = this.missingStamps().length;
         x=`<section class="wide board"><header><h1>Mission board</h1>
           <div class="duo">${b('go','Special jobs','jobs')}${b('go','Crew & gear','gear')}</div></header>
-          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of 40</span></h2>
+          <h2>${REGIONS[reg].name} <span>${DIFF[s.rules.diff][0]} / ${s.cleared.length} of ${SITE_COUNT}</span></h2>
           <div class="regions">${REGIONS.map((_,k)=>b('region','0'+(k+1),String(k),'card '+(reg===k?'on':''))).join('')}</div>
           <div class="duo routes">
             ${s.cleared.length < MISSIONS.length ? b('find-next', 'Next mission · ' + next) : '<p>Campaign complete</p>'}
@@ -440,7 +441,7 @@ export class Ui {
           <div class="duo">${LABELS.map((label,j)=>b('mix',(this.mix&(1<<j)?'ON / ':'')+label,String(j),'card '+(this.mix&(1<<j)?'on':''))).join('')}</div>
           ${b('start-mix','Play challenge / '+this.record(job.key),'remix','hot')}
           <h2>New Game Plus</h2><p>Reinforcements, new patrols, weather and boss escorts. Continue through the next sites with these rules.</p>
-          ${s.cleared.length===40?b('start-mix','Start NG+ / '+this.record(plus.key),'plus'):'Clear all 40 missions to unlock.'}${msg}${back}</section>`;break;
+          ${plusReady(s.cleared)?b('start-mix','Start NG+ / '+this.record(plus.key),'plus'):'Clear the original 40 missions to unlock.'}${msg}${back}</section>`;break;
       }
       case 'party':{
         x=`<section class="wide"><h1>Crew events</h1><p>${i.online?'Host starts a round for the room.':'Practice solo, press F2 for two on keyboard or Start on another pad.'}</p>

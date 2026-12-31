@@ -19,7 +19,7 @@ export function machine(c:C,id:number,x:number,y:number,t:number){
  }else{
   c.beginPath();c.moveTo(6,-31);for(const [u,v]of[[-9,-15],[0,-15],[-6,-5],[9,-20],[2,-20]])c.lineTo(u,v);c.fill();
  }
- c.restore();text(c,['SORTER','MAIN','','RELAY'][id-34],x,y-47,def[3],1,.5);return true
+ c.restore();text(c,(id>40?(id===43?'FEED':'SWITCH'):['SORTER','MAIN','','RELAY'][id-34]),x,y-47,def[3],1,.5);return true
 }
 export function belt(c:C,p:Player,x:number,y:number){
  const held=!!(p.prev&256);

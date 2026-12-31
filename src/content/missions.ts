@@ -1,3 +1,5 @@
+import {LINE} from './railway.ts';
+import {wings} from '../content/sites.ts';
 // Mission layouts. Units are tiles, y grows downward. Each function composes one hand-laid map.
 import { Builder } from '../sim/builder.ts';
 import { T } from '../sim/tiles.ts';
@@ -9,10 +11,10 @@ const B = (w: number, h: number, seed: number, main: number = T.DIRT, sub: numbe
 
 /* ---------- Hub ---------- */
 function hub(): Builder {
-  const b = B(201, 30, 1, T.CONCRETE, T.ROCK);
-  b.land([[0, 22], [201, 22]], { depth: 3 });
-  for (let x = 0; x < 201; x++) b.set(x, 22, T.BEDROCK);
-  b.rect(0, 0, 2, 22, T.BEDROCK).rect(199, 0, 2, 22, T.BEDROCK);
+  const b = B(221, 30, 1, T.CONCRETE, T.ROCK);
+  b.land([[0, 22], [221, 22]], { depth: 3 });
+  for (let x = 0; x < 221; x++) b.set(x, 22, T.BEDROCK);
+  b.rect(0, 0, 2, 22, T.BEDROCK).rect(219, 0, 2, 22, T.BEDROCK);
   b.back(2, 9, 40, 13, 6);
   // Barracks: hero stands on two levels.
   HEROES.forEach((h, i) => { const up = Math.floor(i/6), x = 7 + (i % 6) * 5; b.prop('stand', x, 22-5*up, { s: h.id }); });
@@ -24,13 +26,13 @@ function hub(): Builder {
   b.rect(68, 21, 1, 1, T.CRATE).rect(69, 20, 1, 2, T.CRATE).foe('dummy', 62, 22).foe('dummy', 65, 22);
   b.sign(56, 'Range: hold {melee} to lift and throw', 22);
   // Seven region wings, each a small set piece with its portals.
-  const REG = [[1, 6], [7, 11], [12, 16], [17, 21], [22, 26], [27, 32],[33,40]];
+  const REG = wings;
   REG.forEach(([a, z], r) => {
-    const x0 = 72 + r * 17;
-    b.back(x0, 10, 16, 12, 10 + r);
+    const x0 = 72 + r * 17+(r===7?4:0);
+    b.back(x0, 10, 16, 12, 10 + Math.min(r,6));
     b.rect(x0 - 1, 9, 1, 3, T.BEDROCK);
-    for (let m = a; m <= z; m++) { const i = m - a, top = i >= (r===6?4:3); b.prop('portal', x0 + 2 + (i % (r===6?4:3)) * 5, top ? 16 : 22, { n: m }); }
-    b.plank(x0, 16, r===6?19:14).ladder(x0 + (r===6?19:14), 16, 21);
+    for (let m = a; m <= z; m++) { const i = m - a, top = i >= (r>=6?4:3); b.prop('portal', x0 + 2 + (i % (r>=6?4:3)) * 5, top ? 16 : 22, { n: m }); }
+    b.plank(x0, 16, r>=6?19:14).ladder(x0 + (r>=6?19:14), 16, 21);
   });
   b.goal = 'none'; b.mods.weather = 'dust'; b.end(41);
   return b;
@@ -500,4 +502,4 @@ function m32(): Builder {
 
 /** Temps per member of staff. Boss arenas stay clear, chases stay quick. */
 const CROWD = [0, 0.8, 1.3, 1.2, 1.2, 0.6, 0, 1.4, 1, 1.3, 0, 0, 1.5, 1.3, 1, 1.2, 0, 1.3, 0.6, 0.8, 1.1, 0, 1, 0.5, 1, 0.6, 0, 1.2, 0.4, 1, 0, 0, 0];
-export const LEVELS: (() => Builder)[] = [hub, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32,...DOCKLANDS].map((f, i) => () => CROWD[i] ? f().crowd(CROWD[i], i > 3) : f());
+export const LEVELS: (() => Builder)[] = [hub, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32,...DOCKLANDS,...LINE].map((f, i) => () => CROWD[i] ? f().crowd(CROWD[i], i > 3) : f());

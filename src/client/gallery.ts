@@ -53,7 +53,7 @@ export function gallery(save: Save, id: string) {
     : `<p>${intel[id]}</p><dl>${boss.attacks!.map((cycle, n) => `<dt>Phase ${n + 1}</dt><dd>${cycle.join(' / ')}</dd>`).join('')}</dl>`;
   return `<section class="wide roster">
     <header><h1>Field guide</h1>${tab(true, 'Crew')}${tab(false, 'Boss intel')}
-      <button data-a="gallery" title="Collected posters">Prints ${collection(save).length}/29</button></header>
+      <button data-a="gallery" title="Collected posters">Prints ${collection(save).length}/31</button></header>
     <div class="dossier">
       <article style="--accent:${hero?.color ?? '#ff694e'}">
         ${print(id, 384)}

@@ -70,9 +70,39 @@ export function stepProps(s: State): void {
         else if (o.n > 0) o.n--;
         break;
       }
+      case 'lever': {
+        const boss=s.ents.find(e=>e.k==='turnstile'&&e.hp>0);
+        if(o.t>0)o.t--;
+        const p=s.players.find(q=>near(q,o,24)&&q.prev&B.U);
+        if(boss&&p&&!o.t){
+          o.t=110;
+          const train=s.plats.find(v=>v.k==='rail');
+          if(train){train.dir=train.x<boss.x?1:-1;train.wait=0;train.spd=5}
+          if(boss.a===2&&ENEMIES.turnstile.attacks![boss.burst][boss.st%ENEMIES.turnstile.attacks![boss.burst].length]==='sweep'){
+            s.feats|=1024;boss.t=1;hurtEnemy(s,boss,44,'crush',p.slot,0);emit(s,'get',o.x,o.y-35,{s:'BRAKE JAM'})
+          }
+        }break
+      }
+      case 'box':break;
+      case 'leak':if(o.t>0)o.t--;else if(s.time%70===0)emit(s,'splash',o.x,o.y-14);break;
+      case 'live':{
+        o.on=s.props.some(q=>q.k==='target'&&q.hp>0&&Math.abs(q.x-o.x)<170);
+        if(o.on&&s.time%105<33)for(const q of s.players)if(near(q,o,24,6))hitPlayer(s,q,'shock');break
+      }
+      case 'coupler':if(o.hp<=0){
+        emit(s,'get',o.x,o.y-44,{s:'ARMOR OFF'});
+        const e=s.ents.find(e=>e.k==='baron');if(e){e.t=92;e.a=0;e.vx=0;hurtEnemy(s,e,34,'crush',o.by??-1,0)}
+      }break;
       case 'target': {
         const v = o.vy; if (o.hp > 0) { fall(s, o); if (o.ground && v > 5) o.hp = 0; }
         if (o.hp <= 0) { s.done++; if(s.mission===35)s.chP+=64;
+          if(s.mission>=41){
+            for(const car of s.plats)if(car.k==='rail'){
+              car.dir=car.dir===1?-1:1;car.by=o.y<24*16?14*16:21*16;car.spd=1.75;car.wait=0
+            }
+            if(s.mission===46&&s.done===1){s.route=o.y<24*16?1:2;drop(s,s.route===1?'seam':'foam',o.x,o.y-18)}
+            emit(s,'whistle',o.x,o.y);break
+          }
           const role=MACHINES[s.mission];emit(s,'get',o.x,o.y-30,{s:role?.[1]??'TARGET DOWN'});emit(s,role?.[2]??'clang',o.x,o.y-10); for (let i = 0; i < 4; i++) s.blasts.push({ x: o.x + (rnd(s) - 0.5) * 26, y: o.y - 8 - rnd(s) * 20, r: 40, d: 9, own: 9, t: 2 + i * 8 }); } break;
       }
       case 'load': load(s, o); break;

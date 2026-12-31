@@ -16,7 +16,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - name: A bot must finish all 40 missions
+      - name: A bot must finish all 48 missions
         run: node tools/bot-run.ts --max=300 --tries=4
       - name: Normal solo and pair diagnostics
         run: |
