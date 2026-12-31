@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { startServer } from '../src/server/server.ts';
 import { NetSession, type Link } from '../src/net/session.ts';
-import { packInput, readInput } from '../src/net/protocol.ts';
+import { packInput, readInput, PROTOCOL } from '../src/net/protocol.ts';
 import { applyCmd, newGame } from '../src/sim/step.ts';
 import { hashState } from '../src/sim/state.ts';
 import { botInput, newBot } from '../src/bot/bot.ts';
@@ -247,4 +247,37 @@ test('shared practice validates the map, cancels readiness and promotes a watche
   host.dispatch();
   await advance(()=>clients.every(n=>n.rb.s.job?.grid===starter()));
   assert.equal(viewer.rb.s.players[2].kills,0);assert.equal(viewer.rb.s.players[2].kits,kits);
+});
+
+test('incompatible railway builds cannot occupy a player or spectator seat', async () => {
+  const srv = await startServer({ port: 0, quiet: true, host: '127.0.0.1' });
+  const url = 'ws://127.0.0.1:' + srv.port;
+  const host = new WebSocket(url), guest = new WebSocket(url);
+  function request(ws: WebSocket, payload: object) {
+    const reply = new Promise<{ t: string; code: string; m: string }>(resolve =>
+      ws.once('message', data => resolve(JSON.parse(data.toString()))));
+    ws.send(JSON.stringify(payload));
+    return reply;
+  }
+  try {
+    await Promise.all([host, guest].map(ws => new Promise<void>((resolve, reject) => {
+      ws.once('open', resolve);
+      ws.once('error', reject);
+    })));
+    const { code } = await request(host, { t: 'create', v: PROTOCOL, name: 'Host', room: 'Rail', tick: 0 });
+    assert.ok(code);
+    for (const v of [10]) {
+      for (const watch of [false, true]) {
+        const response = await request(guest, { t: 'join', code, v, watch, name: 'Preview' });
+        assert.equal(response.t, 'err');
+        assert.match(response.m, /version mismatch/i);
+        assert.equal(srv.rooms.get(code)!.peers.filter(Boolean).length, 1);
+      }
+    }
+    assert.equal((await request(guest, { t: 'join', code, v: PROTOCOL, name: 'Current' })).t, 'joined');
+  } finally {
+    guest.terminate();
+    host.terminate();
+    await srv.close();
+  }
 });

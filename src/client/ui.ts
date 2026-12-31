@@ -51,7 +51,10 @@ export class Ui {
     const el=document.createElement('button');el.textContent='Watch room '+code;
     el.onclick=watch;(this.root.querySelector('nav.menu, section')??this.root).append(el)
   }
-  private roomView='';
+  private roomView = '';
+  private lobbyView(room: NetSession) {
+    return [room.slot, room.host, room.blueprint, room.rb.s.phase].join('|');
+  }
   private rosterMarkup = '';
   private crewStatus(){
     const n=this.h.room();if(!n)return '';
@@ -70,7 +73,7 @@ export class Ui {
     if(this.screen==='lobby'&&frame%18===0){
       const room=this.h.room();
       if(room?.rb.s.phase!=='hub'&&this.root.querySelector('#vote-kit'))return this.h.resume();
-      if(room&&this.roomView!==room.slot+room.blueprint+room.rb.s.phase)return this.draw();
+      if(room&&this.roomView !== this.lobbyView(room))return this.draw();
       const node=this.root.querySelector('#crew-status'), markup=this.crewStatus();
       // The browser normalizes quoted names when reading back innerHTML.
       if (node && this.rosterMarkup !== markup) {
@@ -563,7 +566,7 @@ export class Ui {
         const room=h.room();if(!room)return this.back();
         const pick=room.lobby[room.slot],state=room.rb.s,hero=pick?.hero??state.players[room.slot]?.start;
         const option=(id:string|number,label:string,value:string|number)=>`<option value="${id}" ${id===value?'selected':''}>${esc(label)}</option>`;
-        this.roomView=room.slot+room.blueprint+state.phase;
+        this.roomView = this.lobbyView(room);
         const jobs=[['campaign','Campaign'],['weekly','Weekly · fixed kit'],['port','Port week · fixed kit'],...(plusReady(state.cleared)?[['plus','NG+ · extra reinforcements']]:[]),
           ...PARTIES.map(id=>[id,events[id][0]]),['evening','Three-round crew evening'],...(room.blueprint?[['studio','Workshop · practice']]:[])];
         this.rosterMarkup = this.crewStatus();

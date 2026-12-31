@@ -13,9 +13,16 @@ This draft adds sites 41–48 to the campaign. It starts from the post-Docklands
 | The Company Line | Finish 40, open region 8 | Reroute freight, isolate live rails and rescue the night shift. Pull a lever during the Turnstile's sweep. Break the Rail Baron's couplers before attacking the engine. |
 | Replay | Special jobs, Boss Intel and Site workshop | Try a circuit, a single boss phase, Port week, the three Aftershocks rescues and a crew evening. Save a Workshop design, duplicate it, test from a cell and then verify it from spawn. |
 
+### Railway retries and crew changes
+
+- On site 46 the first signal sets both freight destinations. The second signal and checkpoint retries keep that line. On 47 the demolition rig continues to pursue the crew after the final link, including on a retry.
+- On 43 and 44 a retry rebuilds damaged scenery. Losing an emergency light or a ladder still costs the bonus for the run. Start the site again for a fresh contract.
+- In Boss Intel, Retry starts the selected phase again even after a kill. Campaign checkpoints and solo NG+ retain their own retry rules.
+- Changing destinations at a Home Turf door or drill restarts the countdown. In a dedicated room, the incoming host receives launch and map-sharing controls while the roster is open.
+
 ### Compatibility and records
 
-- Use protocol 10 on every desktop, web client and relay. Install the relay and client together. Ranks and selections travel with the occupied seat. The active hero determines which selection applies when an input is simulated.
+- Use protocol 11 on every desktop, web client and relay. Install the relay and client together. Ranks and selections travel with the occupied seat. The active hero determines which selection applies when an input is simulated.
 - Each of sites 1–40 must be cleared for NG+. Site 40 and site 48 return to Home Turf. The railway and the original story each have their own NG+ run.
 - Classic ends at 32. Republic adds 36 and 40. Docklands is 36 and 40 only. The rail circuit is 44 and 48. Only the last encounter awards a circuit record. New clean times distinguish difficulty and AI assistance.
 - Workshop maps use version 1, 28 × 12 cells, a 2 KiB file limit, up to 24 enemies and 48 objects. K marks the checkpoint and V a required rescue. V and T cannot be mixed. The room receives the validated grid. Named slots and test results remain local to the author.

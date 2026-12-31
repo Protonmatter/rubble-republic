@@ -4,7 +4,7 @@ import {stepGear} from '../sim/specialists.ts';
 import {stepSpan,drill,drills} from '../content/drills.ts';
 import { remix,party,type Party,PARTIES,workshop } from '../content/break.ts';
 import { stepEvent } from './party.ts';
-import { evaluateContract, retireCause } from '../content/contracts.ts';
+import { evaluateContract, RAIL_DAMAGE, retireCause } from '../content/contracts.ts';
 import { gameplayTick } from './state.ts';
 // The one mutator: step(state, inputs, commands). Everything else here loads maps and runs mission flow.
 import { TS } from './math.ts';
@@ -17,7 +17,7 @@ import { flatten, settle, stepFires, stepGroups, stepRegrow, tipAt, tipSpeed } f
 import { hitPlayer, hitProp, hurtEnemy, killPlayer, ph, pw, stepBlasts, stepShots } from './combat.ts';
 import { bufferActions, newPlayer, setHero, spawnPlayer, stepPlayer } from './players.ts';
 import { spawnEnemy, stepEnemies } from './enemies.ts';
-import { openGate, stepPicks, stepProps } from './props.ts';
+import { openGate, routeFreight, stepPicks, stepProps, voteDestination } from './props.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HERO } from '../content/heroes.ts';
 import { heroesFor, hatsFor, perksFor, unlockedTo } from '../content/campaign.ts';
@@ -191,6 +191,7 @@ function reopenExit(s: State, done: number): void {
 
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
+  if (s.job?.practicePhase !== undefined) return startJob(s, s.job);
   const cp = s.rules.diff === 2 ? -1 : s.cp;
   const { props, ents, done, goalDone, time, rescuedIds, feats,route } = s;
   const totals = statsOf(s);
@@ -206,6 +207,7 @@ function restart(s: State): void {
   });
   Object.assign(s,totals); s.wipes++; s.rescuedIds = rescuedIds; s.time = time;
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
+  s.feats = feats & RAIL_DAMAGE;
   if (cp < 0) {
     // Site 16 has no flag, so a fall on the way to the ship used to bring the boss back.
     if (keep && goalDone) reopenExit(s, done);
@@ -217,7 +219,7 @@ function restart(s: State): void {
   const remaining = new Map(props.map(o => [o.id, o]));
   s.props = s.props.filter(o => {
     const old = remaining.get(o.id);
-    if(o.k==='target'&&!old&&s.mission>=41)for(const car of s.plats)car.spd=1.75;
+    if (o.k === 'target' && !old && s.mission >= 41) routeFreight(s, s.route || 2, false);
     if (o.k === 'gate' && !old) openGate(s, o);
     if (o.k === 'spire' && old?.on) o.on = true;
     if (o.k === 'cart' && old) { o.x = old.x; o.y = old.y; }
@@ -228,7 +230,8 @@ function restart(s: State): void {
   s.done = done;
   if (!goalDone) return;
   reopenExit(s, done);
-  setChaser(s, levelFor(s.mission,s.job).after);
+  const after = levelFor(s.mission, s.job).after;
+  if (after) setChaser(s, after);
 }
 
 export function step(s: State, inputs: ArrayLike<number>, cmds?: Cmd[]): void {
@@ -416,7 +419,8 @@ function stepHub(s: State): void {
   for(const p of s.players)if(p.on&&p.alive&&!p.work&&(p.prev&B.D)&&(p.prev&B.SKIP)){
     const i=Math.round((p.x-908)/98);
     if(i>=0&&i<drills.length&&s.vote!==-1-i){
-      p.work=18;s.vote=-1-i;s.voteT=Math.max(s.voteT,1);emit(s,'vote',p.x,p.y,{n:s.vote})
+      p.work = 18;
+      voteDestination(s, -1 - i, p.x, p.y);
     }
   }
   if (!s.vote) return;

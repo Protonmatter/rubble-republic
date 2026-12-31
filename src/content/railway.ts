@@ -22,7 +22,7 @@ export function railway(id: number) {
   b.mods.weather = 'dust';
   b.goal = 'targets';
   b.need = 1;
-  const signal = (x: number, y = 24) => b.prop('target', x, y, { hp: 8 });
+  const signal = (x: number, y = 24) => b.prop('target', x, y, { hp: 8, s: y < 24 ? 'high' : 'low' });
   const car = (x: number, y: number, end: number, z = y) => b.plat(x, y, 7, end, z, 1.1, 'rail');
   const deck = (x: number, y: number, n: number) =>
     b
