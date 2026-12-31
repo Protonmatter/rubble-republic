@@ -189,22 +189,21 @@ function reopenExit(s: State, done: number): void {
   addShip(s);
 }
 
-// Bosses a lone NG+ player does not have to beat again from the start after a wipe.
-const KEPT_BOSS = [16, 32];
-
 // Restore completed work by stable builder IDs, while rebuilding destructible terrain.
 function restart(s: State): void {
   const cp = s.rules.diff === 2 ? -1 : s.cp;
   const { props, ents, done, goalDone, time, rescuedIds, feats,route } = s;
   const totals = statsOf(s);
   const stats = s.players.map(({deaths, rescues, kills}) => ({deaths, rescues, kills}));
-  const keep = KEPT_BOSS.includes(s.mission) && s.job?.mode === 'plus' && s.rules.diff !== 2 && s.players.filter(p => p.on).length === 1;
-  const foe = ents.find(e => ENEMIES[e.k].boss && e.hp > 0);
+  // A lone NG+ player keeps the phase each boss had reached, and any boss already beaten.
+  const keep = s.goal === 'boss' && s.job?.mode === 'plus' && s.rules.diff !== 2 && s.players.filter(p => p.on).length === 1;
   loadMission(s, s.mission, cp);
-  if (keep && foe && !goalDone) {
-    const fresh = s.ents.find(e => e.k === foe.k);
-    if (fresh) startAt(fresh, bossPhase(foe, ENEMIES[foe.k]));
-  }
+  if (keep && !goalDone) s.ents = s.ents.filter(e => {
+    if (!ENEMIES[e.k].boss) return true;
+    const foe = ents.find(old => old.id === e.id && old.hp > 0);
+    if (foe) startAt(e, bossPhase(foe, ENEMIES[foe.k]));
+    return !!foe;
+  });
   Object.assign(s,totals); s.wipes++; s.rescuedIds = rescuedIds; s.time = time;
   s.players.forEach((p,i) => Object.assign(p,stats[i]));
   if (cp < 0) {

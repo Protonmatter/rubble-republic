@@ -500,7 +500,7 @@ test('every bonus counter is separated from its title', () => {
 import { bossPhase } from '../src/sim/bosses.ts';
 import type { State } from '../src/sim/state.ts';
 
-test('a solo NG+ wipe on sites 16 and 32 keeps the boss phase and a finished fight', () => {
+test('a solo NG+ wipe keeps every boss phase and a finished fight', () => {
   const boss = (s: State) => s.ents.find((e) => ENEMIES[e.k].boss);
   const phase = (s: State) => bossPhase(boss(s)!, ENEMIES[boss(s)!.k]);
   const start = (site: number, plus = true, crew = 1, diff = 1) => {
@@ -510,10 +510,8 @@ test('a solo NG+ wipe on sites 16 and 32 keeps the boss phase and a finished fig
     return s;
   };
   const retry = (s: State) => applyCmd(s, { c: 'retry' });
-  for (const [site, last] of [
-    [16, 1],
-    [32, 2],
-  ]) {
+  for (const site of [6, 11, 16, 21, 26, 31, 32, 36, 40, 44, 48]) {
+    const last = ENEMIES[boss(start(site))!.k].attacks!.length - 1;
     for (let ph = 0; ph <= last; ph++) {
       const s = start(site),
         b = boss(s)!;
@@ -534,16 +532,22 @@ test('a solo NG+ wipe on sites 16 and 32 keeps the boss phase and a finished fig
     assert.equal(weaken(start(site, true, 2)), 0, 'a pair starts over');
     assert.equal(weaken(start(site, true, 1, 2)), 0, 'the hardest setting starts over');
   }
-  assert.equal(
-    (() => {
-      const s = start(11);
-      boss(s)!.hp = 5;
-      retry(s);
-      return phase(s);
-    })(),
-    0,
-    'other bosses are unchanged',
+  // Site 30 has two bosses. A beaten one stays beaten, and the other keeps its own phase.
+  const both = (s: State) => s.ents.filter((e) => ENEMIES[e.k].boss);
+  const duo = start(30),
+    [one, two] = both(duo);
+  one.hp = 0;
+  two.hp = 5;
+  retry(duo);
+  assert.deepEqual(
+    both(duo).map((e) => [e.k, e.burst]),
+    [[two.k, 1]],
   );
+  assert.ok(!duo.goalDone);
+  const crew = start(30, true, 2);
+  both(crew)[0].hp = 0;
+  retry(crew);
+  assert.equal(both(crew).length, 2);
 
   // Site 16 has no checkpoint. A wipe on the way to the ship must not bring the Auditor back.
   const finish = (crew: number) => {
