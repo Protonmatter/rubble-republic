@@ -15,8 +15,9 @@ The first three foes have gameplay IDs that differ from the sprites they use.
 3. From the repository root, `node tools/art/cards.ts <directory>` must produce
    all 11 PNGs with their existing layouts. Check every requested key and its
    four integer coordinates and dimensions against the decoded PNG. Report the
-   sheet and key for missing or invalid regions and exit unsuccessfully before
-   creating or overwriting output. Never substitute an unrelated sprite.
+   sheet and key for missing or invalid regions, and for sprites larger than the
+   cell they are drawn in, terrain included. Exit unsuccessfully before creating
+   or overwriting output. Never substitute an unrelated sprite.
 4. Keep [RR-0004](../../rfc/RR-0004-art-pipeline.md) intact. The atlas and normal
    contact sheets must rebuild byte for byte. No changes to art sources, enemy
    definitions, simulation, saves or multiplayer protocol.

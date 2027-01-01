@@ -16,7 +16,7 @@ const sheets: { name: string; image: Px; scale: number }[] = [];
 
 // Check the actual requests as we compose the unscaled sheets in memory.
 // Defer all filesystem changes until even the last region has been checked.
-function get(sheet: string, key: string): Px | undefined {
+function get(sheet: string, key: string, cw = Infinity, ch = Infinity): Px | undefined {
   const region = index[key];
   if (!Array.isArray(region) || region.length !== 4 || !region.every(Number.isSafeInteger)) {
     errors.add(`${sheet}: ${key}: ${region === undefined ? 'missing' : 'expected [x, y, width, height] integers'}`);
@@ -25,6 +25,11 @@ function get(sheet: string, key: string): Px | undefined {
   const [x, y, w, h] = region;
   if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > atlas.width || y + h > atlas.height) {
     errors.add(`${sheet}: ${key}: invalid region [${region}] for ${atlas.width}x${atlas.height}`);
+    return;
+  }
+  // Anything larger than its cell would draw over the neighbouring sprites.
+  if (w > cw || h > ch) {
+    errors.add(`${sheet}: ${key} exceeds its ${cw}x${ch} cell`);
     return;
   }
   const sprite = new Px(w, h);
@@ -38,12 +43,8 @@ function get(sheet: string, key: string): Px | undefined {
 function grid(name: string, keys: string[], cw: number, ch: number, scale: number, columns = keys.length, gap = 0) {
   const image = new Px(columns * (cw + gap) - gap, Math.ceil(keys.length / columns) * ch);
   keys.forEach((key, i) => {
-    const p = get(name, key);
+    const p = get(name, key, cw, ch);
     if (!p) return;
-    if (p.w > cw || p.h > ch) {
-      errors.add(`${name}: ${key} exceeds its ${cw}x${ch} cell`);
-      return;
-    }
     const x = (i % columns) * (cw + gap) + ((cw - p.w) >> 1);
     image.blit(p, x, (Math.floor(i / columns) + 1) * ch - p.h);
   });
@@ -70,12 +71,12 @@ const ground = new Px(16 * 12, 48 * biomes.length);
 biomes.forEach((biome, j) => {
   for (let i = 0; i < 12; i++) {
     for (let y = 0; y < 3; y++) {
-      const tile = get('ground', `t/${biome}/${mats[i >> 2]}/${(i * 5 + y * 3) & 3}`);
+      const tile = get('ground', `t/${biome}/${mats[i >> 2]}/${(i * 5 + y * 3) & 3}`, 16, 16);
       if (tile) ground.blit(tile, i * 16, j * 48 + y * 16);
     }
   }
   for (let i = 0; i < 8; i++) {
-    const cap = get('ground', `t/${biome}/cap/${i & 3}`);
+    const cap = get('ground', `t/${biome}/cap/${i & 3}`, 16, 16);
     if (cap) ground.blit(cap, i * 16, j * 48);
   }
 });

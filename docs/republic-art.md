@@ -61,8 +61,8 @@ game build. Use a separate output directory because several filenames overlap.
 The command prints the foe and boss IDs in column order. The [shared frame lookup](../src/client/theme.ts)
 uses `shield` for `fare`, `watchman` for `pointsman` and `welder` for `patcher`.
 Each keeps its own slot in `foes.png`. The sheet shows the base sprites without
-in-game overlays. Missing or invalid regions are reported by sheet and key before
-any PNGs are written. Run `node --test tests/cards.test.ts` to check the
+in-game overlays. Missing, invalid or oversized regions are reported by sheet and
+key before any PNGs are written. Run `node --test tests/cards.test.ts` to check the
 [review sheet requirements](superpowers/specs/2027-01-01-review-sheets.md).
 
 **Reimporting source art.** The original archive predates the railway sheet. The current [press script](../tools/art/press.ts) follows all six rows of `plates`. It expects `sheet0.png` through `sheet5.png`, `land0.png` and `land1.png`, `heads0.png` through `heads2.png` and `boss0.png` through `boss2.png`. Check that the complete input set is available before running it. The script overwrites WebP files and `tools/art/parts.png`. Run `node tools/art/press.ts /path/to/originals` only in an isolated checkout with ImageMagick's `convert` and WebP support. Rebuild and compare the atlas, review the railway pins and check all portraits in the offline file.

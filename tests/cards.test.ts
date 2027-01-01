@@ -107,3 +107,28 @@ test('broken atlas references across sheets are reported together before any wri
   assert.deepEqual(readdirSync(out), ['portraits.png']);
   assert.equal(readFileSync(join(out, 'portraits.png'), 'utf8'), 'previous');
 });
+
+test('sprites too large for their review cell are reported before any writes', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'rr-big-sprite-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'assets'));
+  copyFileSync('assets/atlas.png', join(cwd, 'assets/atlas.png'));
+  const out = join(cwd, 'cards');
+  mkdirSync(out);
+  writeFileSync(join(out, 'ground.png'), 'previous');
+  // All of these lie inside the atlas, so only the cell they are drawn in rules them out.
+  for (const [sheet, key, w, h] of [
+    ['ground', 't/city/cap/0', 32, 10], ['ground', 't/city/cap/3', 16, 17],
+    ['ground', 't/hq/brick/0', 17, 16], ['ground', 't/jungle/dirt/0', 16, 32],
+    ['materials', 't/steel/0', 17, 16], ['foes', 'e/shield/5', 49, 32],
+  ] as const) {
+    const regions = index();
+    regions[key] = [0, 0, w, h];
+    writeFileSync(join(cwd, 'assets/atlas.json'), JSON.stringify(regions));
+    const result = run(out, cwd);
+    assert.equal(result.status, 1, key);
+    assert.match(result.stderr, new RegExp(`${sheet}: ${key} exceeds its `));
+    assert.deepEqual(readdirSync(out), ['ground.png'], key);
+    assert.equal(readFileSync(join(out, 'ground.png'), 'utf8'), 'previous', key);
+  }
+});
