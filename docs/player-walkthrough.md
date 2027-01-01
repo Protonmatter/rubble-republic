@@ -76,7 +76,7 @@ Hold Taunt and tap Melee to cycle tools. Keep Taunt held and press Special to us
 
 Belt + Fire changes your shot. Belt + Jump can slide, mantle or boost a teammate. Add Down in the air for a slam. Without the belt, hold Melee beside a light enemy to lift them. Release to throw, using Up for height or Down for a short throw.
 
-**R is a separate hero action.** It unlocks at rank III. A spare life, a rank III reserve action and the alternate special you equip in **Crew** are three different things. See the [hero table](crew.md).
+**Reserve costs one special charge.** At rank III, press **R** to use your hero's Reserve action. It shares charges with whichever special you equip in **Crew**. If you spend your last charge on Reserve, neither action works until you refill. Your spare lives are unaffected. See the [hero table](crew.md).
 
 ## Play together
 

@@ -75,7 +75,7 @@ For a new state field, inspect initialization, fresh launches, retries, cloning,
 
 ## Make a change and prove it
 
-**Example change — a railway rescue.** Decide whether a new captive is required, optional or the subject of a timed contract. Add a test for the incorrect rescue first. On 45, an optional underground worker plus two passengers must still display **2/3**. On 42, freeing a different worker before opening the span must leave the bonus incomplete.
+**Try adding a railway rescue.** Decide whether a new captive is required, optional or the subject of a timed contract. Add a test for the incorrect rescue first. On 45, an optional underground worker plus two passengers must still display **2/3**. On 42, freeing a different worker before opening the span must leave the bonus incomplete.
 
 1. Add the case in [railway.test.ts](../tests/railway.test.ts). Check the visible progress label, `contractStatus` and the actual exit condition.
 2. Use the builder's `s` tag to identify the role. Keep `s.saved` for all rescues and `s.done` for required work. A role-specific bonus can need its own condition at the moment of release.
@@ -118,7 +118,11 @@ node tools/bot-run.ts 46 --plus --players=1 --seed=212 --lives=3 --max=300 --tri
 node tools/bot-run.ts 46 --plus --players=1 --seed=212 --lives=3 --max=300 --attempt=1 --jsonl
 ```
 
-On the merge baseline the first command wins on attempt two. The second deliberately isolates the timed-out first attempt and can exit nonzero. Check `reason`, `done`, `need` and `extractionTick`. Here the objective was complete while the bot remained in a service trench. The input seed is 212. [trial.ts](../tools/trial.ts) adds the site number and 100 per prior attempt to produce the simulation seed, so passing the output `trialSeed` back as `--seed` changes the run.
+On the merge baseline the first command times out once and wins on attempt two. The second isolates the timeout. Its row shows `reason: "timeout"`, `done: 2`, `need: 2` and `extractionTick: null`. The bot completed the objective but stayed in a service trench.
+
+**Both commands exit 0.** With `--jsonl`, a timeout appears in the output. Check the last row for each case to see whether a retry succeeded. For a single replay, omit `--jsonl` to get exit code 1 if the bot fails to finish. For a full matrix, use `tools/balance-report.ts` to flag exhausted or incomplete cases.
+
+The input seed is 212. [trial.ts](../tools/trial.ts) adds the site number and 100 per prior attempt to produce the simulation seed, so passing the output `trialSeed` back as `--seed` changes the run.
 
 For the full Normal and NG+ matrices use the [tested Bash loop and comparison figures](company-line.md#balance-and-validation). Keep the modes in separate report directories. Each contains 48 sites × 2 crew sizes × 5 seeds, or 480 cases. Each case gets at most four 300-second attempts. Check both `exhausted` and `incomplete`. A first-attempt win can include checkpoint wipes.
 

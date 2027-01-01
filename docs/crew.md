@@ -41,7 +41,11 @@ Campaign clears advance the hero on your result card. If you want to level one h
 | IV | 6 | Shorter tool cooldown |
 | V | 10 | Shorter movement cooldown |
 
-Use **Crew** to equip an alternate at rank III. Toggle the same choice to return to stock. Press Special to use that selection. Press Reserve separately with **R**, **LT** or **ALT**. Weekly jobs have a fixed kit. Test your regular kit in **Mission board → Special jobs → Canteen**.
+Use **Crew** to equip an alternate at rank III. Toggle the same choice to return to stock. Press Special to use that selection.
+
+**Reserve costs one special charge.** Press **R** on a solo keyboard, **LT** on a gamepad or **ALT** on touch. Reserve and your equipped special draw from the same supply. At zero charges, neither works.
+
+Weekly jobs have a fixed kit. Test your regular kit in **Mission board → Special jobs → Canteen**.
 
 | Hero | Alternate special | What to try | Reserve action |
 | --- | --- | --- | --- |
@@ -83,5 +87,5 @@ There are 13 dossiers across 12 boss sites. Site 30 has two machines. The 31 pri
 | 32 | The Monolith | Move through the gaps in the spiral. Save a clear path to the ladder for the escape. |
 | 36 | The Harbormaster | Watch the winch. Move away from the landing, then jump the charge and clear the laser marks. |
 | 40 | The Foreclosure | Stay off the bomb line. Use the moving decks to change height between volleys. |
-| 44 | The Turnstile | Three beams sweep from low to high. Press Up at a lever during the sweep to jam the drum. |
+| 44 | The Turnstile | Four beams sweep from low to high. Press Up at a lever during the sweep to jam the drum. |
 | 48 | The Rail Baron | Each gold coupler absorbs a quarter of incoming damage. Break both before the final steam charge. |
