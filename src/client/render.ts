@@ -8,7 +8,7 @@ import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.
 import { snapOrigin, splitSlots } from './camera.ts';
 import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
-import { GAIT, RISE, SLOT_COLOR } from './theme.ts';
+import { enemyFrame, GAIT, humanShaped, RISE, SLOT_COLOR } from './theme.ts';
 import { solidPx } from '../sim/world.ts';
 import { hazardPhase, type Enemy, type Player, type State } from '../sim/state.ts';
 import { MATS, SOLID, T } from '../sim/tiles.ts';
@@ -21,7 +21,6 @@ import { bossPhase } from '../sim/bosses.ts';
 const TS = 16, CH = 16, M = 8, sign = Math.sign;
 type C2 = CanvasRenderingContext2D;
 const mk = (w: number, h: number): [HTMLCanvasElement, C2] => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!; x.imageSmoothingEnabled = false; return [c, x]; };
-const HUMAN = new Set(['rigger','watchman','skimmer','scrapper','welder','diver','surveyor','miner','guard', 'lobber', 'bomber', 'shield', 'sniper', 'jet', 'medic', 'wrecker', 'retiree', 'flamer', 'skier', 'cloaker', 'consultant', 'exo', 'enforcer', 'dummy', 'temp', 'porter', 'landlord']);
 /** Furniture and plants per biome, chosen by position. Purely decorative. */
 const INSIDE: Record<string, string[]> = { jungle: ['crates', 'drums', 'tools', 'bed', 'files', 'lamp'], city: ['desk', 'chair', 'sofa', 'plant', 'shelf', 'lamp', 'bed', 'cooler', 'vending', 'files'], desert: ['urn', 'statue', 'urn', 'crates', 'bones'], ice: ['crates', 'drums', 'bed', 'lamp', 'shelf'], bio: ['egg', 'shroom', 'drums', 'egg'], hq: ['desk', 'chair', 'files', 'server', 'cooler', 'vending', 'plant', 'statue', 'sofa'], hub: ['crates', 'tools', 'drums', 'desk'] };
 const OUTSIDE: Record<string, string[]> = { jungle: ['grass', 'fern', 'grass', 'bush', 'grass', 'palm', 'fern'], city: ['hydrant', 'bench', 'bin', 'cone', 'sign'], desert: ['cactus', 'bones', 'cactus'], ice: ['pine', 'crates', 'pine', 'cone', 'pine', 'drums', 'snowman'], bio: ['shroom', 'egg', 'shroom'], hq: ['plant', 'bin', 'cone'], hub: ['cone', 'sign', 'bench', 'plant'] };
@@ -380,10 +379,10 @@ export class Renderer {
       }
       if (e.hurt > 2) sprTint(c, n, '#ffffff', X - 64, Y - 118, fl && !up, 0.55); if (bossPhase(e, d) > 0 && s.tick % 9 === 0) this.fx.puff(x + (Math.random() - 0.5) * d.w, y - d.h * Math.random(), 1, 1); return;
     }
-    const hum = HUMAN.has(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
+    const hum = humanShaped(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
     if (e.burst > 0 || (e.k === 'sniper' && e.st > 0) || (e.k === 'bomber' && e.st > 0 && (f >> 2) % 2)) fr = 5; else if (Math.abs(e.vx) > 0.15 || e.k === 'drone' || e.k === 'crawler' || e.k === 'nest') fr = 1 + ((s.tick >> (Math.abs(e.vx) > 1.4 ? 2 : 3)) & 3);
     const loose = hum && (e.toss > 0 || !!e.held), out = hum && !loose && e.stun > 14 && e.ground, wildly = hum && e.fear > 0; if (loose || wildly) fr = 6 + ((s.tick >> 2) & 1); else if (out) fr = 6;
-    const n = `e/${e.k==='fare'?'shield':e.k==='pointsman'?'watchman':e.k==='patcher'?'welder':e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
+    const n = enemyFrame(e.k, fr); if (e.k === 'burrow' && e.st === 1) return;
     const scale=enemyScale(s.job?.flags,d.boss);
     if(scale!==1){c.save();c.translate(X,Y);c.scale(scale,scale);c.translate(-X,-Y);}
     if (e.cloak&&!e.visible) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);
