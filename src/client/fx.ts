@@ -6,7 +6,7 @@ import { SOLID } from '../sim/tiles.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { HEROES, PERKS } from '../content/heroes.ts';
 import { POWERS, WEAPONS } from '../content/weapons.ts';
-import { THEME_DUST } from './theme.ts';
+import { enemyFrame, THEME_DUST } from './theme.ts';
 
 interface Bit { x: number; y: number; vx: number; vy: number; l: number; m: number; c: string; z: number; g: number; b: boolean; s: string; r: number; vr: number }
 interface Boom { x: number; y: number; t: number; z: number; own?: number }
@@ -79,7 +79,7 @@ export class Fx {
         const bug = ['crawler', 'spitter', 'nest', 'mite', 'leech', 'burrow'].includes(k);
         const how = String(e.ty ?? 'bullet'), wet = bug ? GOO : RED;
         this.spray(e.x, e.y, dir, n * 2, wet, how === 'blast' ? 5 : 3.4); this.burst(e.x, e.y, n * 0.7, 2.8, wet, 2.4, 60, 1); this.punch(-dir * 1.6, 0, d);
-        if (how !== 'acid') this.body(`e/${k}/6`, e.x, e.y + 8, dir, how, dir > 0, wet);
+        if (how !== 'acid') this.body(enemyFrame(k, 6), e.x, e.y + 8, dir, how, dir > 0, wet);
         // Office workers burst into paperwork.
         if (!bug) for (let i = 0; i < 7; i++) this.add(e.x, e.y - 4, dir * 1.6 + (Math.random() - 0.5) * 4, -2 - Math.random() * 3, 110 + Math.random() * 60, '#f6f3ea', 4, 0.05, true, 'paper');
         break;

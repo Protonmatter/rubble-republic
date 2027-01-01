@@ -15,6 +15,14 @@ const enemySprites = new Map([
   ['pointsman', 'watchman'],
   ['patcher', 'welder'],
 ]);
+/** Sprites drawn 32 x 32 with the feet on row 30. Other enemies use 48 x 40 and row 38. */
+const HUMAN = new Set([
+  'rigger', 'watchman', 'skimmer', 'scrapper', 'welder', 'diver', 'surveyor', 'miner', 'guard', 'lobber',
+  'bomber', 'shield', 'sniper', 'jet', 'medic', 'wrecker', 'retiree', 'flamer', 'skier', 'cloaker',
+  'consultant', 'exo', 'enforcer', 'dummy', 'temp', 'porter', 'landlord',
+]);
+const enemySprite = (id: string): string => enemySprites.get(id) ?? id;
+export const humanShaped = (id: string): boolean => HUMAN.has(enemySprite(id));
 export function enemyFrame(id: string, frame: number): string {
-  return `e/${enemySprites.get(id) ?? id}/${frame}`;
+  return `e/${enemySprite(id)}/${frame}`;
 }

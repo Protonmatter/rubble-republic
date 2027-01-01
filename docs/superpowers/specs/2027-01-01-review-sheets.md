@@ -8,7 +8,7 @@ The first three foes have gameplay IDs that differ from the sprites they use.
 1. The renderer and review exporter share one pure enemy frame lookup. Resolve
    `fare` to `shield`, `pointsman` to `watchman` and `patcher` to `welder`.
    Preserve the frame number and use every other ID literally. Keep the renderer's
-   animation, positioning and conditional Fare Inspector overlay separate.
+   animation and conditional Fare Inspector overlay separate.
 2. Keep one 48 × 42 cell per non-boss except `dummy`, in content order, including
    repeated artwork. Centre frame 5 horizontally, align it to the bottom and scale
    by 3 with nearest-neighbour sampling. Keep boss frame 2 and both ID lists.
@@ -20,6 +20,10 @@ The first three foes have gameplay IDs that differ from the sprites they use.
 4. Keep [RR-0004](../../rfc/RR-0004-art-pipeline.md) intact. The atlas and normal
    contact sheets must rebuild byte for byte. No changes to art sources, enemy
    definitions, simulation, saves or multiplayer protocol.
+5. In the game, place each enemy by the size of the sprite it is drawn with, and
+   use the shared lookup for the body it leaves. The three railway enemies must
+   stand on the floor, lie down when stunned and leave a body like the crew whose
+   art they wear.
 
 ## Verification
 

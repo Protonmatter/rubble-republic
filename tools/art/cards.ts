@@ -19,12 +19,12 @@ const sheets: { name: string; image: Px; scale: number }[] = [];
 function get(sheet: string, key: string): Px | undefined {
   const region = index[key];
   if (!Array.isArray(region) || region.length !== 4 || !region.every(Number.isSafeInteger)) {
-    errors.add(`${sheet}: ${key} — ${region === undefined ? 'missing' : 'expected [x, y, width, height] integers'}`);
+    errors.add(`${sheet}: ${key}: ${region === undefined ? 'missing' : 'expected [x, y, width, height] integers'}`);
     return;
   }
   const [x, y, w, h] = region;
   if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > atlas.width || y + h > atlas.height) {
-    errors.add(`${sheet}: ${key} — invalid region [${region}] for ${atlas.width}x${atlas.height}`);
+    errors.add(`${sheet}: ${key}: invalid region [${region}] for ${atlas.width}x${atlas.height}`);
     return;
   }
   const sprite = new Px(w, h);
