@@ -46,7 +46,7 @@ export const biographies: Record<string, string> = {
 };
 
 export const intel: Record<string, string> = {
- turnstile:'Three beams sweep from low to high. Press Up at a lever during the sweep to jam the drum.',
+ turnstile:'Four beams sweep from low to high. Press Up at a lever during the sweep to jam the drum.',
  baron:'Each gold coupler absorbs a quarter of incoming damage. Break both before the final steam charge.',
   crusher: 'Jump the charge. Keep moving when the bucket rises and leave room for the landing.',
   rainmaker: 'Move out from under the bomb run. Watch the three dotted lanes before a volley.',

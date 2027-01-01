@@ -1,14 +1,18 @@
 # RR-0002: Lobbies and rollback netcode
 
+**Current wire version · 12.** [Protocol constants](../../src/net/protocol.ts) · [Rollback engine](../../src/net/rollback.ts) · [Relay](../../src/server/server.ts) · [Manual checks](../developer-walkthrough.md#verify-a-network-change)
+
+Protocol numbers below 12 document migrations. Deploy the web client, desktop clients and relay together.
+
 Status: Accepted. Key words per RFC 2119 and RFC 8174.
 
 ## 1. Transport
 WebSocket (RFC 6455). Control frames are UTF-8 JSON text (RFC 8259). Input frames are binary. The server is a relay and MUST NOT run the simulation. The same port serves the browser client over HTTP and `GET /healthz`.
 
 ## 2. Rooms
-1. A room has a 5-character code, a public flag, an optional password, 4 slots and one host (the lowest occupied slot).
+1. A room has a 5-character code, a public flag, an optional password, four player seats (0–3), two spectator seats (4–5) and one host. The creator starts in seat 0. A later join in a lower seat does not take over leadership.
 2. The server MUST validate every message, cap frames at 4 MiB for snapshots and 64 KiB otherwise, limit message rate, and strip control characters from names.
-3. If the host leaves, the next lowest slot becomes host. The game continues, because every peer holds the full state.
+3. If the host leaves a running relay, the lowest remaining active player becomes host. Spectators cannot inherit leadership. With no players left, the room ends. Leaving an embedded desktop host also stops that relay.
 
 ## 3. Input frame (binary, little endian)
 `u8 type=1, u8 slot, u32 firstTick, i8 advantage, u8 count, u16 bits[count]`. The server MUST overwrite `slot` with the sender's slot.
@@ -34,7 +38,17 @@ Co-op between friends. Peers can cheat, and this is accepted. A peer MUST NOT be
 2. A replay that reaches back to before a player left MUST use that player's recorded inputs.
 3. If a command lands inside a snapshot that is on its way, the server MUST ask for a new snapshot.
 
-## 8. Protocol 5 and personal progress
+## 8. Protocol 12 and room state
+
+Creation and join messages MUST carry the current version. A mismatch returns `Version mismatch. Update the game.` before assigning a player or spectator slot. Preview 10 predates the retry fixes. Preview 11 has the shorter railway. A shared hub hash cannot guarantee that two peers construct identical levels. Change the protocol when deterministic gameplay diverges, even if the packet layout stays the same.
+
+- Input frames carry 1–128 masks. A mask holds movement and action bits, three rank bits and the reserve, order and variant bits. A synchronized outfit command carries the seat, join tick, uniforms and optional kit selections. Resolve rank and variant for the active hero, including after swaps.
+- A spectator may follow a player and request an open seat at Home Turf. Promotion starts a new identity. Spectators have no ballot, gameplay input or campaign credit.
+- Only the host can dispatch, share the Workshop grid or remove a participant. Changing a proposed job, site, difficulty or shared map clears readiness. Each playing seat MUST be ready before dispatch. Job, site and difficulty are counted separately. Lobby ties prefer the host when tied for first, then seat order. Tally votes use the simulation.
+- The relay validates a 336-cell Workshop grid. Local slots, previous edits and verification results stay on the author’s device. A host change must refresh an open roster so launch and sharing controls follow the active host.
+- [Regression checks](../../tests/net.test.ts) cover mismatches. [Browser checks](../../tools/line-check.ts) cover promotion and host transfer. [Full-room checks](../../tools/room-check.ts) cover recovery.
+
+## 9. Personal progress and earlier formats
 
 Protocol 3 adds the turning group, the freeze counter, held and thrown enemies, and the melee and lift timers to the state. Protocol 4 adds the flip timer, the mid-air jump and the rule that every explosive goes off. Protocol 5 stores action presses made during hit freeze and the return position of each practice dummy in snapshots. The input format is unchanged. Hosts, players and relays must update together.
 
@@ -44,7 +58,7 @@ The online client consumes the confirmed timeline and checks both seat and join 
 
 Leadership transfer requires a running relay. Leaving a desktop-hosted game also shuts down the built-in relay. Tell the host before they leave.
 
-## Protocol 8 and room recovery
+## 10. Recovery introduced in protocol 8
 
 Protocol 8 distinguishes a full room from other join errors with the optional `reason: 'full'` field. The updated client and relay also enforce matching versions because Derby scoring, relay baton ownership and Giants melee hit detection affect deterministic state. Protocol 7 clients need to update before joining.
 
@@ -52,6 +66,6 @@ A disconnected guest first waits 700 ms. Every attempt shares one deadline, 30 s
 
 Spectator pings keep their own connection alive. A paused solo host can remain connected with spectators. With multiple players, the relay removes at most one idle player per room per sweep, starting with the oldest input tick. This gives the remaining players time to send inputs again if they reached the rollback limit while waiting for the disconnected seat.
 
-## Protocol 9 and NG+ reinforcements
+## 11. NG+ reinforcements since protocol 9
 
-A host can open an active NG+ run to friends. On mission 16, the first skimmer check stays at mission tick 220 and subsequent checks run every 520 ticks. Other NG+ bosses keep the 260-tick interval. Protocol 8 clients would simulate extra enemies starting at tick 480, so players and relays must update together. The snapshot format is unchanged.
+A host can open an active NG+ run to friends. On mission 16, the first skimmer check stays at mission tick 220 and subsequent checks run every 520 ticks. The Rail Baron at 48 also uses the 520-tick interval in the current build. Other NG+ bosses use 260 ticks. A change in this interval alone can put old clients on a different timeline.

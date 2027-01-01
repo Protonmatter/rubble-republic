@@ -1,6 +1,6 @@
 # Weight and chaos: design
 
-Status: approved in chat on 2026-12-29 ("all of the above, go until completely finished"). Detailed calls below are mine.
+**Design history** · Approved on 2026-12-29 and implemented in [PR #3](https://github.com/Protonmatter/rubble-republic/pull/3) at `9c105be`. The goals below describe the pre-change build. Later changes to attribution, tools and protected objectives are in the [journal](../../journal.md), [simulation rules](../../rfc/RR-0001-simulation.md) and [current contract rules](../../rfc/RR-0003-content.md).
 
 ## Why
 The game has the parts of a demolition run and gun, but each part feels flat next to the genre leader: towers drop straight down, enemies never react, every hero hits things the same way, and most rooms are empty. The goal is that every ten seconds something falls over, runs away, or sets off something else.

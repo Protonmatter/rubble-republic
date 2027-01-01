@@ -1,6 +1,6 @@
 # Rubble Republic demolition playtest implementation plan
 
-**Status** — Implementation complete on a local branch. Physical devices, the five other native launch environments and human playtesting remain release checks.
+**Historical implementation record** · [PR #2](https://github.com/Protonmatter/rubble-republic/pull/2) merged at `0c64b7e` into #1 and then reached main at `818f1e5`. The initial Docklands jobs were Crane Strike and Deep Storage. The numbered sites 33–40 came later. Use the [current human checks](../../playtests/company-line.md) for physical devices and [the journal](../../journal.md#company-line-integration) for the latest native results.
 
 **Goal** — Turn the reviewed build into a playable co-op update that rewards changing the level, keeps earned progress and supports repeat runs.
 

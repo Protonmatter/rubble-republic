@@ -1,5 +1,25 @@
 # Project journal
 
+[Handbook](README.md) · [Current build and evidence](company-line.md) · [Player walkthrough](player-walkthrough.md) · [Developer walkthrough](developer-walkthrough.md)
+
+## Merged history
+
+Read down the table for integration order. Two changes landed through another branch. PR #2 went into #1, and #7 went into #6. All seven are included in [main at 45b5056](https://github.com/Protonmatter/rubble-republic/commit/45b5056d170f68c3162ee36d7343e6196addd45b).
+
+| Pull request | Merge commit and destination | What reached the game |
+| --- | --- | --- |
+| [#2](https://github.com/Protonmatter/rubble-republic/pull/2) | `0c64b7e` → #1 | Repaired co-op credit and checkpoint recovery. Introduced demolition contracts, a test yard and two standalone Docklands jobs. |
+| [#1](https://github.com/Protonmatter/rubble-republic/pull/1) | `818f1e5` → main | Imported the game and folded in #2. The starting campaign had 32 sites, one simulation, a relay, an offline build and desktop packaging. |
+| [#3](https://github.com/Protonmatter/rubble-republic/pull/3) | `9c105be` → main | Added turning structures, chain reactions, panicked staff, throws, hero-specific melee, backflips and new sound effects. Hardened rollback and level completion. |
+| [#4](https://github.com/Protonmatter/rubble-republic/pull/4) | `81acadf` → main | Improved save recovery, personal progress, split views, contract feedback, site balance and delayed demolition credit after a player leaves. |
+| [#5](https://github.com/Protonmatter/rubble-republic/pull/5) | `af66724` → main | Added the 40-site campaign, six specialists, equipment, Workshop, replay modes, illustrated profiles and room recovery. Adjusted the Auditor in NG+. |
+| [#7](https://github.com/Protonmatter/rubble-republic/pull/7) | `59a8198` → #6 | Added diggable service rooms, longer railway routes and more structures. Fixed rescue attribution, the final crane on 42 and mixed-build joins. |
+| [#6](https://github.com/Protonmatter/rubble-republic/pull/6) | `45b5056` → main | Integrated the complete Company Line, 48 sites, 13 bosses, rank III choices, drills, circuits and synchronized crew play on protocol 12. |
+
+The entries below preserve earlier measurements and contemporaneous limitations. Use the [latest verification](#company-line-integration) for the integrated build.
+
+## Original build
+
 Date: 2026-12-28. This file records the steps, the reasons behind them, and what is still untested.
 
 ## Steps
@@ -46,10 +66,10 @@ Date: 2026-12-28. This file records the steps, the reasons behind them, and what
 | `tools/online.ts` | Three browsers host, join, play, chat and lose their host |
 | `tools/desktop.ts` | Starts two copies of a packaged build and plays online between them |
 | `tools/shots.ts` | Screenshots of any mission, menu or cutscene |
-| `tools/art/cards.ts` | Review sheets for the design canvas |
+| `tools/art/cards.ts` | Historical review exporter. For the expanded roster, see the [current art workflow](republic-art.md#5-rebuild-and-verify). |
 | `tools/package.ts` | Desktop packages |
 
-## Not verified
+## Original build checks still open at the time
 
 - The macOS, Windows and Linux arm64 packages were built but never started. Only Linux x64 ran. `release.yml` starts each package on a matching machine when a `v*` tag is pushed.
 - The two GitHub workflows and the Docker image have not run yet. The build container could not reach the npm registry.
@@ -158,3 +178,33 @@ Playtest notes: a special thrown and then left behind seemed to vanish without e
 - **Departing guests.** In Mission 1 the first three pipe kills used to give a replacement guest 15 points. Rolling pipes now keep moving without crediting the replacement. The same rule covers projectiles, delayed blasts and thrown enemies. Sticky charges and dynamite can still earn the crew a Mission 29 bonus after their owner leaves. Normal and Ironhard retain their own friendly fire rules.
 - **Crane footing.** The tile directly below the mast is part of its support. Cutting it can earn the bonus even if debris queued the first stability check. The hook must still detach. Regression cases cover Missions 10 and 29, enemy cuts and restored snapshots.
 - **Balance check.** All 320 Normal cases cleared. The 334 attempt records, including events, matched `f7eb50f` exactly. Crews cleared 311 cases on the first attempt and 174 without a wipe.
+
+## Docklands and Republic Art
+
+PR #5 extended the numbered campaign to sites 33–40. This is distinct from the two Docklands side jobs that shipped with #2. The [implementation record](superpowers/plans/2026-12-30-docklands.md) covers the presentation settings, belt, four-player play, Docklands builders, challenge rules, events and Workshop. Six recruits brought the roster to 18. The original [illustration pass](republic-art.md) covered 11 bosses and the dispatch radio, with local Night shift outfits, prints, combat portraits and a printable guide.
+
+The final review fixed roster redraws with quoted names, Derby scoring on player-built concrete, stale relay batons, idle hosts with spectators and reconnecting to a full room. The Auditor's solo NG+ pressure prompted a longer escort interval. The current interval also applies at site 48. Saved progress remained at version 1.
+
+## Company Line integration
+
+The six updates added objective and danger cues, controllable demolition and bracing, alternate specials, crew coordination, the eight-site railway and repeatable endgame jobs. The underlying simulation now has a two-chapter boundary. Site 40 ends the original campaign and 48 ends the railway. The original NG+ gate checks all of 1–40. Three drills, phase practice, Workshop tests and replay jobs have distinct credit rules.
+
+**Review findings and fixes**
+
+- [PR #6](https://github.com/Protonmatter/rubble-republic/commit/9a0684e) retained the first freight route on 46, kept the pursuing rig on 47, refreshed host-only controls during migration, reset countdowns on destination changes, restored selected practice phases and preserved failed light and ladder contracts across retries.
+- [PR #7](https://github.com/Protonmatter/rubble-republic/commit/a0e2f13) isolated the operator rescue on 42, used required passengers for 45 and moved the last obstruction out of the crane drop on 42. Both preview builds had shared protocol 10 even though the maps differed. The corrected base used 11. The expanded maps use 12. Mismatched guests and spectators are refused in both directions.
+- The eleven new regressions cover six simulation cases in [line-retries](../tests/line-retries.test.ts), three in [railway](../tests/railway.test.ts), one in [net](../tests/net.test.ts) and an open-roster host transfer in [line-check](../tools/line-check.ts). The browser case is separate from the Node test count.
+- The solo NG+ boss retry rule keeps reached phases and defeated bosses outside Ironhard. It helps when a player beats a boss without a flag and falls on the way to extraction. An additional 100-case check on site 46 produced 99 opening clears. The solo NG+ bot at seed 212 timed out in a trench and won on attempt two. Keep this separate from the standard seeds.
+
+**Evidence for the merge**
+
+Both pull requests passed their checks before #7 joined #6. The combined commit passed all ten jobs before #6 joined main. GitHub reported zero changed files between `a0e2f13` and `59a8198`, and again between `59a8198` and `45b5056`.
+
+| Check | Observed result |
+| --- | --- |
+| [Combined CI](https://github.com/Protonmatter/rubble-republic/actions/runs/53055940647) | 356 Node tests, browser scenarios and server image passed |
+| [Campaign and network](https://github.com/Protonmatter/rubble-republic/actions/runs/53055940646) | 480/480 Normal and 480/480 NG+, with zero resyncs in 108,000 four-client ticks |
+| [Desktop rehearsal](https://github.com/Protonmatter/rubble-republic/actions/runs/53055940651) | All six application launches passed, covering macOS, Windows and Linux on x64 and arm64 |
+| [Main after merge](https://github.com/Protonmatter/rubble-republic/actions/runs/53057116036) | CI passed on `45b5056` with 356 passed, zero failed and zero skipped |
+
+See the [matrix breakdown](company-line.md#balance-and-validation) for first attempts and wipes. The [human test sheet](playtests/company-line.md) keeps controller, touch, onboarding and real-network observations separate. A tagged release has its own workflow.

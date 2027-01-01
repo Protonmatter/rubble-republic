@@ -1,6 +1,8 @@
 # Docklands and Beyond implementation plan
 
-Implement in the current session using the executing-plans workflow. Branch from 81acadf. Keep the offline HTML, numeric campaign IDs, version 1 progress files and deterministic rollback. Use new controls and opt-in modes to protect the established routes through missions 1–32.
+**Historical implementation record** · [PR #5](https://github.com/Protonmatter/rubble-republic/pull/5) extended `81acadf` and merged at `af66724`. The five updates retained the offline HTML, numeric campaign IDs, version 1 saves and deterministic rollback. The figures below record the 40-site milestone.
+
+[Republic Art](../../republic-art.md) records the portrait and sprite work. [The Company Line](../../company-line.md) records the later expansion to 48 sites, the current network version and the two-mode campaign results.
 
 ## Update 1 • Presentation and Feel
 - [x] Cover profile migration and rendering budgets with tests. Add scalable particles, light, weather, flash and motion settings to the renderer, profile and options.

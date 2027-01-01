@@ -1,6 +1,8 @@
 # Rubble Republic
 
-An original co-op run and gun platformer for 1 to 4 players. Everything except bedrock can be blown up, burned, dug through or dropped on someone. The setting, characters, code, art and sound are all made for this project.
+[Player walkthrough](docs/player-walkthrough.md) · [48 mission routes](docs/campaign-walkthrough.md) · [Crew and loadouts](docs/crew.md) · [Developer walkthrough](docs/developer-walkthrough.md) · [All documentation](docs/README.md)
+
+An original co-op run and gun platformer for 1 to 4 players. Dig through walls, topple towers and turn falling freight into a weapon. Bedrock protects essential routes. The setting, characters, code, art and sound are all made for this project.
 
 - 18 playable heroes, including six Docklands specialists, each with a weapon, special, trait and melee of their own.
 - An illustrated field guide with animated previews, 13 boss dossiers and 31 collectible prints.
@@ -14,11 +16,13 @@ An original co-op run and gun platformer for 1 to 4 players. Everything except b
 
 Choose **Crew** on the title screen to browse the full cast. Select a portrait for a biography, a kit breakdown and a live sprite preview. **Boss intel** lists attack phases and how to dodge them. The mission board marks boss encounters, including both units at site 30. Press Tab to skip a briefing.
 
-Recruit heroes and clear boss sites to fill **Prints**. Previewing a locked hero keeps the regular deployment requirements in place. Three campaign clears with a hero unlock that hero's **Night shift** uniform. Toggle it in their profile. The choice is saved on your device and applies to local seats, including when you play online.
+Recruit heroes and clear boss sites to fill **Prints**. Previewing a locked hero keeps the regular deployment requirements in place. Three campaign clears with a hero unlock that hero's **Night shift** uniform. Toggle it in their profile. The choice is saved on your device and travels with your seat in an online room. Your campaign history stays local.
 
 ## Play
 
-Tagged builds publish desktop packages on the Releases page after the native launch checks pass.
+Choose **Start digging → Normal → Declare independence** for a first run. In Break Room, rescue a worker, stand beside the survey spire until the charge is planted, then board the ship. [Follow the first three missions](docs/player-walkthrough.md#clear-break-room).
+
+The Company Line and its railway expansion are on [main](https://github.com/Protonmatter/rubble-republic/commit/45b5056d170f68c3162ee36d7343e6196addd45b). A release tag publishes the game separately after native checks pass. Check [Releases](https://github.com/Protonmatter/rubble-republic/releases) for a matching package or [build from source](docs/developer-walkthrough.md#run-a-local-game). Use packages from a source you trust and compare the checksum with the release manifest.
 
 | System | First start |
 | --- | --- |
@@ -26,7 +30,7 @@ Tagged builds publish desktop packages on the Releases page after the native lau
 | Windows | Unzip and run `Rubble Republic.exe`. SmartScreen may warn, because the file has no paid certificate. Choose More info, then Run anyway. |
 | Linux | Unpack and run `./rubble-republic`. If it reports a sandbox error, run `sudo chown root chrome-sandbox && sudo chmod 4755 chrome-sandbox` in the folder. |
 
-`rubble-republic.html` is the whole game in one file. Open it in a browser for solo or same-screen play.
+`rubble-republic.html` contains the game in one file. Open it in a browser for solo or same-screen play. The local build writes it to `dist/rubble-republic.html`.
 
 ### Sound
 
@@ -43,7 +47,10 @@ Wood, steel, concrete, earth, glass, ice and organic surfaces sound different un
 | Fire | J or X | F | Quote |
 | Special | K or C | G | Semicolon |
 | Melee, dig | L or V | H | L |
-| Taunt | T | T | Slash |
+| Taunt / belt | T | T | Slash |
+| Reserve action | R | R | Period |
+| Orders | Q | Q | Comma |
+| Skip | Tab | Tab | Tab |
 
 Choose **Same screen** at the title or press F2 during local play to toggle the second keyboard player. Press Jump again in the air for a backflip. Hook gets a third jump and Whisper gets a dash. Move into a wall and hold Jump to climb. Hold Down and tap Melee to dig below you. Tap Melee to strike. Hold it beside someone light to lift them, then let go to throw: level, Up for high or Down for short. Shoot the rope above a hanging load, the tap on a gas tank or the straps on a stack of pipes. Stand close to a worker for a rescue. A rescue revives a fallen teammate first. On Ironhard, each player has one life and there are no flags or spare lives.
 
@@ -74,22 +81,22 @@ Open **Options → Picture & accessibility** to choose Low, Balanced, High or Ul
 
 ## Mission board
 
-Open the board from the title or the local Home Turf pause menu. Each region is a site plan with one marker per mission. Highlight a marker to read its goal, set piece, contract and record. The marker's edge shows the best medal. At the tally use Jump to advance or Melee to return home.
+Open the board from the title or the local Home Turf pause menu. Each region is a site plan with one marker per mission. Highlight a marker to read its goal, set piece, contract and record. The marker's edge shows the best medal. At the tally, use Jump or Fire to advance, Special to replay or Melee to return home. In a group these actions cast votes.
 
 - **Next mission** shows the next unlocked mission. **Find stamp** cycles through unlocked contracts you still need, skipping stamps you already earned. Both shortcuts let you read the brief before you press **Play**.
-- A clear earns bronze. Complete the side contract or finish with zero deaths and retries for silver. Do both in a single run for gold. Records separate difficulty and AI assistance. All humans sharing a screen use the same local profile, and each of them earns the clear for the hero they played.
+- A clear earns bronze. Complete the side contract or finish with zero deaths and retries for silver. Do both in a single run for gold. Records separate difficulty and AI assistance. All humans sharing a screen use the same local profile, and each distinct hero on their result cards gains one mastery clear.
 - Complete a contract for a blue helmet lamp. Three campaign clears as a hero unlock gold chevrons. Toggle these in **Crew & gear**. Best rescues per mission count toward the three Home Turf workshops at 1, 4 and 8 workers.
-- **Special jobs** offers a rotating weekly mission, **Last Shift** for 120 seconds of survival, **Boss Rush** across eight arenas and two **Docklands** missions. In **Crane Strike**, save both workers before dropping the tower for the bonus. In **Deep Storage**, board the drill with Up, hold Down and Melee to drill, and eject with Special.
+- **Special jobs** offers a rotating weekly mission, **Last Shift** for 120 seconds of survival, the **Classic** boss circuit across eight arenas and two **Docklands** missions. In **Crane Strike**, save both workers before dropping the tower for the bonus. In **Deep Storage**, board the drill with Up, hold Down and Melee to drill, and eject with Special.
 - **Build a test yard** stores one 14 by 7 layout locally. Pick a material, paint the cells and play from left to right. **Undo** and **Redo** cover up to 50 edits in this session. Clearing the grid counts as one edit. Check the tile count and save status below the grid. Practice awards no records. Special jobs never unlock campaign doors.
 - New Republic changes the difficulty and replaces progress only on confirmation. Back keeps the current campaign.
 - On touchscreens, tap a marker to read the brief, then press Play to launch. Campaign contracts on missions 5, 10, 13, 19, 24, 29 and 33–48 award separate stamps. Old medals stay in your book. Weekly jobs now use versioned records and a mission-relative clock.
 
 ### The Company Line
 
-Finish the original 40 missions to unlock NG+ and site 41. Both chapters have their own ending. Sites 41–48 take the worker train home through switchyards, live rails and a moving rescue. The Turnstile and the Rail Baron have dossiers and practice rounds in Boss Intel. Try both routes on **42 · The Last Support**. Cut the striped foot or use the winch beside the yellow load. Rescue the operator before opening either route for the stamp.
+Clear every site from 1 through 40 to unlock NG+ and site 41. Site 40 returns you home. Pick region 08 from the board for [the railway routes](docs/campaign-walkthrough.md#08--the-company-line). Both chapters have their own ending. Sites 41–48 take the worker train home through switchyards, live rails and a moving rescue. The Turnstile and the Rail Baron have dossiers and practice rounds in Boss Intel. Try both routes on **42 · The Last Support**. Cut the striped foot or use the winch beside the yellow load. Rescue the operator before opening either route for the stamp.
 
 - **Mission board → Special jobs** opens three training drills. You can also press Down and Skip at the Home Turf stalls. A stall starts the same countdown as a door, so the crew can still pick another. Retry rebuilds the drill. The Canteen has a material-cutting Seam Saw, a temporary landing pad from the Foam Cannon and a Signal Flare that draws ordinary patrols.
-- **Circuits** keeps the classic eight encounters ending at site 32. Docklands, Republic and Company Line have their own finish lines, records and clean times. Practice never grants campaign clears.
+- **Circuits** includes the classic eight encounters ending at site 32. Docklands, Republic and Company Line have their own finish lines, records and clean times. Practice never grants campaign clears.
 - **Aftershocks** follows three rescue calls in the quarry, frozen cable line and flooded port. **Port week** adds a fixed Monday UTC rotation with an unscored practice copy.
 - **Crew evening** runs Derby, Relay and Double Trouble in sequence. The Derby winner's finishing position chooses the Relay obstacles. Each arena resets. The team earns a medal at the end.
 
@@ -105,7 +112,7 @@ Clear The Monolith to unlock Port Authority. Existing saves carry over. The seve
 
 ## Moving or recovering a save
 
-From the title choose **Options → Save & recovery → Export progress** before changing device, browser, site address or desktop installation. The JSON includes clears, records, mastery, stamps and your Test Yard. It excludes your server, name, bindings and sound settings. On the destination, choose the file in the same menu, compare the clears, records and yard tiles, then select **Replace progress** or **Cancel**. This keeps that device’s controls and settings. Only version 1 saves up to 1 MiB are accepted. To undo, select **Preview previous backup** and confirm. Only the last local replacement is backed up.
+From the title choose **Options → Save & recovery → Export progress** before changing device, browser, site address or desktop installation. The JSON includes clears, records, mastery, stamps and your Test Yard. It excludes your server, name, bindings, sound settings and Site workshop library. Export each Workshop blueprint separately. On the destination, choose the file in the same menu, compare the clears, records and yard tiles, then select **Replace progress** or **Cancel**. This keeps that device’s controls and settings. Only version 1 saves up to 1 MiB are accepted. To undo, select **Preview previous backup** and confirm. Only the last local replacement is backed up.
 
 A **Session only** warning means new progress may disappear on exit. Export it first. Free space or enable storage and use **Retry saving**. If another tab changed the save, reload before importing. Unreadable originals are protected from automatic writes. Restore a valid export to replace one, or confirm **New republic** or **Erase progress** to start over. Restoring or starting over keeps the damaged original in the browser storage key `rubble-republic.save.damaged` and preserves the previous backup.
 
@@ -113,20 +120,22 @@ If you see a warning about unsaved progress in **New Republic**, use **Export pr
 
 Choosing **Play without saving** leaves your existing on-device save untouched. Changes to settings, the yard and campaign progress stay in memory even if storage becomes available again. In **Save & recovery**, use **Export progress** to keep a separate file or **Enable saving → Save now** to replace the local save and resume autosaving. The previous readable campaign becomes your backup. Reloading without saving discards that temporary session.
 
-Play online with matching versions of the client and relay. This build uses protocol 12. Upgrade or roll back both together.
-
-See the [Company Line build notes](docs/company-line.md) and the [Docklands verification record](docs/superpowers/plans/2026-12-30-docklands.md).
+See the [current build notes](docs/company-line.md) and [historical verification records](docs/README.md#records-and-older-designs).
 
 ## Host a lobby
 
-**Pause → Roster & voting** shows the room, latency, players and spectators. In the hub, choose a job, hero, site and difficulty. The host can share a validated Workshop map for practice. Changing the map or host proposal resets readiness. Spectators can take an open seat at Home Turf. On the results screen, vote Jump for next, Special for retry or Melee for home. Select **Submit & ready** to confirm. Once everyone is ready, the host can launch the vote. The most votes win, with host preference on a tie. Unlocked kits and sites come from the room's campaign. You can still walk into a hub portal. The host can remove a participant.
+Use **protocol 12** on hosts, guests, spectators and relays. Upgrade or roll back together. The old protocol 10 and 11 previews use different railway rules. A mismatch is rejected before seat assignment.
 
-Up to four players and two spectators can connect. Spectators use **Spectate** with the code and any password. They can follow individual players from the roster and receive no progress. After an unexpected disconnect, a guest tries to rejoin on a fresh seat. If the relay cannot be reached or the room is still full, the game retries every two seconds for up to 30 seconds. Opening another menu cancels recovery. A spectator alone cannot cause an idle host to lose the room. Recent server history is device-local. Room codes and passwords are excluded.
+1. Choose **Online** on the title screen or **Open to friends** in solo local play. Copy the invite from the room menu. Guests paste it into Online play, choose **Use invite** and check the server before joining. Share the password separately.
+2. Open **Roster & voting** at Home Turf. Pick the job, site, difficulty and hero, then **Submit & ready**. The host can share a validated Workshop map for practice. A different map or a change to the host's proposed job, site or difficulty clears readiness.
+3. When everyone is ready the host chooses **Launch vote**. Job, site and difficulty are decided separately. The host breaks a tie when their choice is tied for first. Otherwise seat order resolves it. Sites and heroes depend on the room's campaign. Walking into a portal is another way to start.
+4. The online menu leaves play running. On the results screen Jump or Fire votes for next, Special for replay and Melee for home. These votes are separate from lobby readiness.
 
+A room allows four players and two spectators. Use **Spectate** to watch without progress, follow a player in the roster or take an open seat at Home Turf. After a drop, a guest retries for up to 30 seconds. Opening another menu cancels recovery. A fresh join has a new seat identity. The host can remove a participant. Only the dedicated relay survives its original host leaving. Recent server history stays on the device and excludes room codes and passwords.
 
-Hosts, clients and relays must all use protocol 12. Choose **Online** at the title or **Open to friends** in a solo local session. Pause to copy the address and room code. Paste into Online play and select Use invite to preview the destination. Private rooms do not advertise occupancy. The game keeps running while an online menu is open. Passwords stay out of copied invites.
+### Server options
 
-1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For friends outside your network, forward TCP port 7777.
+1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For internet play, use a dedicated relay behind a TLS proxy.
 2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.
 3. **Docker.** `docker build -t rubble-republic . && docker run -p 7777:7777 rubble-republic`
 
@@ -136,16 +145,17 @@ Hosts, clients and relays must all use protocol 12. Choose **Online** at the tit
 | Interface | `RR_HOST` | `--host=` | all |
 | Room limit | `RR_ROOMS` | `--rooms=` | 200 |
 
-`GET /healthz` reports rooms and players. Traffic is plain WebSocket. On the internet, put a TLS proxy such as Caddy in front of it, and enter `wss://your.host` as the server address.
+`GET /healthz` reports rooms and connected room members, including spectators. Traffic is plain WebSocket. On the internet, put a TLS proxy such as Caddy in front of it, and enter `wss://your.host` as the server address.
 
 ## Develop
 
-Needs Node 22.18 or later.
+Use Node.js 22.18 or newer. See the [developer walkthrough](docs/developer-walkthrough.md) for the first build, a deterministic replay, browser prerequisites and troubleshooting.
 
 ```sh
 npm ci
 npm start               # build and open the desktop app
 npm test                # rules, content and netcode tests
+npm run check           # typecheck, tests and mission completion sweep
 npm run test:missions   # a bot plays all 48 missions
 npm run build           # bundle the standalone HTML and server before browser checks
 node tools/playtest.ts  # audio, saves, views, input prompts, job selection and editor
@@ -160,11 +170,11 @@ node tools/art/guide.ts # create dist/field-guide.html after the game build
 npm run dist            # build all six desktop packages into release/
 ```
 
-The [Republic art notes](docs/republic-art.md) cover ChatGPT Images artwork, sprite animation, the offline guide and campaign verification. The guide opens all 29 profiles without reading or writing a save.
+The [Republic art notes](docs/republic-art.md) cover ChatGPT Images artwork, sprite animation, the offline guide and campaign verification. The guide opens all 31 profiles without reading or writing a save.
 
 The original effects and ambience in `assets/yard.mp3` were generated with OpenAI Sound, edited into short clips and crossfaded loops, and layered with the Web Audio synthesizer. The clip times live in `src/client/clips.ts`. Adjust the layers in `src/client/foley.ts`. The standalone build embeds the bank. If the browser cannot decode it, the game keeps the live synth effects and music.
 
-Set `CHROME` to a local Chromium executable for browser checks. Use `node tools/bot-run.ts --lives=3 --players=1 --report > normal-1.csv` and repeat with `--players=2` for the Normal diagnostics. These reports record every attempted seed, including timeouts. The separate 60-reserve check fails if any mission cannot be finished.
+Set `CHROME` to a local Chromium executable for browser checks. Use `node tools/bot-run.ts --lives=3 --players=1 --report > normal-1.csv` and repeat with `--players=2` for the Normal diagnostics. These reports record every attempted seed, including timeouts. The separate 60-reserve check fails if any mission cannot be finished. For balance comparisons, run the [full Normal and NG+ matrices](docs/company-line.md#balance-and-validation).
 
 `npm run dist` works on macOS and Linux. On Linux, macOS packages need [rcodesign](https://github.com/indygreg/apple-platform-rs) to be signed. Set `RCODESIGN` to its path.
 
