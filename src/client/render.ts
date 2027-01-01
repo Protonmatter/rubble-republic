@@ -8,7 +8,7 @@ import { bg, spr, sprAt, sprFeet, sprPart, sprTint, text, size } from './assets.
 import { snapOrigin, splitSlots } from './camera.ts';
 import { prompts, DEFAULT_BINDS, type Prompts } from './input.ts';
 import { Fx } from './fx.ts';
-import { GAIT, RISE, SLOT_COLOR } from './theme.ts';
+import { enemyFrame, GAIT, RISE, SLOT_COLOR } from './theme.ts';
 import { solidPx } from '../sim/world.ts';
 import { hazardPhase, type Enemy, type Player, type State } from '../sim/state.ts';
 import { MATS, SOLID, T } from '../sim/tiles.ts';
@@ -383,7 +383,7 @@ export class Renderer {
     const hum = HUMAN.has(e.k), w = hum ? 32 : 48, h = hum ? 32 : 40, fy = hum ? 30 : 38; let fr = 0;
     if (e.burst > 0 || (e.k === 'sniper' && e.st > 0) || (e.k === 'bomber' && e.st > 0 && (f >> 2) % 2)) fr = 5; else if (Math.abs(e.vx) > 0.15 || e.k === 'drone' || e.k === 'crawler' || e.k === 'nest') fr = 1 + ((s.tick >> (Math.abs(e.vx) > 1.4 ? 2 : 3)) & 3);
     const loose = hum && (e.toss > 0 || !!e.held), out = hum && !loose && e.stun > 14 && e.ground, wildly = hum && e.fear > 0; if (loose || wildly) fr = 6 + ((s.tick >> 2) & 1); else if (out) fr = 6;
-    const n = `e/${e.k==='fare'?'shield':e.k==='pointsman'?'watchman':e.k==='patcher'?'welder':e.k}/${fr}`; if (e.k === 'burrow' && e.st === 1) return;
+    const n = enemyFrame(e.k, fr); if (e.k === 'burrow' && e.st === 1) return;
     const scale=enemyScale(s.job?.flags,d.boss);
     if(scale!==1){c.save();c.translate(X,Y);c.scale(scale,scale);c.translate(-X,-Y);}
     if (e.cloak&&!e.visible) c.globalAlpha = 0.14 + 0.06 * Math.sin(f * 0.2);

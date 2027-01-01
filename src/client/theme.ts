@@ -8,3 +8,13 @@ export const GAIT: Record<string, [number, number, number]> = {
   mags: [9, 1, 0.06], ton: [13, 0.6, 0.02], sparks: [7, 2, 0.05], fuse: [7.5, 2.4, -0.04], vega: [10, 1.4, 0.14], hook: [11, 1.6, -0.06], whisper: [7, 0, 0.24],
   doc: [9.5, 0.8, 0], jill: [10, 1.4, 0.1], pigeon: [11, 0.8, -0.09], unit: [12, 0, 0], intern: [6, 2.2, 0.16], pip: [6.5, 2.6, 0.03], etta: [10.5, 1, 0.08],
 };
+
+/** Railway enemies borrow a sprite set but retain their own gameplay IDs. */
+const enemySprites = new Map([
+  ['fare', 'shield'],
+  ['pointsman', 'watchman'],
+  ['patcher', 'welder'],
+]);
+export function enemyFrame(id: string, frame: number): string {
+  return `e/${enemySprites.get(id) ?? id}/${frame}`;
+}
