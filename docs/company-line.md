@@ -1,6 +1,10 @@
 # The Company Line
 
-This draft adds sites 41–48 to the campaign. It starts from the post-Docklands build at `af66724`. The original 40 site IDs, the original ending, the eight-stage Classic Rush record and the first weekly rotation keep their meanings. Back up with **Options → Save & recovery** before opening a profile in a previous build. An older build cannot retain the new chapter's progress.
+[Handbook](README.md) · [Railway walkthrough](campaign-walkthrough.md#08--the-company-line) · [Playtest sheet](playtests/company-line.md)
+
+[PR #7](https://github.com/Protonmatter/rubble-republic/pull/7) merged into [PR #6](https://github.com/Protonmatter/rubble-republic/pull/6) at `59a8198`. The combined build reached main at [45b5056](https://github.com/Protonmatter/rubble-republic/commit/45b5056d170f68c3162ee36d7343e6196addd45b). It adds sites 41–48 to the 40-site Docklands build `af66724`.
+
+The original 40 site IDs, the original ending, the eight-stage Classic Rush record and the first weekly rotation keep their meanings. Back up with **Options → Save & recovery** before opening a profile in a previous build. An older build cannot retain the new chapter's progress.
 
 ## What to try
 
@@ -9,14 +13,14 @@ This draft adds sites 41–48 to the campaign. It starts from the post-Docklands
 | Clarity under fire | 34, 35, 37, then 11 and 16 | Match the objective to the machinery. Destroy a relay and check that its gate stays dark. Read the bomb lane and the Auditor's tracking marker with sound muted. |
 | Controlled demolition | Home Turf stalls or Mission board → Special jobs | Rebuild the practice span with Retry. Try the winch and the striped foot independently. A teammate can pin a seam and release it. Try both routes again at 42. |
 | Weapons and abilities | Canteen, then Field Guide | Try the Seam Saw, Foam Cannon and Signal Flare. Connie's normal shot always fires. Her belt shot braces a wall, then hardens concrete while the brace holds. At rank III, choose an alternate special for any of the 18 heroes. Returning to stock is free. Weekly challenges keep the fixed kit. |
-| Better crews | Online play → Paste invite, then Roster & voting | Join a mixed-history room, share a practice map, vote, follow a seat and move from watching to playing at Home Turf. A late join or promotion gets fresh personal credit. |
-| The Company Line | Finish 40, open region 8 | Reroute freight, isolate live rails and rescue the night shift. Pull a lever during the Turnstile's sweep. Break the Rail Baron's couplers before attacking the engine. |
+| Better crews | Online play → Paste invite, then Roster & voting | Join a mixed-history room, share a practice map, vote, follow a seat and move from watching to playing at Home Turf. A late join or promotion starts a new seat identity. Only eligible results after joining count. |
+| The Company Line | Clear sites 1–40, open region 08 | Reroute freight, isolate live rails and rescue the night shift. Pull a lever during the Turnstile's sweep. Break the Rail Baron's couplers before attacking the engine. |
 | Replay | Special jobs, Boss Intel and Site workshop | Try a circuit, a single boss phase, Port week, the three Aftershocks rescues and a crew evening. Save a Workshop design, duplicate it, test from a cell and then verify it from spawn. |
 
 ### Railway retries and crew changes
 
 - Underground workers count toward total rescues. Only the operator beside the span counts toward the site 42 bonus, and only the three passengers count toward the site 45 bonus.
-- On site 46 the first signal sets both freight destinations. The second signal and checkpoint retries keep that line. On 47 the demolition rig continues to pursue the crew after the final link, including on a retry.
+- On site 46 the first signal sets both freight destinations. High gives a Seam Saw, low a Foam Cannon. The second signal and checkpoint retries keep that line. On 47 the demolition rig continues to pursue the crew after the final link, including on a retry.
 - On 43 and 44 a retry rebuilds damaged scenery. Losing an emergency light or a ladder still costs the bonus for the run. Start the site again for a fresh contract.
 - In Boss Intel, Retry starts the selected phase again even after a kill. Campaign checkpoints and solo NG+ retain their own retry rules.
 - Changing destinations at a Home Turf door or drill restarts the countdown. In a dedicated room, the incoming host receives launch and map-sharing controls while the roster is open.
@@ -38,7 +42,9 @@ The ground is ballast over clay over a brick vault, and all of it can be dug. Se
 - On 44 and 48 only the top layer can be dug. In trials, deeper pits trapped bots after the fight. The crane masts stand at the arena edges, and the barrels on 48 stay away from the Baron, because closer ones cut the fight by more than half.
 - Per 40-tile screen, sites 41–48 went from 11 to 53 destructible built tiles above ground and from 1.1 to 5.0 enemies.
 
-### Balance and validation
+## Balance and validation
+
+The [combined branch](https://github.com/Protonmatter/rubble-republic/actions/runs/53055940646) cleared 480/480 cases per mode. Normal had 471 first-attempt wins and 315 without a wipe. NG+ had 465 and 291. The four-client relay soak completed 108,000 ticks, compared 2,696 hashes and recorded a successful rejoin, 136 clears, zero resyncs and no failures. The [desktop rehearsal](https://github.com/Protonmatter/rubble-republic/actions/runs/53055940651) passed on six OS and CPU combinations. [Main CI](https://github.com/Protonmatter/rubble-republic/actions/runs/53057116036) passed all 356 Node tests and the browser and server checks.
 
 Each case uses the real simulation with three reserves, up to four attempts and 300 seconds per attempt. The matrix uses solo and paired bots at seeds 11, 37, 73, 101 and 193. An attempt may contain team wipes and restarts. The last column counts only cases won on attempt one with zero wipes.
 
@@ -57,24 +63,28 @@ On site 16 a solo bot often beat the Auditor and then died on the way to the shi
 
 Normal sites 1–40 retained 391 first-attempt wins. Their wipe-free first attempts fell from 243 on the reviewed build to 239. Check repeated deaths and reserve pressure during playtesting.
 
-To repeat the matrix, run the **Campaign balance** workflow or use Bash with Node 22.18 or newer.
+To repeat the matrix, run the **Campaign balance** workflow or use Bash from the repository root with Node 22.18 or newer. This loop creates a fresh directory each time. Keep all ten files for each mode together. A failed bot run is retained for diagnosis.
 
 ```bash
-set -e
+set -eu
+reports=$(mktemp -d)
+echo "Reports in $reports"
+failed=0
 for mode in normal plus; do
   flags=()
   if [[ "$mode" == plus ]]; then flags+=(--plus); fi
-  mkdir -p "reports/$mode"
+  mkdir -p "$reports/$mode"
   for players in 1 2; do
     for seed in 11 37 73 101 193; do
       node tools/bot-run.ts "${flags[@]}" --players="$players" --seed="$seed" \
-        --lives=3 --tries=4 --max=300 --jsonl > "reports/$mode/$players-$seed.jsonl"
+        --lives=3 --tries=4 --max=300 --jsonl > "$reports/$mode/$players-$seed.jsonl" || failed=1
     done
   done
-  node tools/balance-report.ts "reports/$mode/"*.jsonl
+  node tools/balance-report.ts "$reports/$mode/"*.jsonl || failed=1
 done
+test "$failed" -eq 0
 ```
 
-### Before release
+## Human checks before release
 
-The automated runs verify completion and state agreement. Human playtesting remains open. Have new players discover both routes at 42 without coaching. Test the new bosses with sound off and reduced motion, repeat 11, 16, 26 and 32 with a controller, and compare stock and alternate kits with a partner. Check touch controls on physical devices. Verify all six native package jobs on GitHub before promoting the draft.
+The automated runs verify completion and state agreement. Human playtesting remains open. Have new players discover both routes at 42 without coaching. Test the new bosses with sound off and reduced motion, repeat 11, 16, 26 and 32 with a controller, and compare stock and alternate kits with a partner. Check touch controls on physical devices. Use the [playtest sheet](playtests/company-line.md) to record results. Recheck the native jobs for the exact release candidate.

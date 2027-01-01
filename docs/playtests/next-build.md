@@ -1,6 +1,8 @@
 # Controlled demolition rehearsal
 
-The branch targets main at `9c105be`. Treat it as a draft. All measurements below are automated. Native launches, human observations and physical device results need their own sign-off.
+**Historical report for [PR #4](https://github.com/Protonmatter/rubble-republic/pull/4).** The 32-site branch was compared with `9c105be` and merged at `81acadf`. The CSV files below retain the original runs. Their 320 cases and frame samples apply to that build.
+
+For the current release candidate, use the [48-site balance results](../company-line.md#balance-and-validation) and [human playtest sheet](company-line.md). All measurements below are automated.
 
 ## Normal campaign
 

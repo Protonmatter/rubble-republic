@@ -1,5 +1,9 @@
 # Republic Art Overhaul
 
+[Handbook](README.md) · [Crew and loadouts](crew.md) · [Rendering requirements](rfc/RR-0004-art-pipeline.md)
+
+**Current build** · 18 heroes, 13 boss portraits, 31 collectible prints and a separate dispatch radio. The original comparison at the end is a 40-site historical record.
+
 ## 1. Visual direction
 
 The two reference characters are Mags Calloway and the Harbormaster. The amber sky, ink outlines, printed shadows and enamel signs carry across the roster and the districts. Portraits get smooth downsampling. At gameplay scale, opaque pixel edges and separate weapon silhouettes keep the action legible. The HUD caches its small portrait sizes for reuse across frames.
@@ -8,9 +12,9 @@ The two reference characters are Mags Calloway and the Harbormaster. The amber s
 
 ## 2. Illustrated cast
 
-ChatGPT Images produced twelve original PNG sheets. Five contain the 18 hero portraits, 11 boss portraits and the dispatch radio. Two contain eight wide landscape panels. Three transparent sheets provide hero heads and two transparent sheets provide boss machines and the radio. The crew biographies and tactical text live in [field-guide.ts](../src/client/field-guide.ts). The guide reads names, gear and boss attack orders from game data.
+For the original Docklands overhaul, ChatGPT Images produced twelve PNG sheets. Five contain the 18 hero portraits, 11 boss portraits and the dispatch radio. Two contain eight wide landscape panels. Three transparent sheets provide hero heads and two transparent sheets provide boss machines and the radio. The crew biographies and tactical text live in [field-guide.ts](../src/client/field-guide.ts). The guide reads names, gear and boss attack orders from game data.
 
-The press order in that file connects each portrait with its pixel parts. It stays independent of the order in which players unlock heroes. Keep the two HR units separate. Both appear at site 30, which brings the total to 11 bosses across 10 campaign encounters.
+The press order in that file connects each portrait with its pixel parts. It stays independent of the order in which players unlock heroes. Keep the two HR units separate. Both appear at site 30. With the Turnstile at 44 and the Rail Baron at 48, there are 13 dossiers across 12 encounters. The sixth portrait sheet, `assets/sheet5.webp`, adds these two machines. Their in-game rigs and pins are drawn by [rail.ts](../tools/art/rail.ts).
 
 ## 3. Gameplay sprites
 
@@ -21,8 +25,8 @@ The atlas keys are `h/<hero>/<frame>`, `night/<hero>/<frame>`, `b/<boss>/<frame>
 ## 4. Where to see the art
 
 - **Title → Crew** opens every profile, including locked previews. Selecting a recruit shows movement, weapons, the special and the passive. **Boss intel** shows the attack cycles and a defensive tactic.
-- **Prints** fills as the campaign awards recruits and clears boss sites. The collection is derived from the save's existing clears. A player returning with all 40 sites complete immediately has all 29 prints.
-- **Night shift** unlocks at three campaign clears with a hero. The optional `book.uniforms` choice survives save export and restore. It applies to local players using that hero, including the local seat in an online room. Other clients see the standard outfit. No room protocol change is needed.
+- **Prints** fills as the campaign awards recruits and clears boss sites. The collection is derived from the save's existing clears. Clearing all of sites 1–40 yields 29 prints. Clear 44 and 48 for the final two. Railway souvenirs are separate.
+- **Night shift** unlocks at three campaign clears with a hero. The optional `book.uniforms` choice survives save export and restore. The local renderer reads the profile for a local seat. Protocol 12 also synchronizes outfit and kit choices for remote seats. The cosmetic choice leaves collision and damage unchanged.
 - **Mission board** pairs illustrated districts with crew and boss pins. Site 36 in the Docklands is a quick check of the map, the dispatch panel and a boss reveal.
 - **Story and combat** use speaker portraits, boss introductions with a short sound cue, co-op status portraits, swap cards, boss health bars and the results page. The reveal occupies the last panel of the existing briefing. Captions and the Tab skip remain available. Reduced motion keeps the boss warning visible without cycling its warning state.
 
@@ -41,18 +45,22 @@ npm run typecheck
 npm test
 npm run build
 node tools/art/guide.ts
-node tools/art/cards.ts dist/review
 node tools/bot-run.ts --max=300 --tries=4
 node tools/playtest.ts
 node tools/dock-check.ts
+node tools/line-check.ts
 node tools/online.ts
 ```
 
-Set `CHROME` if the browser checks need an explicit Chromium path. Run the online check on its own for a useful simulation rate measurement. The game build recreates `dist/`. Generate the printable guide and review images after it. Open `dist/field-guide.html` to browse all 29 cards using the drop-down or arrow keys. Printing includes the complete set. The guide has no save access.
+Set `CHROME` if the browser checks need an explicit Chromium path. Run the online check on its own for a useful simulation rate measurement. The game build recreates `dist/`. Generate the printable guide and review images after it. Open `dist/field-guide.html` to browse all 31 cards using the drop-down or arrow keys. Printing includes the complete set. The guide has no save access.
 
-The source archive contains the original PNGs in `originals/`. For a new import, install ImageMagick with WebP support and the `convert` command, then run `node tools/art/press.ts /path/to/originals` from the repository root. The inputs are `sheet0.png` through `sheet4.png`, `land0.png` and `land1.png`, `heads0.png` through `heads2.png`, and `boss0.png` and `boss1.png`. Import writes the WebP sheets and the transparent master in `tools/art/parts.png`. Run `npm run art` again after an import and inspect the resulting sheets.
+**Review sheets.** Use `npm run art` and inspect `assets/sheets/`. The legacy `tools/art/cards.ts` helper expects individual `e/<id>/5` cells for `fare`, `pointsman` and `patcher` that are absent in this atlas. It can stop after partial output. The normal atlas build and printable guide run independently.
 
-### Campaign comparison against e9b22c6
+**Reimporting source art.** The original archive predates the railway sheet. The current [press script](../tools/art/press.ts) follows all six rows of `plates`. It expects `sheet0.png` through `sheet5.png`, `land0.png` and `land1.png`, `heads0.png` through `heads2.png` and `boss0.png` through `boss2.png`. Check that the complete input set is available before running it. The script overwrites WebP files and `tools/art/parts.png`. Run `node tools/art/press.ts /path/to/originals` only in an isolated checkout with ImageMagick's `convert` and WebP support. Rebuild and compare the atlas, review the railway pins and check all portraits in the offline file.
+
+## Campaign comparison against e9b22c6
+
+This section records the original Docklands art pass at 40 missions. Running the commands on current main covers 48. See [current results](company-line.md#balance-and-validation) for comparison.
 
 ```sh
 reports=$(mktemp -d)
