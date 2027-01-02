@@ -29,7 +29,7 @@ These are defaults. **Controls** on the title screen shows the current bindings.
 | Orders | Q | Q | Comma | Left stick click |
 | Skip | Tab | Tab | Tab | Back |
 
-On touch, use the stick and **JUMP**, **FIRE**, **SPEC** and **DIG**. Hold **!** for the belt. **ALT** uses the rank III reserve action and **PING** sends orders. **SKIP** advances past a briefing.
+On touch, put your left thumb anywhere on the left half of the screen and the stick comes to it. Use **JUMP**, **FIRE**, **SPEC** and **DIG**. Hold **!** for the belt. **ALT** uses the rank III reserve action and **PING** sends orders. **SKIP** advances past a briefing.
 
 ## Clear Break Room
 
