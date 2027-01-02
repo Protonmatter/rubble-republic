@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1156" height="492" viewBox="0 0 1156 492" role="img" aria-labelledby="title desc">
+<title id="title">From controls to a saved result</title><desc id="desc">The browser and desktop game run the same simulation. Rendering can follow a prediction. Online progress waits for confirmation.</desc>
+<rect width="1156" height="492" fill="#f9f6ed"/><path fill="#211d34" d="M0 0h1156v84H0z"/>
+<path fill="#ffad39" d="M44 21h12v12H44zM61 21h12v12H61zM78 21h12v12H78z"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="104" y="32" font-size="14" fill="#ffcb7c" font-weight="700" text-anchor="start">RUBBLE REPUBLIC   /   GAMEPLAY</text>
+<text x="44" y="65" font-size="26" fill="white" font-weight="700" text-anchor="start">From controls to a saved result</text>
+<text x="1045" y="52" font-size="19" fill="white" font-weight="700" text-anchor="start">01 / 05</text>
+<g transform="translate(44 108)"><title>Input reads each assigned device and combines buttons into a bit mask. A solo device combines keyboard, gamepad and touch. Local seats can instead have separate keyboard or pad assignments.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">01</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">PLAYER INPUT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Device controls</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Keys, touch and gamepads</text>
+</g>
+<g transform="translate(452 108)"><title>Local play sends each human seat and bot to the timeline. Online play sends inputs for one local seat. Opening an online menu sends neutral input while the room continues.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">02</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">CLIENT LOOP</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Session</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Local or online</text>
+</g>
+<g transform="translate(860 108)"><title>The simulation applies commands before movement. It advances actors, projectiles, terrain and objectives. The determinism contract keeps wall-clock time and presentation out of gameplay.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">03</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">SIMULATION</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">World step</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">60 ticks per second</text>
+</g>
+<g transform="translate(860 330)"><title>The frame loop draws the current state and heads-up display. Event handling places sounds and effects near the relevant local camera. The update loop can run several ticks before drawing.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">04</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">PRESENTATION</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Picture and sound</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Canvas, HUD and effects</text>
+</g>
+<g transform="translate(452 330)"><title>Online awards use confirmed state and check the seat’s join tick. A replacement player in a reused slot cannot claim the previous occupant’s result through this path. Local play uses the current state.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">05</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RESULT CHECK</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Progress award</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Seat and join tick</text>
+</g>
+<g transform="translate(44 330)"><title>The client loads and writes its own profile. If another save appeared since the last read, the store refuses to overwrite it and sets a warning.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">06</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">ON THIS DEVICE</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Profile store</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Local browser storage</text>
+</g>
+<g transform="translate(374 162)"><title>The loop samples one mask per device and clears buffered taps after reading.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Action bits</text>
+</g>
+<g transform="translate(782 162)"><title>Both session types call the rollback engine. It advances the simulation using four slot inputs and queued commands.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Tick inputs</text>
+</g>
+<g transform="translate(986 273)"><title>Immediate effects can follow predicted actions. The rollback layer holds selected outcome announcements until their ticks are confirmed.</title>
+<g transform="rotate(90)"><path d="M-55 0H45" stroke="#006763" stroke-width="3"/>
+<path d="M55 0l-14 -7v14z" fill="#006763"/></g>
+<text x="14" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="start">State + events</text>
+</g>
+<g transform="translate(578 273)"><title>The client consumes each settled result once for eligible local seats.</title>
+<g transform="rotate(90)"><path d="M-55 0H45" stroke="#006763" stroke-width="3"/>
+<path d="M55 0l-14 -7v14z" fill="#006763"/></g>
+<text x="14" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="start">Stable result</text>
+</g>
+<g transform="translate(374 384)"><title>The award path calls the device store when the profile changes.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Save changes</text>
+</g>
+<text x="44" y="474" font-size="14" fill="#006763" font-weight="700" text-anchor="start">SOURCE REVIEW</text>
+<text x="923" y="474" font-size="14" fill="#211d34" font-weight="700" text-anchor="start">ARCHIFY   /   SYSTEM MAP</text>
+</g>
+</svg>

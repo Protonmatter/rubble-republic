@@ -1,0 +1,35 @@
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	http_port 8080
+	https_port 8443
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+		}
+	}
+}
+
+{$RR_DOMAIN} {
+	header {
+		-Server
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	encode gzip
+
+	# The browser and WebSocket both use /. Keep /healthz on the private network.
+	@game {
+		method GET HEAD
+		path / /index.html /game.js /style.css /assets/*
+	}
+	handle @game {
+		reverse_proxy relay:7777
+	}
+	handle {
+		respond 404
+	}
+}

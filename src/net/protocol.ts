@@ -43,3 +43,10 @@ export type ToClient =
   | { t: 'chat'; slot: number; m: string } | { t: 'err'; m: string; reason?: 'full' } | { t: 'pong'; c: number };
 /** Keeps printable ASCII, which is all the pixel font can draw. */
 export const clean = (s: unknown, n: number): string => String(s ?? '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, n);
+
+/** An intended password must never silently become an open or less restrictive room. */
+export function validRoomPassword(value: unknown): boolean {
+  return value === undefined || value === '' ||
+    (typeof value === 'string' && value.length <= 24 && /^[ -~]+$/.test(value) && value === value.trim());
+}
+export const PASSWORD_HELP = 'Use up to 24 printable ASCII characters without spaces at either end, or leave the password blank.';

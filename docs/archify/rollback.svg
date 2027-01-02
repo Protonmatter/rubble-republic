@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1156" height="492" viewBox="0 0 1156 492" role="img" aria-labelledby="title desc">
+<title id="title">How a late input changes the world</title><desc id="desc">Each client simulates its own world. The relay forwards inputs and compares state hashes against the current room leader.</desc>
+<rect width="1156" height="492" fill="#f9f6ed"/><path fill="#211d34" d="M0 0h1156v84H0z"/>
+<path fill="#ffad39" d="M44 21h12v12H44zM61 21h12v12H61zM78 21h12v12H78z"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="104" y="32" font-size="14" fill="#ffcb7c" font-weight="700" text-anchor="start">RUBBLE REPUBLIC   /   GAMEPLAY</text>
+<text x="44" y="65" font-size="26" fill="white" font-weight="700" text-anchor="start">How a late input changes the world</text>
+<text x="1045" y="52" font-size="19" fill="white" font-weight="700" text-anchor="start">02 / 05</text>
+<g transform="translate(44 108)"><title>The network session targets the next tick plus DELAY. It keeps the local input in its own timeline and packs unsent inputs for the relay.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">01</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">SENDING CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Local action</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Two ticks of input delay</text>
+</g>
+<g transform="translate(452 108)"><title>The relay accepts a contiguous input range from a playing seat, sets the sender slot, records the inputs and forwards the frame to the other room members.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">02</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">NODE PROCESS</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Frame relay</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Sequence and seat checks</text>
+</g>
+<g transform="translate(860 108)"><title>The client stores remote input by tick. When input is missing, it predicts held movement and masks selected taps. A changed prediction marks the earliest affected tick for repair.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">03</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RECEIVING CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Input history</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Real and predicted bits</text>
+</g>
+<g transform="translate(860 330)"><title>The client restores a retained snapshot and replays affected steps. It stops advancing once the simulation leads confirmation by WINDOW ticks. It can still repair while stalled.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">04</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RECEIVING CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Replay</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Up to 12 ticks of lead</text>
+</g>
+<g transform="translate(452 330)"><title>Only a reached, confirmed hash tick with a retained snapshot can produce a report. This helps detect divergence between peers.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">05</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RECEIVING CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Confirmed state</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Hash every 120 ticks</text>
+</g>
+<g transform="translate(44 330)"><title>The relay compares reports with the room leader’s hash. A disagreement can trigger a snapshot request for the affected peer. The server does not independently simulate the game.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">06</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">NODE PROCESS</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Hash comparison</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Room leader as reference</text>
+</g>
+<g transform="translate(374 162)"><title>A binary frame contains a first tick, frame advantage and a series of 16-bit input masks.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Input frame</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<g transform="translate(782 162)"><title>The relay forwards the input to the other peers. A slow connection with excessive queued data is closed. A client buffers input while waiting for its first snapshot.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Forward</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<g transform="translate(986 273)"><title>Late input can invalidate both its own predicted tick and later predictions.</title>
+<g transform="rotate(90)"><path d="M-55 0H45" stroke="#006763" stroke-width="3"/>
+<path d="M55 0l-14 -7v14z" fill="#006763"/></g>
+<text x="14" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="start">Correction</text>
+</g>
+<g transform="translate(782 384)"><title>The confirmation boundary takes account of dirty history and the last known tick of each active seat.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Repaired ticks</text>
+</g>
+<g transform="translate(374 384)"><title>Clients report hashes for confirmed ticks. A mismatch requests a fresh snapshot through the room lifecycle.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">State hash</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<text x="44" y="474" font-size="14" fill="#006763" font-weight="700" text-anchor="start">SOURCE REVIEW</text>
+<text x="923" y="474" font-size="14" fill="#211d34" font-weight="700" text-anchor="start">ARCHIFY   /   SYSTEM MAP</text>
+</g>
+</svg>

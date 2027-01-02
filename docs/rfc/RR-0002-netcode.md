@@ -14,6 +14,8 @@ WebSocket (RFC 6455). Control frames are UTF-8 JSON text (RFC 8259). Input frame
 2. The server MUST validate every message, cap frames at 4 MiB for snapshots and 64 KiB otherwise, limit message rate, and strip control characters from names.
 3. If the host leaves a running relay, the lowest remaining active player becomes host. Spectators cannot inherit leadership. With no players left, the room ends. Leaving an embedded desktop host also stops that relay.
 
+In this build, passwords are empty or consist of 1–24 printable ASCII characters without surrounding spaces. Reject unsupported passwords at creation before allocating a room. Only the current leader may supply a requested snapshot, and readiness must follow snapshot delivery. Transfer outstanding requests to a replacement leader, except for that leader's own pending repair. The relay limits stalled sends and releases unseated connections after 45 seconds and a lone player after 60 seconds without input, evaluated at the next sweep. These limits preserve the protocol 12 packet layout.
+
 ## 3. Input frame (binary, little endian)
 `u8 type=1, u8 slot, u32 firstTick, i8 advantage, u8 count, u16 bits[count]`. The server MUST overwrite `slot` with the sender's slot.
 

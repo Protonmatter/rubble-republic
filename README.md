@@ -1,6 +1,8 @@
 # Rubble Republic
 
-[Player walkthrough](docs/player-walkthrough.md) · [48 mission routes](docs/campaign-walkthrough.md) · [Crew and loadouts](docs/crew.md) · [Developer walkthrough](docs/developer-walkthrough.md) · [All documentation](docs/README.md)
+[First mission](docs/player-walkthrough.md) · [Multiplayer & controllers](docs/play-together.md) · [All 48 routes](docs/campaign-walkthrough.md) · [Crew](docs/crew.md) · [Handbook](docs/README.md)
+
+[Host a server](docs/hosting.md) · [Archify diagrams](docs/archify/README.md) · [Developer walkthrough](docs/developer-walkthrough.md) · [Release review](docs/release-readiness.md)
 
 An original co-op run and gun platformer for 1 to 4 players. Dig through walls, topple towers and turn falling freight into a weapon. Bedrock protects essential routes. The setting, characters, code, art and sound are all made for this project.
 
@@ -22,15 +24,19 @@ Recruit heroes and clear boss sites to fill **Prints**. Previewing a locked hero
 
 Choose **Start digging → Normal → Declare independence** for a first run. In Break Room, rescue a worker, stand beside the survey spire until the charge is planted, then board the ship. [Follow the first three missions](docs/player-walkthrough.md#clear-break-room).
 
-The Company Line and its railway expansion are on [main](https://github.com/Protonmatter/rubble-republic/commit/45b5056d170f68c3162ee36d7343e6196addd45b). A release tag publishes the game separately after native checks pass. Check [Releases](https://github.com/Protonmatter/rubble-republic/releases) for a matching package or [build from source](docs/developer-walkthrough.md#run-a-local-game). Use packages from a source you trust and compare the checksum with the release manifest.
+Choose a matching build from [Releases](https://github.com/Protonmatter/rubble-republic/releases) or [build from source](docs/developer-walkthrough.md#run-a-local-game). Check the archive against the release manifest and [follow the instructions for your device](docs/play-together.md#open-the-game). If the OS blocks a package, stop and verify the publisher and build. You can also open the game in a browser.
 
-| System | First start |
+| Playing on | Start here |
 | --- | --- |
-| macOS | Unzip and open the app. It is not notarized by Apple, so macOS blocks it once. Go to System Settings, Privacy and Security, and choose Open Anyway. |
-| Windows | Unzip and run `Rubble Republic.exe`. SmartScreen may warn, because the file has no paid certificate. Choose More info, then Run anyway. |
-| Linux | Unpack and run `./rubble-republic`. If it reports a sandbox error, run `sudo chown root chrome-sandbox && sudo chmod 4755 chrome-sandbox` in the folder. |
+| Windows, macOS or Linux | Extract the matching x64 or arm64 archive. Open `Rubble Republic.exe`, `Rubble Republic.app` or `./rubble-republic`. |
+| iPhone, iPad or Android | Open the host’s game link in the browser. Turn the phone sideways and use [touch controls](docs/play-together.md#touch-controls) or [pair a controller](docs/play-together.md#pair-a-controller). |
+| Desktop browser | Use the shared server link or open `rubble-republic.html` for offline play. `play-together.html` is the standalone guide. |
 
-`rubble-republic.html` contains the game in one file. Open it in a browser for solo or same-screen play. The local build writes it to `dist/rubble-republic.html`.
+### Bring a crew
+
+- **One screen** — Choose [Same screen](docs/play-together.md#one-screen) for a shared keyboard, two to four controllers, or a keyboard and controllers.
+- **One home network** — On a desktop, choose **Online → Host on this computer**. Share the [LAN address and room code](docs/play-together.md#same-home-network).
+- **Different networks** — Use the same [HTTPS game server](docs/play-together.md#different-networks-or-the-internet). Choose **Open a room** in the browser or **Open on server** in the desktop app. Share the invite and send the password separately.
 
 ### Sound
 
@@ -56,7 +62,7 @@ Choose **Same screen** at the title or press F2 during local play to toggle the 
 
 Local views split automatically when players separate. Move closer to reunite. In Home Turf the pause menu can regroup the crew at spawn. **Crew kits** shows each local hero's special, passive and controls. A card with the hero's special and melee slides in on every swap.
 
-Gamepads work for up to 4 players. Press Start on a pad to join. Keys can be changed under Controls.
+For [Xbox and PlayStation](docs/play-together.md#button-guide), press a direction to activate the first controller. In local play press **Menu / Options** on extra pads to join. Choose **Keyboard + gamepads** to reserve Player 1 for the keyboard. Online uses one player per device. Change keyboard bindings under **Controls**.
 
 ### Tool belt
 
@@ -135,9 +141,13 @@ A room allows four players and two spectators. Use **Spectate** to watch without
 
 ### Server options
 
+Read the [operator guide](docs/hosting.md) for the hosting comparison, deployment files, secure WebSockets, acceptance tests and rollback. The [architecture diagrams](docs/archify/README.md) show where room state lives.
+
 1. **In the game.** Choose Host on this computer. Friends on your network enter the address shown in your pause menu and the room code. For internet play, use a dedicated relay behind a TLS proxy.
-2. **Headless server.** `npm ci && npm run build && npm run serve`. It also serves the browser version at the same address.
-3. **Docker.** `docker build -t rubble-republic . && docker run -p 7777:7777 rubble-republic`
+2. **Headless server on this machine.** `npm ci && npm run build && npm run serve -- --host=127.0.0.1`
+3. **Docker on this machine.** `docker build -t rubble-republic . && docker run -p 127.0.0.1:7777:7777 rubble-republic`
+
+Open `http://127.0.0.1:7777` on the same machine for either local check. On a trusted LAN, replace `127.0.0.1` in the launch command with the host's private LAN address and restrict access to that subnet. Omitting the bind address can expose the unencrypted service on every interface. For a public deployment, use the [private relay and HTTPS proxy](docs/hosting.md#deploy-one-relay).
 
 | Setting | Environment | Flag | Default |
 | --- | --- | --- | --- |
@@ -167,7 +177,8 @@ node tools/frame-check.ts # 36 combinations of maps, quality and views
 node tools/soak.ts --hz=180 # 108000 ticks with four clients
 npm run art             # rebuild the sprite atlas and contact sheets
 node tools/art/guide.ts # create dist/field-guide.html after the game build
-npm run dist            # build all six desktop packages into release/
+npm run guide           # standalone guide at dist/play-together.html
+npm run dist            # build the game, guide and six desktop packages
 ```
 
 The [Republic art notes](docs/republic-art.md) cover ChatGPT Images artwork, sprite animation, the offline guide and campaign verification. The guide opens all 31 profiles without reading or writing a save.

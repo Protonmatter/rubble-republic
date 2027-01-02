@@ -1,0 +1,56 @@
+# One stack per VM. Supply RR_DOMAIN and RR_IMAGE from the release environment.
+name: rubble-republic
+x-restrictions: &restrictions
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  pids_limit: 128
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  relay:
+    <<: *restrictions
+    mem_limit: 768m
+    image: ${RR_IMAGE:?Set RR_IMAGE to the locally built release tag}
+    pull_policy: never
+    environment:
+      RR_HOST: 0.0.0.0
+      RR_PORT: "7777"
+      RR_ROOMS: ${RR_ROOMS:-8}
+    # No published ports. The Dockerfile sets USER node and checks /healthz.
+    networks: [backend]
+
+  edge:
+    <<: *restrictions
+    mem_limit: 384m
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    environment:
+      RR_DOMAIN: ${RR_DOMAIN:?Set RR_DOMAIN to a public DNS name}
+    depends_on:
+      relay:
+        condition: service_healthy
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy_data:/data
+    networks: [frontend, backend]
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+volumes:
+  caddy_data: {}

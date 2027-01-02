@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1156" height="492" viewBox="0 0 1156 492" role="img" aria-labelledby="title desc">
+<title id="title">From a version tag to a draft release</title><desc id="desc">A tag triggers CI, version and audit checks. The workflow starts each desktop build on a matching runner and verifies the files before creating a GitHub draft for review.</desc>
+<rect width="1156" height="492" fill="#f9f6ed"/><path fill="#211d34" d="M0 0h1156v84H0z"/>
+<path fill="#ffad39" d="M44 21h12v12H44zM61 21h12v12H61zM78 21h12v12H78z"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="104" y="32" font-size="14" fill="#ffcb7c" font-weight="700" text-anchor="start">RUBBLE REPUBLIC   /   DELIVERY</text>
+<text x="44" y="65" font-size="26" fill="white" font-weight="700" text-anchor="start">From a version tag to a draft release</text>
+<text x="1045" y="52" font-size="19" fill="white" font-weight="700" text-anchor="start">05 / 05</text>
+<g transform="translate(44 108)"><title>Pushing a v-prefixed tag calls the CI workflow. The build checks the tag against the package version and runs npm audit at the high threshold before packaging.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">01</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">GITHUB ACTIONS</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Release checks</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">CI, tag and package audit</text>
+</g>
+<g transform="translate(452 108)"><title>The build produces a web directory, server entry point, Electron shell and a self-contained browser file. The server build is separate from the browser download.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">02</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">BUILD JOB</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Game bundles</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Web, Node and Electron</text>
+</g>
+<g transform="translate(860 108)"><title>The packager stages the web game and shell for macOS, Windows and Linux on x64 and arm64. macOS packaging uses an ad hoc signing path.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">03</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">BUILD JOB</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Desktop packages</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Three systems, two CPUs</text>
+</g>
+<g transform="translate(860 330)"><title>The build collects desktop archives, the standalone game and the player guide, computes SHA-256 checksums and stages the candidate set in Actions.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">04</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">WORKFLOW ARTIFACT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Release candidates</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Game, guide and hashes</text>
+</g>
+<g transform="translate(452 330)"><title>Each job unpacks its target. The desktop check launches two copies, joins the host on its assigned port, enters a mission and checks the effect of the host closing the server.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">05</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RUNNER MATRIX</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Native launch tests</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Six desktop targets</text>
+</g>
+<g transform="translate(44 330)"><title>After the native jobs pass, the workflow downloads the staged candidates, checks their hashes and creates a draft release. An operator must publish it separately.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">06</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">GITHUB RELEASES</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Release draft</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Operator review</text>
+</g>
+<g transform="translate(374 162)"><title>After CI, tag and audit checks, the release build runs the distribution script.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Checks pass</text>
+</g>
+<g transform="translate(782 162)"><title>The desktop packager copies the web and Electron outputs.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Stage assets</text>
+</g>
+<g transform="translate(986 273)"><title>The workflow writes a manifest for the archives, browser game and player guide.</title>
+<g transform="rotate(90)"><path d="M-55 0H45" stroke="#006763" stroke-width="3"/>
+<path d="M55 0l-14 -7v14z" fill="#006763"/></g>
+<text x="14" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="start">Checksums</text>
+</g>
+<g transform="translate(782 384)"><title>Each matrix job selects an archive by operating system and CPU.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Unpack</text>
+</g>
+<g transform="translate(374 384)"><title>After all launch tests pass, the workflow verifies the checksum manifest and creates a GitHub release with --draft.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">All pass</text>
+</g>
+<text x="44" y="474" font-size="14" fill="#006763" font-weight="700" text-anchor="start">SOURCE REVIEW</text>
+<text x="923" y="474" font-size="14" fill="#211d34" font-weight="700" text-anchor="start">ARCHIFY   /   SYSTEM MAP</text>
+</g>
+</svg>
