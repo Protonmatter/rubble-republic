@@ -1,5 +1,6 @@
 // Keyboard, gamepads and touch, all reduced to the simulation's input bits.
 import { B } from '../sim/state.ts';
+import { Thumbs } from './touch.ts';
 export type Device = { kind: 'solo' } | { kind: 'left' } | { kind: 'right' } | { kind: 'pad'; i: number } | { kind: 'touch' };
 export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'spec', 'melee', 'taunt','reserve','order'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -18,12 +19,13 @@ export function prompts(kind:Device['kind'], binds:Binds) {
 export type Prompts = ReturnType<typeof prompts>;
 export class Input {
   active: Device['kind'] = 'solo';
+  private thumbs: Thumbs | null = null; private showStick: () => void = () => {};
   labels(d:Device) { return prompts(d.kind==='solo'?this.active:d.kind,this.binds); }
   down = new Set<string>(); private hit = new Set<string>(); binds: Binds; touchBits = 0; touchSeen = false; private padPrev = new Map<number, number>(); onPause: () => void = () => {}; onKey: ((code: string) => void) | null = null; enabled = true;
   constructor(b: Binds) {
     this.binds = b;
     addEventListener('keydown', (e) => { const el = e.target as HTMLElement; if (el?.tagName === 'INPUT'||el?.tagName==='SELECT') { if (e.code === 'Escape') el.blur(); return; } if (this.onKey) { e.preventDefault(); this.onKey(e.code); return; } if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) this.onPause(); return; } if (!this.enabled) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Quote', 'Slash', 'Enter'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.down.add(e.code); this.hit.add(e.code); } });
-    addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.touchBits = 0; });
+    addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => this.release());
     addEventListener('touchstart', () => { this.touchSeen = true; this.active = 'touch'; }, { passive: true });
   }
   private keys(b: Binds): number { let v = 0; for (const a of ACTIONS) for (const k of b[a]) if (this.down.has(k) || this.hit.has(k)) v |= BIT[a]; if (this.down.has('Tab') || this.hit.has('Tab')) v |= B.SKIP; return v; }
@@ -42,13 +44,41 @@ export class Input {
   starts(): number[] { const o: number[] = []; for (const g of navigator.getGamepads?.() ?? []) { if (!g) continue; const v = g.buttons[9]?.pressed ? 1 : 0; if (v && !this.padPrev.get(g.index)) o.push(g.index); this.padPrev.set(g.index, v); } return o; }
   pads(): number { let n = 0; for (const g of navigator.getGamepads?.() ?? []) if (g) n++; return n; }
   rumble(i: number, v: number): void { const g = navigator.getGamepads?.()[i] as (Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } }) | null; if (v > 0.12) void g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 90, strongMagnitude: Math.min(1, v), weakMagnitude: Math.min(1, v * 0.7) }).catch(() => undefined); }
-  /** Builds the on-screen stick and buttons. */
+  /** Lets go of every key and thumb, for when play stops under them. */
+  release(): void { this.down.clear(); this.thumbs?.release(); this.touchBits = 0; this.showStick(); }
+  /** Builds the on-screen stick and buttons. The whole layer takes touches, so none can scroll or zoom the page. */
   mountTouch(root: HTMLElement): void {
     root.innerHTML = '<div class="stick"><i></i></div><div class="pads"><b data-b="reserve">ALT</b><b data-b="order">PING</b><b data-b="taunt">!</b><b data-b="spec">SPEC</b><b data-b="melee">DIG</b><b data-b="jump">JUMP</b><b data-b="fire">FIRE</b></div><b class="tskip">SKIP</b>';
-    const st = root.querySelector('.stick') as HTMLElement, nub = st.querySelector('i')!; let id = -1, dir = 0; const held = new Map<number, number>(); const sum = () => { let v = dir; for (const b of held.values()) v |= b; this.touchBits = v; };
-    const move = (t: Touch) => { const r = st.getBoundingClientRect(), x = t.clientX - r.left - r.width / 2, y = t.clientY - r.top - r.height / 2, q = Math.hypot(x, y), m = r.width * 0.34; dir = 0; if (q > r.width * 0.1) { const a = Math.atan2(y, x) / Math.PI; if (Math.abs(a) < 0.36) dir |= B.R; if (Math.abs(a) > 0.64) dir |= B.L; if (a < -0.17 && a > -0.83) dir |= B.U; if (a > 0.25 && a < 0.75) dir |= B.D; } const k = Math.min(1, m / Math.max(1, q)); nub.style.transform = `translate(${x * k}px, ${y * k}px)`; sum(); };
-    st.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; id = t.identifier; move(t); }, { passive: false }); st.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === id) move(t); }, { passive: false }); const end = (e: TouchEvent) => { for (const t of e.changedTouches) if (t.identifier === id) { id = -1; dir = 0; nub.style.transform = ''; sum(); } }; st.addEventListener('touchend', end); st.addEventListener('touchcancel', end);
-    const box = root.querySelector('.pads') as HTMLElement, find = (t: Touch): number => { const el = document.elementFromPoint(t.clientX, t.clientY) as HTMLElement | null, a = el?.dataset?.b as Action | undefined; return a ? BIT[a] : 0; }; const on = (e: TouchEvent) => { e.preventDefault(); for (const t of e.changedTouches) held.set(t.identifier, find(t)); sum(); }; box.addEventListener('touchstart', on, { passive: false }); box.addEventListener('touchmove', on, { passive: false }); const off = (e: TouchEvent) => { for (const t of e.changedTouches) held.delete(t.identifier); sum(); }; box.addEventListener('touchend', off); box.addEventListener('touchcancel', off);
-    const sk = root.querySelector('.tskip')!; sk.addEventListener('touchstart', (e) => { e.preventDefault(); held.set(-9, B.SKIP); sum(); setTimeout(() => { held.delete(-9); sum(); }, 120); }, { passive: false });
+    const stick = root.querySelector('.stick') as HTMLElement, nub = stick.querySelector('i')!, skip = root.querySelector('.tskip');
+    const circle = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; };
+    const thumbs = this.thumbs = new Thumbs(() => {
+      const home = circle(stick);
+      return { width: innerWidth, size: home.r * 2, home, buttons: [...root.querySelectorAll<HTMLElement>('.pads b')].map((el) => ({ bit: BIT[el.dataset.b as Action], ...circle(el) })) };
+    });
+    let home = { x: 0, y: 0, r: 0 }, skipping = 0;
+    this.showStick = () => {
+      const s = thumbs.stick;
+      if (!s) { stick.style.transform = nub.style.transform = ''; return; }
+      const x = s.tx - s.x, y = s.ty - s.y, k = Math.min(1, (home.r * 0.68) / Math.max(1, Math.hypot(x, y)));
+      stick.style.transform = `translate(${s.x - home.x}px, ${s.y - home.y}px)`;
+      nub.style.transform = `translate(${x * k}px, ${y * k}px)`;
+    };
+    const sum = () => { this.touchBits = thumbs.bits | skipping; this.showStick(); };
+    const on = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      thumbs.keep([...e.touches].map((t) => t.identifier));
+      for (const t of e.changedTouches) {
+        if (e.type === 'touchmove') thumbs.move(t.identifier, t.clientX, t.clientY);
+        else if (e.type === 'touchstart') {
+          if (t.target === skip) { skipping = B.SKIP; setTimeout(() => { skipping = 0; sum(); }, 120); continue; }
+          if (!thumbs.stick) home = circle(stick);
+          thumbs.start(t.identifier, t.clientX, t.clientY);
+        }
+      }
+      sum();
+    };
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) root.addEventListener(type, on, { passive: false });
+    // iPhones report a pinch separately and ignore the viewport's zoom setting.
+    addEventListener('gesturestart', (e) => { if (root.classList.contains('on')) e.preventDefault(); }, { passive: false });
   }
 }

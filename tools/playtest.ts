@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import {checkRecovery} from './recovery-check.ts';
 import { checkAudio } from './audio-check.ts';
 import { checkSeams } from './split-check.ts';
+import { checkThumbs } from './touch-check.ts';
 mkdirSync('.shots', { recursive: true });
 let url = process.argv[2],
   srv: ReturnType<typeof spawn> | null = null;
@@ -224,6 +225,7 @@ try {
   await until(touch, '__rr.s.time>45');
   await shot(touch, 'portrait');
   assert.match(await touch.locator('#briefing').innerText(), /Etta Core/);
+  await checkThumbs(touch);
   await touch.close();
   for (const cleared of [[1, 7], []]) {
     const h = await open(cleared),
