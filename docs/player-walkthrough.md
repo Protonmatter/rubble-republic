@@ -80,13 +80,15 @@ Belt + Fire changes your shot. Belt + Jump can slide, mantle or boost a teammate
 
 ## Play together
 
+Follow the [multiplayer and controller guide](play-together.md) for platform-specific steps, Xbox and PlayStation pairing, the full button map, invitations and connection problems.
+
 ### On one screen
 
-Choose **Same screen** or toggle the second keyboard player with **F2** during local play. Press Start on an additional controller to join, up to four players. The view splits as the crew separates. Move closer to recombine. **Regroup at spawn** in the local hub pause menu returns the team to spawn. Everyone on that device shares a profile.
+Choose **Same screen** or toggle the second keyboard player with **F2** during local play. Choose **Keyboard + gamepads** for a full keyboard and a separate controller player. Press **Menu / Options** on an extra controller to join, up to four players. The view splits as the crew separates. Move closer to recombine. **Regroup at spawn** in the local hub pause menu returns the team to spawn. Everyone on that device shares a profile.
 
 ### Across a network
 
-1. Check that everyone has **protocol 12**, including the relay. Pick **Online**. The desktop app can host on the computer. For a room that can survive its first host leaving, use a [dedicated relay](developer-walkthrough.md#run-a-local-game). Open its web client, check **Server address** and choose **Open a room**.
+1. Check that everyone has **protocol 12**, including the relay. Pick **Online**. The desktop app can host on the computer. For a room that can survive its first host leaving, use a [dedicated relay](developer-walkthrough.md#run-a-local-game). Use **Open a room** in its web client or enter the HTTPS address and choose **Open on server** on desktop.
 2. The host opens the room menu and chooses **Copy invite**. Send the password separately if there is one. Guests paste the invite in Online play, use **Use invite**, check the address and enter the password. A room code only works on the relay that issued it.
 3. At Home Turf open **Roster & voting**, choose a job, site, difficulty and hero, then **Submit & ready**. The host chooses **Launch vote** once the crew is ready. Reconfirm after the host changes the proposal or shares a different map.
 4. Tap Orders to mark something. Hold it and release with Left for **Wait**, Right for **Cut here**, Up for **Pull now**, Down for **Help**, or no direction for **OK**. Mark the support before your partner cuts it.

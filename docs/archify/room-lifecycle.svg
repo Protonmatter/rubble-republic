@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1156" height="492" viewBox="0 0 1156 492" role="img" aria-labelledby="title desc">
+<title id="title">Joining a room in progress</title><desc id="desc">The relay owns room membership. A playing client supplies the world. A new player gets a future join tick after restoring that world.</desc>
+<rect width="1156" height="492" fill="#f9f6ed"/><path fill="#211d34" d="M0 0h1156v84H0z"/>
+<path fill="#ffad39" d="M44 21h12v12H44zM61 21h12v12H61zM78 21h12v12H78z"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="104" y="32" font-size="14" fill="#ffcb7c" font-weight="700" text-anchor="start">RUBBLE REPUBLIC   /   MULTIPLAYER</text>
+<text x="44" y="65" font-size="26" fill="white" font-weight="700" text-anchor="start">Joining a room in progress</text>
+<text x="1045" y="52" font-size="19" fill="white" font-weight="700" text-anchor="start">03 / 05</text>
+<g transform="translate(44 108)"><title>The client dials the selected server and submits the code, optional password, protocol version, name and seat preference. Eligible reconnect attempts share one recovery deadline.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">01</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Guest or viewer</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Server and room code</text>
+</g>
+<g transform="translate(452 108)"><title>A room holds six positions. The relay checks the protocol, looks up the room locally, checks the password and allocates a seat in the requested group. Public listings include only public rooms.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">02</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RELAY</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Room admission</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">4 players and 2 viewers</text>
+</g>
+<g transform="translate(860 108)"><title>The relay asks the current room leader to supply the state for a joining guest. When a leader leaves, the relay elects an active player and reissues outstanding requests. The last player leaving ends the room.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">03</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">PLAYING CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Room leader</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Confirmed snapshot</text>
+</g>
+<g transform="translate(860 330)"><title>The relay accepts a requested snapshot from the leader and adds newer inputs and commands. If a command sent during transfer invalidates the snapshot, the relay asks again.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">04</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RELAY</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Snapshot relay</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Inputs and commands</text>
+</g>
+<g transform="translate(452 330)"><title>The receiving client resets its rollback state, replays newer messages and processes pending input. Initial joins send ready. A resync preserves the receiver’s own input history without registering another seat.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">05</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RECEIVING CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">World restore</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Reset and catch up</text>
+</g>
+<g transform="translate(44 330)"><title>For a new player, ready leads to a scheduled join command. A viewer can keep watching or ask for an empty player seat in the hub. Seat identity includes the join tick.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">06</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">RELAY AND CLIENT</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Active seat</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Viewers skip this step</text>
+</g>
+<g transform="translate(374 162)"><title>The code selects a room on the connected relay. The watch flag requests a viewer slot.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Join request</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<g transform="translate(782 162)"><title>The relay requests a confirmed world for the assigned target.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Ask for state</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<g transform="translate(986 273)"><title>The responding client serializes a confirmed state with its tick.</title>
+<g transform="rotate(90)"><path d="M-55 0H45" stroke="#006763" stroke-width="3"/>
+<path d="M55 0l-14 -7v14z" fill="#006763"/></g>
+<text x="14" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="start">World state</text>
+<text x="14" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="start">WebSocket</text>
+</g>
+<g transform="translate(782 384)"><title>The relay forwards the snapshot and newer history to the target.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">State + log</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<g transform="translate(374 384)"><title>The player receives the scheduled join tick over the established connection. Spectators do not send gameplay input.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Player ready</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">WebSocket</text>
+</g>
+<text x="44" y="474" font-size="14" fill="#006763" font-weight="700" text-anchor="start">SOURCE REVIEW</text>
+<text x="923" y="474" font-size="14" fill="#211d34" font-weight="700" text-anchor="start">ARCHIFY   /   SYSTEM MAP</text>
+</g>
+</svg>

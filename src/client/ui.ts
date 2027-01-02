@@ -1,3 +1,4 @@
+import { validRoomPassword, PASSWORD_HELP } from '../net/protocol.ts';
 import {plusReady,SITE_COUNT} from '../content/sites.ts';
 import {drill,drills} from '../content/drills.ts';
 import {achievements} from './progress.ts';
@@ -28,8 +29,8 @@ export interface Save { grid:string; book: Book; v: 1; cleared: number[]; rules:
 import type {NetSession} from '../net/session.ts';
 export interface Hooks {
   room():NetSession|null;
-  store:ProfileStore; save: Save; play(id:number|Mode|Job):void; persist(): void; start(fresh: boolean,pair?:boolean,unsaved?:boolean): boolean; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean): void; join(code: string, pass: string,watch?:boolean): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): boolean;
-  canHost: boolean; app: boolean; info(): { builtIn:boolean; playing:boolean;won:boolean; pads:number; challenge:string; flag:boolean; kits:{slot:number;id:string;keys:Prompts}[];server:string; online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
+  store:ProfileStore; save: Save; play(id:number|Mode|Job):void; persist(): void; start(fresh: boolean,pair?:boolean,unsaved?:boolean, separate?:boolean): boolean; resume(): void; retry(): void; hub(): void; quitGame(): void; quitApp(): void; host(room: string, pass: string, pub: boolean, remote: boolean): void; join(code: string, pass: string,watch?:boolean): void; rooms(): void; addBot(): void; dropBot(): void; apply(): void; fullscreen(): void; erase(): boolean;
+  canHost: boolean; app: boolean; info(): { builtIn:boolean; builtInPort:number; playing:boolean;won:boolean; pads:number; challenge:string; flag:boolean; kits:{slot:number;id:string;keys:Prompts}[];server:string; online: boolean; host: boolean; mission: number; bots: number; crew: number; code: string; lan: string[]; touch: boolean };
 }
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const DIFF = [['Casual', 'Five reserves, slower enemies'], ['Normal', 'Three reserves, flags keep goals'], ['Ironhard', 'One life, friendly fire, no flags']];
@@ -141,8 +142,20 @@ export class Ui {
       if(input.id==='mix-site'){this.site=Number(input.value);this.draw();}
       if(input.id==='restore-file') void this.readFile(input);
     });
-    root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, s = h.save; if (t.dataset.o) { (s.opt as unknown as Record<string, number>)[t.dataset.o] = Number(t.value); h.apply(); h.persist(); } if (t.id === 'name') { s.name = t.value; h.persist(); } if (t.id === 'server') { s.server = t.value.trim(); h.persist(); } });
-    root.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); (t.closest('form')?.querySelector(['code','jpass','server'].includes(t.id)?'[data-a=join]':'[data-a]') as HTMLElement | null)?.click(); } });
+    root.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, s = h.save; if (t.dataset.o) { (s.opt as unknown as Record<string, number>)[t.dataset.o] = Number(t.value); h.apply(); h.persist(); } if (t.id === 'name') { s.name = t.value; h.persist(); } if (t.id === 'server') { s.server = t.value.trim(); this.setRooms([], 'Refresh to list rooms at this address.'); h.persist(); } });
+    root.addEventListener('keydown', e => {
+      const target = e.target as HTMLInputElement;
+      if (e.key !== 'Enter' || target.tagName !== 'INPUT') return;
+      e.preventDefault();
+      const form = target.closest('form');
+      if (!form) return;
+      if (form.querySelector('[data-a=remote]')) {
+        // Hosting locally opens a listener. Require an explicit choice on desktop.
+        form.querySelector<HTMLElement>(h.save.server ? '[data-a=remote]' : '[data-a=host]')?.focus();
+        return;
+      }
+      form.querySelector<HTMLElement>(['code','jpass'].includes(target.id) ? '[data-a=join]' : '[data-a]')?.click();
+    });
     addEventListener('keydown', (e) => { if (!this.screen || this.wait || (e.target as HTMLElement).tagName==='SELECT') return; const inp = (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range'; if (e.code === 'ArrowDown') { e.preventDefault(); this.focus(1); } else if (e.code === 'ArrowUp') { e.preventDefault(); this.focus(-1); } else if (e.code === 'Escape' && !inp && this.stack.length > 1) { e.stopImmediatePropagation(); this.back(); } }, true);
   }
   focus(d: number): void { const l = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input,select,label.sw')].filter((x) => x.offsetParent), i = l.indexOf(document.activeElement as HTMLElement); l[(i + d + l.length) % l.length]?.focus(); }
@@ -167,7 +180,7 @@ export class Ui {
     if (reset) this.stack = []; if (this.stack[this.stack.length - 1] !== s) this.stack.push(s); this.screen = s; this.msg = ''; this.draw(); this.onOpen(true); if (s === 'friends') this.h.rooms(); }
   back(): void { this.disarm(); this.stack.pop(); const s = this.stack[this.stack.length - 1]; if (s) { this.screen = s; this.msg = ''; this.draw(); } else this.close(); }
   close(): void { this.disarm(); this.screen = ''; this.stack = []; this.root.innerHTML = ''; this.root.className = ''; this.onOpen(false); }
-  setRooms(r: RoomInfo[]): void { this.rooms = r; if (this.screen === 'friends') { const el = this.root.querySelector('#rooms'); if (el) el.innerHTML = this.roomList(); } }
+  setRooms(r: RoomInfo[], message = ''): void { this.rooms = r; if (this.screen === 'friends') { const el = this.root.querySelector('#rooms'); if (el) el.innerHTML = message ? '<p class="dim">'+esc(message)+'</p>' : this.roomList(); } }
   say(m: string): void { this.msg = m; const el = this.root.querySelector('.msg'); if (el) el.textContent = m; }
   private act(a: string, v: string): void {
     const h = this.h, s = h.save;
@@ -304,8 +317,10 @@ export class Ui {
       case 'undo-grid': return this.changeGrid(this.undo.pop(), true);
       case 'redo-grid': return this.changeGrid(this.redo.pop(), false);
       case 'pair': h.start(false,true); return;
+      case 'mixed': h.start(false,false,false,true); return;
       case 'invite': {
-        const {code,server}=h.info(), invite='Rubble Republic  '+server+'  Room '+code;
+        const {code,server,builtInPort}=h.info(), invite='Rubble Republic  '+server+'  Room '+code;
+        if (!server) return this.say(`No LAN address found. Share your computer's LAN address, port ${builtInPort} and code ${code}.`);
         if(!navigator.clipboard) return this.say(invite);
         void navigator.clipboard.writeText(invite).then(()=>this.say('Invite copied.'),()=>this.say(invite));
         return;
@@ -344,7 +359,13 @@ export class Ui {
       case 'ballot':h.room()?.ballot({op:this.val('vote-job'),hero:this.val('vote-kit'),diff:Number(this.val('vote-diff')),m:Number(this.val('vote-site')),ready:v==='yes'});return;
       case 'dispatch':h.room()?.dispatch();return;
       case 'watch':return h.join(this.val('code'),this.val('jpass'),true);
-      case 'host': return h.host(this.val('room'), this.val('pass'), !(this.root.querySelector('#priv') as HTMLInputElement)?.checked); case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
+      case 'remote':
+      case 'host': {
+        const pass = this.root.querySelector<HTMLInputElement>('#pass')?.value ?? '';
+        if (!validRoomPassword(pass)) return this.say(PASSWORD_HELP);
+        return h.host(this.val('room'), pass, !this.root.querySelector<HTMLInputElement>('#priv')?.checked, a === 'remote');
+      }
+      case 'join': return h.join(v || this.val('code'), this.val('jpass')); case 'rooms': return h.rooms();
       case 'bot': h.addBot(); return this.draw(); case 'nobot': h.dropBot(); return this.draw(); case 'full': return h.fullscreen(); case 'fps': s.opt.fps = !s.opt.fps; h.persist(); return this.draw(); case 'low': s.opt.low = !s.opt.low; s.opt.detail=s.opt.low?0:1; h.apply(); h.persist(); return this.draw();
       case 'erase': if (this.wait !== 'erase') { this.wait = 'erase'; this.draw(); this.erasing = window.setTimeout(() => { if (this.wait === 'erase') { this.wait = ''; this.draw(); } }, 3500); } else { this.disarm(); const done = h.erase(); this.draw(); this.say(done ? 'Progress erased.' : 'Nothing was erased. ' + h.store.warning); } return;
       case 'bind': this.wait = v; this.draw(); this.capture((c) => { this.capture(null); this.wait = ''; if (c !== 'Escape') { for (const k of ACTIONS) s.binds[k] = s.binds[k].filter((x) => x !== c); s.binds[v as Action] = [c, ...s.binds[v as Action]].slice(0, 2); h.persist(); } this.draw(); }); return;
@@ -543,7 +564,9 @@ export class Ui {
           <div class="row">${b('job','Play test yard','yard','hot')}${back}</div></section>`;break;
       }
       case 'same': x = `<section class="wide"><h1>Same screen</h1><p>Two players can share one keyboard. F2 adds or removes the second player in game.</p><div class="two"><div><h2>P1 / Left</h2><p>WASD move<br>Space jump<br>F fire, G special, H dig</p></div><div><h2>P2 / Right</h2><p>Arrows move<br>Enter jump<br>Quote fire, semicolon special, L dig</p></div></div>
-        ${b('pair','Share a keyboard','','hot')}<h2>Gamepads / ${i.pads} connected</h2><p>The first pad controls P1. Press Start on each extra pad to join. With a shared keyboard, any pad can join. Up to four players.</p>${b('continue','Start with gamepads')}${back}</section>`; break;
+        ${b('pair','Share a keyboard','','hot')}<h2>Gamepads / <span><span id="pad-count">${i.pads}</span> connected</span></h2>
+        <p>Press a button to wake each pad. In play, press Menu or Options on extra pads to join. Up to four players.</p>
+        ${b('continue','Start with gamepads <small>P1 uses the first controller.</small>')}${b('mixed','Keyboard + gamepads <small>P1 uses the keyboard. Any pad can join.</small>')}${back}</section>`; break;
       case 'kits': x=`<section class="wide"><h1>Crew kits</h1>${i.kits.map(({id,slot,keys})=>{
         const kit=HERO[id]; return `<h2>P${slot+1} / ${kit.name} / ${WEAPONS[kit.weapon].name}</h2><p>${esc(keys.spec)} &middot; ${kit.specName} &mdash; ${kit.specDesc}<br>${kit.pasName} &mdash; ${kit.pasDesc}</p>`;
       }).join('')}${i.mission?`<p>Optional contract &middot; ${i.challenge}</p>`:''}${back}</section>`;break;
@@ -583,7 +606,34 @@ export class Ui {
           <div class="row">${b('ballot','Submit & ready','yes','hot')}${b('ballot','Wait','no')}${i.host?b('dispatch','Launch vote'):''}</div>`:'<p>Vote for the next site back at the hub.</p>'}
           ${msg}<div class="row">${back}</div></section>`;break;
       }
-      case 'friends': x = `<section class="wide"><h1>Online play</h1><label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label><div class="two"><form><h2>Host</h2><label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label><label>Password, if you want one<input id="pass" type="password" maxlength="24" autocomplete="off"></label><label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}</form><form><h2>Join</h2><label>Paste invite<input id="invitation" maxlength="256" autocomplete="off"></label>${b('parse-invite','Use invite','','tiny')}<small>Local addresses need the same network. Desktop rooms close when the relay quits.</small><label>Server address<input id="server" value="${esc(s.server)}" placeholder="192.168.1.20:7777" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label><label>Password<input id="jpass" type="password" maxlength="24" autocomplete="off"></label>${b('join', 'Join with code', '', 'hot')}${b('watch','Spectate')}${recentServers().map((v,i)=>b('recent',esc(v),String(i),'tiny')).join('')}</form></div><h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>${msg}<div class="row">${back}</div></section>`; break;
+      case 'friends': x = `<section class="wide">
+        <h1>Online play</h1>
+        <div class="two">
+          <label>Your name<input id="name" maxlength="14" value="${esc(s.name)}" autocomplete="off"></label>
+          <label>Server address<input id="server" maxlength="200" value="${esc(s.server)}" placeholder="${h.app || window.RR_ASSETS ? 'Host or IP and port' : esc(location.host)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <p class="dim">${h.app ? 'Host locally for friends on your network. For internet play, enter the shared HTTPS address and choose Open on server.' : window.RR_ASSETS ? 'Enter a shared server address to play online.' : 'Leave the address blank to play on this server. Everyone must use the same server.'}</p>
+        <div class="two">
+          <form><h2>Host</h2>
+            <label>Room name<input id="room" maxlength="24" value="${esc((s.name || 'Digger') + "'s pit")}" autocomplete="off"></label>
+            <label>Password, if you want one<input id="pass" type="password" maxlength="24" autocomplete="off"></label>
+            <label class="sw"><input type="checkbox" id="priv"> Hide from the room list</label>
+            ${b('host', h.canHost ? 'Host on this computer' : 'Open a room', '', 'hot')}
+            ${h.canHost ? b('remote', 'Open on server') : ''}
+            <small>Share your password separately. Leaving a desktop-hosted room closes its server.</small>
+          </form>
+          <form><h2>Join</h2>
+            <label>Paste invite<input id="invitation" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            ${b('parse-invite','Use invite','','tiny')}
+            <label>Room code<input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters"></label>
+            <label>Password<input id="jpass" type="password" maxlength="24" autocomplete="off"></label>
+            ${b('join', 'Join with code', '', 'hot')}${b('watch','Spectate')}
+          </form>
+        </div>
+        ${msg}
+        ${recentServers().length ? '<h2>Recent servers</h2><div class="row">'+recentServers().map((v,i)=>b('recent',esc(v),String(i),'tiny')).join('')+'</div>' : ''}
+        <h2>Open rooms ${b('rooms', 'Refresh', '', 'tiny')}</h2><div id="rooms">${this.roomList()}</div>
+        <div class="row">${back}</div></section>`; break;
       case 'recovery': {
         const incoming = this.preview;
         const undo = h.store.damaged ? 'The damaged copy will be set aside. Your previous backup stays.' : 'Any previous progress will be kept as a backup.';
@@ -606,8 +656,15 @@ export class Ui {
         break;
       }
       case 'opts': x = `<section><h1>Options</h1>${([['sfx', 'Sound effects'], ['ambience', 'Ambience'], ['music', 'Music'], ['shake', 'Screen shake']] as const).map(([k, n]) => `<label class="sl">${n}<input type="range" min="0" max="1" step="0.05" data-o="${k}" value="${s.opt[k]}"></label>`).join('')}${b('go','Picture & accessibility','video')}${b('visual','Local story voice / '+(s.opt.speech?'On':'Off'),'speech')}${s.opt.speech?'<p>Uses an installed English voice if available. Captions stay on.</p>':''}${b('soundcheck', 'Test sound effects')}${b('low', `Quick preset / ${presets[s.opt.detail]}`)}${b('fps', `Show frame rate: ${s.opt.fps ? 'on' : 'off'}`)}${b('full', 'Toggle full screen')}${b('go','Save &amp; recovery','recovery')}${(s.cleared.length || Object.keys(s.book.runs).length) && !i.crew && !h.store.sessionOnly ? b('erase', this.wait === 'erase' ? 'Press again to erase' : 'Erase progress', '', 'bad') : ''}${msg}<div class="row">${back}</div></section>`; break;
-      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Gamepad</h2><table><tr><th>Jump</th><td>A / Cross</td></tr><tr><th>Fire</th><td>X / Square, RT</td></tr><tr><th>Special</th><td>Y / Triangle, RB</td></tr><tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt</th><td>LB</td></tr></table><h2>Same screen, up to 4</h2><p>In a game, press Start on another pad. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Tool belt</h2><p>Hold Taunt (T, / for P2, LB or !) + Melee to cycle. Special uses the tool. Winch a wall before cutting its base or pull twice. Remote plants then detonates. Concrete builds cover, Down builds a bridge. Magnet pulls, Down pushes.</p><p>Taunt + Fire for alternate shots. Aim up or down. Taunt + Jump to slide, mantle, boost a mate or donate a reserve life. Add Down midair to slam. Tap Taunt or Q to ping. Hold Q or left stick and aim for orders. Winch + Up aims high. Tap with Up to go, Down for help.</p><p>1 / 3 / 6 / 10 clears grant faster shots, reserve special (R, LT or ALT), faster tools and faster moves. Disabled on weekly jobs.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
-      case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${i.host&&!i.mission?b('go','Crew events','party'):''}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${!i.online&&i.playing?b('go','Site workshop','studio'):''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
+      case 'how': x = `<section class="wide"><h1>Controls</h1><div class="two"><div><h2>Keyboard ${b('unbind', 'Reset', '', 'tiny')}</h2><table>${ACTIONS.map((a) => `<tr><th>${LABEL[a]}</th><td><button type="button" data-a="bind" data-v="${a}" class="key">${this.wait === a ? 'press a key' : s.binds[a].map(keyName).map(esc).join(' or ')}</button></td></tr>`).join('')}</table></div><div><h2>Xbox / PlayStation</h2>
+        <table><tr><th>Move</th><td>Left stick or D-pad</td></tr><tr><th>Jump</th><td>A / Cross</td></tr>
+        <tr><th>Fire</th><td>X or RT / Square or R2</td></tr><tr><th>Special</th><td>Y or RB / Triangle or R1</td></tr>
+        <tr><th>Melee</th><td>B / Circle</td></tr><tr><th>Taunt / belt</th><td>LB / L1</td></tr>
+        <tr><th>Reserve</th><td>LT / L2</td></tr><tr><th>Orders</th><td>Left stick click / L3</td></tr>
+        <tr><th>Skip</th><td>View / Share or Create</td></tr><tr><th>Menu / join</th><td>Menu / Options</td></tr></table>
+        <p>Solo and online use the first pad. In menus, move up or down, select with A or Cross and go back with B or Circle.</p>
+        <h2>Same screen, up to 4</h2><p>Choose Keyboard + gamepads to keep P1 on the keyboard. In a local game press Menu or Options on an extra pad to join. For two on one keyboard press F2: left side uses WASD, Space, F, G, H. Right side uses arrows, Enter, quote, semicolon, L.</p><h2>Tool belt</h2><p>Hold Taunt (T, / for P2, LB or !) + Melee to cycle. Special uses the tool. Winch a wall before cutting its base or pull twice. Remote plants then detonates. Concrete builds cover, Down builds a bridge. Magnet pulls, Down pushes.</p><p>Taunt + Fire for alternate shots. Aim up or down. Taunt + Jump to slide, mantle, boost a mate or donate a reserve life. Add Down midair to slam. Tap Taunt or Q to ping. Hold Q or left stick and aim for orders. Winch + Up aims high. Tap with Up to go, Down for help.</p><p>1 / 3 / 6 / 10 clears grant faster shots, reserve special (R, LT or ALT), faster tools and faster moves. Disabled on weekly jobs.</p><h2>Hands on</h2><p>Tap Melee to strike: every hero hits differently. Hold it next to someone to lift them. Let go to throw. Aim with Up or Down.</p><h2>Wrecking</h2><p>Cut a tower at its feet and it falls away from the cut. Whatever it lands on goes too. Shoot ropes, tanks and pipe rollers.</p><h2>Moving</h2><p>Push into a wall and hold Jump to climb. Down and Melee digs under you. Up uses doors and mechs. Press Tab to skip a scene.</p></div></div><div class="row">${back}</div></section>`; break;
+      case 'pause': x = `<section><h1>${i.online?'Room menu':'Paused'}</h1>${i.online?`<p class="warn">Play continues while this menu is open.${i.builtIn?' Leaving closes this server for everyone.':''}</p>${b('go','Roster & voting','lobby')}${i.host&&!i.mission?b('go','Crew events','party'):''}${b('invite','Copy invite')}`:''}${i.online ? `<p class="code">Room code <b>${esc(i.code)}</b></p>${i.lan.length ? `<p class="dim">Friends on your network join ${i.lan.map((a) => `<b>${esc(a)}</b>`).join(' or ')}</p>` : i.builtIn ? `<p class="dim">LAN address unavailable. Server port <b>${i.builtInPort}</b></p>` : ''}` : ''}<nav class="menu">${b('resume', 'Resume', '', 'hot')}${h.store.warning ? b('go','Save &amp; recovery','recovery') : ''}${!i.online&&i.playing?b('go','Site workshop','studio'):''}${b('go','Crew kits','kits')}${i.playing && i.host ? b('retry', i.flag?'Retry from last flag':'Restart mission') : ''}${i.mission && i.host ? b('hub', 'Return home') : ''}${!i.online&&!i.mission?b('go','Mission board','board')+b('hub','Regroup at spawn'):''}${!i.won && !i.online && i.kits.length===1 && !i.bots ? b('go', 'Open to friends', 'friends') : ''}${!i.online && i.crew < 4 ? b('bot', 'Add an AI teammate') : ''}${i.bots ? b('nobot', 'Dismiss an AI teammate') : ''}${b('go', 'Controls', 'how')}${b('go', 'Options', 'opts')}${b('quit', i.online ? 'Leave the room' : 'Quit to title', '', 'quiet')}</nav>${msg}</section>`; break;
     }
     const keep = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.a + '|' + document.activeElement.dataset.v : '';
     const viewport = this.screen === 'studio' ? this.root.querySelector('.site-viewport') : null;

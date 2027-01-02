@@ -2,6 +2,7 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_call:
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -15,6 +16,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      - run: node docs/archify/render.mjs --check
       - run: npm test
       - name: A bot must finish all 48 missions
         run: node tools/bot-run.ts --max=300 --tries=4
@@ -26,6 +28,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: normal-playtest, path: 'normal-*.csv', if-no-files-found: error }
       - run: npm run build
+      - run: npm run guide
+      - name: Verify controller ownership, local co-op and remote hosting
+        run: node tools/coop-check.ts
       - name: Check guest saves, split cameras and the mission board
         run: node tools/playtest.ts
       - name: Check Docklands and workshop in the offline file
@@ -39,10 +44,12 @@ jobs:
       - name: Server image builds and answers
         run: |
           docker build -t rr .
-          docker run -d --name rr -p 7777:7777 rr
+          docker run -d --name rr -p 127.0.0.1:7777:7777 rr
           url=http://127.0.0.1:7777
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$url/healthz"
           curl -fsS "$url/" | grep -F '<title>Rubble Republic</title>'
           for asset in game.js style.css assets/atlas.png; do
             curl -fsS "$url/$asset" -o /dev/null
           done
+      - name: Verify the two-container deployment on loopback
+        run: RR_IMAGE=rr bash deploy/test-stack.sh

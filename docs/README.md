@@ -2,7 +2,7 @@
 
 [Game overview and download instructions](../README.md) · [What changed](journal.md) · [Company Line verification](company-line.md)
 
-**Current baseline** · [45b5056](https://github.com/Protonmatter/rubble-republic/commit/45b5056d170f68c3162ee36d7343e6196addd45b) · 48 sites across eight regions · 18 heroes · 13 bosses · multiplayer protocol 12
+**Company Line baseline** · [45b5056](https://github.com/Protonmatter/rubble-republic/commit/45b5056d170f68c3162ee36d7343e6196addd45b) · 48 sites across eight regions · 18 heroes · 13 bosses · multiplayer protocol 12
 
 ## Play
 
@@ -11,10 +11,18 @@
 | Get through my first run | [First launch, controls and Break Room](player-walkthrough.md) |
 | Check a mission or unlock | [48 routes, contracts and rewards](campaign-walkthrough.md) |
 | Choose a hero or learn a boss | [Loadouts, mastery and boss practice](crew.md) |
-| Form a crew | [Local and online play](player-walkthrough.md#play-together) and [server options](../README.md#host-a-lobby) |
+| Play with friends | [Same screen, home networks and internet](play-together.md) |
+| Set up an Xbox or PlayStation controller | [Pairing](play-together.md#pair-a-controller) and [button map](play-together.md#button-guide) |
+| Join on mobile | [Phone and tablet setup](play-together.md#open-the-game) and [touch controls](play-together.md#touch-controls) |
 | Test a custom map | [Site workshop](player-walkthrough.md#build-and-share-a-practice-site) |
 | Move to a different device | [Save, export and recovery](player-walkthrough.md#protect-your-save) |
 | Return after Docklands | [Railway changes and compatibility](company-line.md) |
+
+## Host and release
+
+- [Run a multiplayer relay](hosting.md) compares a fixed-price VM, Compute Engine and Cloud Run and includes deployment and recovery steps.
+- [Five Archify diagrams](archify/README.md) trace input, rollback, online rooms, hosting and the release pipeline to source.
+- [Release review](release-readiness.md) lists test evidence, remaining checks and launch criteria.
 
 ## Develop and test
 

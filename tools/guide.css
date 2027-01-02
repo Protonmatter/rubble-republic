@@ -1,0 +1,72 @@
+:root { --ink:#211b33; --plum:#352a4c; --yellow:#ffca54; --rust:#a23916; --paper:#fffdf9; --line:#dbd4c9; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:var(--paper); font:17px/1.58 system-ui, sans-serif; }
+header { color:white; background-color:var(--ink); background-position:center,right bottom,right center; background-size:cover, auto 100%, auto 100%; background-repeat:no-repeat; }
+header div, .page { max-width:1140px; margin:auto; padding:42px 32px; }
+header div { padding-block:58px 50px; }
+header span, article>span, nav strong { font:14px/1.5 Rubble,monospace; color:var(--yellow); }
+header h1 { font:clamp(24px,4vw,56px)/1.25 Rubble,monospace; margin:14px 0; text-shadow:0 5px #211b33; }
+header p { color:#fff0db; margin:0; font-weight:550; font-size:15px; }
+header:after { display:block; content:""; height:8px; background:repeating-linear-gradient(-45deg,#ffa137 0 8px,#211b33 8px 16px); }
+.page { display:grid; grid-template-columns:215px minmax(0,1fr); gap:54px; }
+nav { position:sticky; top:22px; align-self:start; max-height:calc(100vh - 42px); overflow:auto; }
+nav strong, article>span { display:block; color:var(--rust); font-size:12px; margin:0 0 12px; }
+nav a { display:block; color:var(--ink); font-size:15px; line-height:1.38; text-decoration:none; border-bottom:1px solid var(--line); padding:10px 4px; }
+nav a:hover, a:focus-visible { background:#ffe3ad; }
+a { color:#075e62; text-underline-offset:3px; font-weight:650; }
+main { min-width:0; overflow-wrap:anywhere; }
+h2, h3 { text-wrap:balance; line-height:1.2; letter-spacing:-.03em; scroll-margin-top:26px; }
+h2 { font-size:clamp(25px,3vw,33px); border-top:2px solid var(--ink); padding-top:18px; margin:54px 0 18px; }
+h3 { font-size:22px; margin:32px 0 16px; }
+h2:target, h3:target { color:var(--rust); }
+p { margin:0 0 18px; }
+article:first-child>p:first-child { background:#fff0ca; border-left:5px solid #e67a22; padding:20px 23px; font-size:18px; }
+article+article { margin-top:60px; scroll-margin-top:16px; }
+article+article>h2:first-of-type { margin-top:8px; }
+table { width:100%; border-collapse:collapse; margin:20px 0 26px; font-size:16px; line-height:1.5; }
+th,td { padding:12px 14px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); }
+th { background:var(--plum); color:white; }
+td:first-child { width:27%; font-weight:650; }
+tr:nth-child(even) td { background:#f5f2eb; }
+ol,ul { padding-left:1.5em; }
+li { margin-bottom:12px; padding-left:5px; }
+li::marker { color:var(--rust); font-weight:bold; }
+img { width:100%; height:auto; }
+code, pre { font: .9em/1.5 ui-monospace,monospace; }
+code { background:#eee9de; padding:2px 4px; }
+pre { background:var(--ink); color:#fff5de; overflow:auto; padding:18px; }
+pre code { background:none; padding:0; font-size:inherit; }
+summary { padding:14px 0; font-weight:bold; cursor:pointer; border-top:1px solid var(--line); }
+footer { margin:38px 0; font-weight:650; }
+@media(max-width:840px){
+  header div,.page{ padding:26px 18px; }
+  header h1 { font-size:clamp(17px,5.5vw,34px); }
+  header p { font-size:13px; }
+  .page { display:block; }
+  nav { position:static; display:flex; flex-wrap:wrap; gap:7px; max-height:none; margin-bottom:24px; }
+  nav strong, nav a:first-of-type { display:none; }
+  nav a { padding:9px; font-size:14px; background:#f3eee6; border:0; }
+  body,article:first-child>p:first-child { font-size:16px; }
+  table { font-size:14px; }
+  th,td { padding:10px 7px; }
+  th:first-child,td:first-child { width:26%; }
+  #button-guide+table { table-layout:fixed; }
+  h2 { margin-top:38px; }
+}
+@media print {
+  nav, header:after, footer { display:none; }
+  header,header div,header p,header span,header h1,th,pre { background:none!important; color:black; text-shadow:none; }
+  .page,header div { display:block; padding:0; }
+  body,table { font-size:10pt; }
+  h2,h3 { break-after:avoid; }
+  tr,li { break-inside:avoid; }
+  pre { white-space:pre-wrap; }
+}
+@media(max-width:480px) {
+  header p { text-shadow:0 1px 3px #211b33; }
+  .mapping :is(th,td) { padding:9px 3px; font-size:13px; }
+  .mapping th:first-child,.mapping td:first-child { width:24%; }
+  .mapping th:nth-child(2) { width:21%; }
+  .mapping th:nth-child(3) { width:33%; }
+  .mapping th:last-child { width:22%; }
+}

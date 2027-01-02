@@ -5,7 +5,10 @@ on:
 permissions: { contents: read }
 env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
   build:
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -13,6 +16,11 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: Require a release tag matching the package version
+        run: |
+          expected="v$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF_NAME" = "$expected" || { echo "Expected $expected"; exit 1; }
+      - run: npm audit --audit-level=high
       - name: Get rcodesign, which signs macOS apps on Linux
         run: |
           curl -fsSL -o /tmp/r.tgz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
@@ -21,7 +29,7 @@ jobs:
         env: { SHA: "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002" }
       - run: npm run dist
         env: { RCODESIGN: /tmp/r/rcodesign }
-      - run: cp dist/rubble-republic.html release/ && cd release && sha256sum RubbleRepublic-* rubble-republic.html > SHA256SUMS.txt
+      - run: cp dist/rubble-republic.html dist/play-together.html release/ && cd release && sha256sum RubbleRepublic-* rubble-republic.html play-together.html > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
           name: release-candidates
@@ -75,5 +83,5 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: release-candidates, path: release }
       - run: cd release && sha256sum -c SHA256SUMS.txt
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag release/RubbleRepublic-* release/rubble-republic.html release/SHA256SUMS.txt --title "Rubble Republic $GITHUB_REF_NAME" --notes "Desktop packages for macOS, Windows and Linux on arm64 and x64, plus a single-file browser version. First start steps are in the README."
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft release/RubbleRepublic-* release/rubble-republic.html release/play-together.html release/SHA256SUMS.txt --title "Rubble Republic $GITHUB_REF_NAME" --notes "Desktop packages for macOS, Windows and Linux on arm64 and x64, plus a single-file browser version. Open play-together.html for controller pairing, LAN and internet play."
         env: { GH_TOKEN: "${{ github.token }}" }

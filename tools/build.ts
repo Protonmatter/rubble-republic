@@ -3,10 +3,12 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 const root = fileURLToPath(new URL('..', import.meta.url)), d = root + 'dist/'; rmSync(d, { recursive: true, force: true }); for (const p of ['web/assets', 'server', 'electron']) mkdirSync(d + p, { recursive: true });
+// Preserve the bundled WebSocket implementation's notice in both server entry points.
+const wsNotice = { js: '/*! ws\n' + readFileSync(root + 'node_modules/ws/LICENSE', 'utf8') + '\n*/' };
 const base = { bundle: true, minify: true, target: 'es2022', logLevel: 'warning' as const, legalComments: 'none' as const };
 await build({ ...base, entryPoints: [root + 'src/client/main.ts'], outfile: d + 'web/game.js', format: 'iife', sourcemap: false });
-await build({ ...base, entryPoints: [root + 'src/server/main.ts'], outfile: d + 'server/server.mjs', format: 'esm', platform: 'node', banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
-await build({ ...base, entryPoints: [root + 'electron/main.ts'], outfile: d + 'electron/main.cjs', format: 'cjs', platform: 'node', external: ['electron'], define: { 'import.meta.url': '"file:///"' } });
+await build({ ...base, footer: wsNotice, entryPoints: [root + 'src/server/main.ts'], outfile: d + 'server/server.mjs', format: 'esm', platform: 'node', banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
+await build({ ...base, footer: wsNotice, entryPoints: [root + 'electron/main.ts'], outfile: d + 'electron/main.cjs', format: 'cjs', platform: 'node', external: ['electron'], define: { 'import.meta.url': '"file:///"' } });
 await build({ ...base, entryPoints: [root + 'electron/preload.ts'], outfile: d + 'electron/preload.cjs', format: 'cjs', platform: 'node', external: ['electron'] });
 for (const f of ['index.html', 'style.css']) cpSync(root + 'src/client/' + f, d + 'web/' + f);
 const A = readdirSync(root + 'assets').filter((f) => /\.(png|webp|json|ttf|mp3)$/.test(f)); for (const f of A) cpSync(root + 'assets/' + f, d + 'web/assets/' + f);

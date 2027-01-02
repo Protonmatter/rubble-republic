@@ -103,9 +103,10 @@ node tools/dock-check.ts
 node tools/line-check.ts
 node tools/online.ts
 node tools/room-check.ts
+node tools/coop-check.ts
 ```
 
-Set `CHROME` to an installed Chromium executable. The project uses `playwright-core`. Run the browser checks sequentially so online timing measurements have a quiet machine. A display is unnecessary for the headless checks. Desktop startup needs a display and the Electron binary.
+Set `CHROME` to an installed Chromium executable. The project uses `playwright-core`. Run the browser checks sequentially so online timing measurements have a quiet machine. A display is unnecessary for the headless checks. Desktop startup needs the packaged Electron executable. For a display-free Linux rehearsal use `RR_HEADLESS=1 node tools/desktop.ts /path/to/rubble-republic`. Test a normal launch separately.
 
 - `npm run check` runs type checking, Node tests and a bot completion sweep with 60 reserves. Use the three-reserve matrix for balance.
 - `playtest.ts` covers core menus, sound, saves, local views and personal credit. `dock-check.ts` covers the offline field guide, Docklands, Workshop and events. `line-check.ts` covers the railway, practice, host transfer, seat promotion and NG+ voting.
@@ -132,12 +133,14 @@ Run `node tools/soak.ts --hz=180`. Four clients use the WebSocket relay over 108
 
 For a manual test start the relay and open two independent browser profiles. Create a room in one, join by code in the other and keep **Roster & voting** open on the guest. Close the host tab. The promoted guest should see **Launch vote** and the Workshop sharing control without reopening the menu. A desktop host that closes its built-in relay cannot hand off that room.
 
-For a private deployment, bind the relay to the intended interface. Use TLS and `wss://` for internet access. Keep the front end and relay on **protocol 12** together. Old previews on 10 or 11 must receive a version error before occupying a seat. See [hosting settings](../README.md#host-a-lobby).
+For a private deployment, bind the relay to the intended interface. Use TLS and `wss://` for internet access. Keep the front end and relay on **protocol 12** together. Old previews on 10 or 11 must receive a version error before occupying a seat. See [hosting settings](../README.md#host-a-lobby) and the [operator runbook](hosting.md).
 
 ## Package and review
+
+Run `npm run guide` after building the game. It turns [player setup](play-together.md) and the [operator guide](hosting.md) into a standalone, script-free `dist/play-together.html` with the deployment examples included. The game build clears `dist/`. After moving referenced code, [refresh the Archify evidence](archify/README.md) and review changed citations before committing.
 
 - `npm run art` rebuilds the atlas and sheets. Inspect `git status` and compare the art output with [the art notes](republic-art.md). After `npm run build`, `node tools/art/guide.ts` writes `dist/field-guide.html` with the 31 profiles. The game embeds the sound bank from `assets/yard.mp3`.
 - For one local package after building, run `node tools/package.ts linux-x64` with the appropriate target. `npm run dist` stages all six under `release/`. Cross-building macOS on Linux requires `rcodesign` for signing. Rehearse on the target architecture.
 - [CI](../.github/workflows/ci.yml) runs on pull requests and pushes to main. [Campaign balance](../.github/workflows/balance.yml) and [Desktop rehearsal](../.github/workflows/native.yml) have path filters. A documentation-only PR can legitimately have just CI.
-- The [release workflow](../.github/workflows/release.yml) starts on a `v*` tag. It packages the HTML and six desktops, checks the applications on matching runners and verifies the checksum manifest before publication. Merging a PR alone leaves Releases unchanged.
+- The [release workflow](../.github/workflows/release.yml) starts on a `v*` tag. It calls CI, checks the version and dependency audit, packages the game, guide and six desktops, exercises the applications on matching runners and verifies the checksum manifest. It creates a draft for [release review](release-readiness.md). Merging a PR alone leaves Releases unchanged.
 - Include the exact commit, commands, failed seeds, hardware tested and human checks still open in the review. Keep generated binaries, local profiles and per-run traces out of the source diff.

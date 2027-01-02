@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1156" height="492" viewBox="0 0 1156 492" role="img" aria-labelledby="title desc">
+<title id="title">Two ways to host a room</title><desc id="desc">The desktop server lives with the host. The Internet example keeps one relay behind a TLS proxy. These are alternative paths.</desc>
+<rect width="1156" height="492" fill="#f9f6ed"/><path fill="#211d34" d="M0 0h1156v84H0z"/>
+<path fill="#ffad39" d="M44 21h12v12H44zM61 21h12v12H61zM78 21h12v12H78z"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="104" y="32" font-size="14" fill="#ffcb7c" font-weight="700" text-anchor="start">RUBBLE REPUBLIC   /   MULTIPLAYER</text>
+<text x="44" y="65" font-size="26" fill="white" font-weight="700" text-anchor="start">Two ways to host a room</text>
+<text x="1045" y="52" font-size="19" fill="white" font-weight="700" text-anchor="start">04 / 05</text>
+<g transform="translate(44 108)"><title>In local hosting mode, the desktop app requests a server and receives the selected port and LAN addresses. It normally requests 7777 and can fall back to a free port when occupied.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">01</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">TRUSTED LAN</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Desktop host</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Built-in server</text>
+</g>
+<g transform="translate(452 108)"><title>The desktop shell launches the same server used in headless mode. The web assets and sockets share the chosen listener. Returning to the title stops the built-in server.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">02</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">DESKTOP PROCESS</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">LAN relay</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Use the displayed port</text>
+</g>
+<g transform="translate(860 108)"><title>A browser can load the web game from the host. An installed client can connect directly. Everyone uses the host’s reachable LAN address and actual port.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">03</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">TRUSTED LAN</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Nearby players</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Mobile or desktop</text>
+</g>
+<g transform="translate(44 330)"><title>In this deployment example, a browser can use the HTTPS origin for secure WebSocket play. A desktop client can host on a dedicated relay or join it using its HTTPS or WSS address.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#984418"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">04</text>
+<text x="56" y="29" font-size="13" fill="#984418" font-weight="700" text-anchor="start">INTERNET</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Remote players</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">One public hostname</text>
+</g>
+<g transform="translate(452 330)"><title>TCP ports 80 and 443 reach Caddy on 8080 and 8443. Caddy terminates TLS and proxies the game and WebSocket traffic to one internal service. The health probe stays private.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#984418"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">05</text>
+<text x="56" y="29" font-size="13" fill="#984418" font-weight="700" text-anchor="start">PUBLIC BOUNDARY</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Caddy proxy</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">HTTPS and WSS</text>
+</g>
+<g transform="translate(860 330)"><title>One Node process owns the room map. Restarting the process loses the rooms. The container checks its own health endpoint. Players can change leaders while the relay remains available.</title>
+<rect width="252" height="108" rx="6" fill="white" stroke="#211d34" stroke-width="2"/>
+<rect x="16" y="13" width="31" height="21" rx="3" fill="#006763"/>
+<text x="31.5" y="29" font-size="14" fill="white" font-weight="700" text-anchor="middle">06</text>
+<text x="56" y="29" font-size="13" fill="#006763" font-weight="700" text-anchor="start">PRIVATE SERVICE</text>
+<text x="16" y="63" font-size="21" fill="#211d34" font-weight="700" text-anchor="start">Dedicated relay</text>
+<text x="16" y="89" font-size="16" fill="#4e4b60" font-weight="400" text-anchor="start">Rooms live in memory</text>
+</g>
+<g transform="translate(374 162)"><title>The desktop app starts the built-in relay through IPC and dials its loopback address.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Start server</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">IPC</text>
+</g>
+<g transform="translate(782 162)"><title>The relay can serve the game and accept WebSocket connections on the chosen port. Use this unencrypted path only on a trusted network.</title>
+<g transform="rotate(180)"><path d="M-76 0H66" stroke="#006763" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#006763"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Play on LAN</text>
+<text x="0" y="23" font-size="14" fill="#006763" font-weight="400" text-anchor="middle">HTTP / WS</text>
+</g>
+<g transform="translate(374 384)"><title>The proposed public route carries game pages and persistent WebSocket connections.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#984418" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#984418"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Secure play</text>
+<text x="0" y="23" font-size="14" fill="#984418" font-weight="400" text-anchor="middle">HTTPS / WSS :443</text>
+</g>
+<g transform="translate(782 384)"><title>Keep all members of a room on a single process. The relay port stays on the internal network.</title>
+<g transform="rotate(0)"><path d="M-76 0H66" stroke="#984418" stroke-width="3"/>
+<path d="M76 0l-14 -7v14z" fill="#984418"/></g>
+<text x="0" y="-10" font-size="15" fill="#211d34" font-weight="700" text-anchor="middle">Proxy</text>
+<text x="0" y="23" font-size="14" fill="#984418" font-weight="400" text-anchor="middle">HTTP / WS :7777</text>
+</g>
+<text x="44" y="474" font-size="14" fill="#006763" font-weight="700" text-anchor="start">SOURCE REVIEW</text>
+<text x="217" y="474" font-size="14" fill="#984418" font-weight="700" text-anchor="start">PROPOSED DEPLOYMENT</text>
+<text x="923" y="474" font-size="14" fill="#211d34" font-weight="700" text-anchor="start">ARCHIFY   /   SYSTEM MAP</text>
+</g>
+</svg>

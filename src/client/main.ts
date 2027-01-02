@@ -1,6 +1,7 @@
 import {isPort} from '../content/sites.ts';
 import {narrate} from './narration.ts';
 import type { Job } from '../content/operations.ts';
+import { relayAddress, validRoomList } from './relay.ts';
 import {recentServers} from './recent.ts';
 // Entry point: boot, main loop, session changes, saving.
 import { budget, intensity } from './presentation.ts';
@@ -15,7 +16,7 @@ import { nearestView, viewOrigins } from './camera.ts';
 import { listeners } from './soundscape.ts';
 import { Ui } from './ui.ts';
 import { LocalSession, NetSession, localParticipants, isHost, type Link, type Session } from '../net/session.ts';
-import { IDLE_SWEEP_MS, PORT, RECOVERY_MS, clean, type RoomInfo } from '../net/protocol.ts';
+import { IDLE_SWEEP_MS, PORT, RECOVERY_MS, clean } from '../net/protocol.ts';
 import { startJob, applyCmd, launch, newGame } from '../sim/step.ts';
 import { cloneState, type Ev, type State } from '../sim/state.ts';
 import { contractStatus } from '../content/contracts.ts';
@@ -26,7 +27,7 @@ import { ProfileStore } from './storage.ts';
 import { bonus, operation, type Mode } from '../content/operations.ts';
 import { HERO,HEROES } from '../content/heroes.ts';
 import { award, workers, presentedState } from './progress.ts';
-let settledTick = -1, builtIn = false;
+let settledTick = -1, builtIn = false, builtInPort = 0;
 const store=new ProfileStore(()=>window.localStorage);
 const save=store.load(), persist=()=>store.save(save);
 const saveWarning=$('#save-warning');
@@ -46,15 +47,16 @@ function title(msg = ''): void { $('#briefing').hidden=true; sess?.close(); sess
 function enter(s: Session): void { settledTick = -1; sess = s; demo = null; paused = false; ui.close(); H.reset(); R.uniforms=H.uniforms=save.book.uniforms??[]; R.fx.clear(); R.fx.bannerT=0;
   for(const slot of s.slots) H.showKit(slot,s.rb.s.players[slot].hero,R.labels(slot),s.rb.s.tick); chat = []; if (I.touchSeen) touchEl.classList.add('on'); }
 R.labels = (slot) => I.labels(devices[sess?.slots.indexOf(slot)??0]??{kind:'solo'});
+let keyboardOnly = false;
 /** Returns false when a new campaign could not be saved and the player has not agreed to play it anyway. */
-function startLocal(fresh: boolean, pair = false, unsaved = false): boolean {
+function startLocal(fresh: boolean, pair = false, unsaved = false, separate = false): boolean {
   if (fresh) {
     const starter=save.hero;
     if (unsaved) store.startTemporary(save);
     else if (!store.erase(save)) return false;
     if(['mags','ton','sparks'].includes(starter))save.hero=starter;
   }
-  const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); devices = [{ kind: 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
+  const s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared), l = new LocalSession(s); l.join(save.hero, save.hat); keyboardOnly = separate; devices = [{ kind: separate ? 'keyboard' : 'solo' }]; if (pair) { l.join('ton',0); devices=[{kind:'left'},{kind:'right'}]; }
   if (!save.cleared.length) launch(s, 1); enter(l);
   return true;
 }
@@ -65,7 +67,7 @@ function playFromBoard(id:number|Mode|Job):void {
   if(sess instanceof LocalSession) local=sess;
   else {
     local=new LocalSession(newGame(Date.now()|0,{...save.rules},save.cleared));
-    local.join(save.hero, save.hat);devices=[{kind:'solo'}];
+    local.join(save.hero, save.hat);keyboardOnly=false;devices=[{kind:'solo'}];
   }
   const s=local.rb.s;
   if(typeof id==='number') applyCmd(s,{c:'go',m:id});
@@ -73,7 +75,13 @@ function playFromBoard(id:number|Mode|Job):void {
   enter(local);
 }
 /* ---------- Online ---------- */
-function address(): string { const a = save.server.trim(); if (/^wss?:\/\//.test(a)) return a; if (a) return `${location.protocol === 'https:' && !window.rr ? 'wss' : 'ws'}://${a.includes(':') || /[a-z]\.[a-z]/i.test(a) ? a : `${a}:${PORT}`}`; if (location.protocol.startsWith('http') && !window.RR_ASSETS) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`; return ''; }
+function address(): string {
+  if (save.server.trim()) return relayAddress(save.server, location.protocol === 'https:');
+  if (location.protocol.startsWith('http') && !window.RR_ASSETS && !window.rr)
+    return relayAddress(location.origin);
+  return '';
+}
+const addressHelp = 'Enter a server like https://play.example.org or 192.168.1.20:7777. Secure pages need HTTPS or WSS.';
 function dial(url: string, ok: (ws: WebSocket) => void, bad: (m: string) => void): void { let ws: WebSocket, done = false; try { ws = new WebSocket(url); } catch { return bad('That address does not look right. Try 192.168.1.20:7777.'); } ws.binaryType = 'arraybuffer'; const t = setTimeout(() => { if (!done) { done = true; ws.close(); bad(`No answer from ${url}. Check the address and that the host is running.`); } }, 6000); ws.onopen = () => { if (done) return; done = true; clearTimeout(t); ok(ws); }; ws.onerror = () => { if (!done) { done = true; clearTimeout(t); bad(`Could not reach ${url}.`); } }; }
 const linkOf = (ws: WebSocket): Link => ({
   send: (d) => { if (ws.readyState === WebSocket.OPEN) ws.send(d); },
@@ -87,7 +95,13 @@ function wire(ws: WebSocket, n: NetSession, { ready, refused = (m) => ui.say(m),
   let entered = false;
   ws.onmessage = (e) => {
     const hadCode = !!n.code;
-    n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data));
+    try {
+      n.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data));
+    } catch {
+      n.lastErr = 'Unable to read this room. Check that everyone uses the same build.';
+      ws.close();
+      return;
+    }
     if (!hadCode && n.code && !n.live) ui.say('Receiving the world...');
     // A fresh seat gets its join tick after the snapshot. Spectators never get a seat.
     if (!entered && n.live && (n.watching || n.slots.length)) {
@@ -115,21 +129,37 @@ function wire(ws: WebSocket, n: NetSession, { ready, refused = (m) => ui.say(m),
 }
 const note = (s: string) => { chat.push({ s, t: 420 }); };
 const hooksFor = () => ({ onChat: (slot: number, m: string) => note(`${(sess as NetSession)?.names[slot] || 'Digger'}: ${m}`), onErr: (m: string) => { ui.say(m); }, onState: (m: string) => note(m), onNames: (n: string[]) => { n.forEach((x, i) => { if (x && !seenJoin[i] && sess instanceof NetSession && i !== sess.slot) note(`${x} joined`); if (!x && seenJoin[i]) note(`${seenJoin[i]} left`); seenJoin[i] = x; }); } });
-async function host(room: string, pass: string, pub: boolean): Promise<void> {
+async function host(room: string, pass: string, pub: boolean, remote: boolean): Promise<void> {
   if (sess && (sess.slots.length > 1 || sess.rb.s.phase==='won')) return ui.say('Each online player needs a separate device.');
   save.name = clean(save.name, 14) || 'Digger'; persist(); let url = address(); ui.say('Opening the room...');
-  if (window.rr) { try { const r = await window.rr.host(PORT); builtIn=true; lan = r.lan.map((a) => `${a}:${r.port}`); url = `ws://127.0.0.1:${r.port}`; } catch (e) { return ui.say(`Could not host: ${(e as Error).message}`); } }
-  if (!url) return ui.say('Enter a server address first. The desktop app can host by itself.');
+  if (window.rr && !remote) { try { const r = await window.rr.host(PORT); builtIn=true; builtInPort=r.port; lan = r.lan.map((a) => `${a}:${r.port}`); url = `ws://127.0.0.1:${r.port}`; } catch (e) { return ui.say(`Could not host: ${(e as Error).message}`); } }
+  if (!url) return ui.say(addressHelp);
   dial(url, (ws) => {
     let s: State; if (sess && !sess.online) { s = cloneState(sess.rb.s); for (const p of s.players) if (p.on && p.slot !== 0) applyCmd(s, { c: 'leave', slot: p.slot }); if (!s.players[0].on) applyCmd(s, { c: 'join', slot: 0, hero: save.hero, hat: save.hat }); } else { s = newGame((Date.now() ^ (Math.random() * 1e9)) | 0, { ...save.rules }, save.cleared); applyCmd(s, { c: 'join', slot: 0, hero: save.hero, hat: save.hat }); }
-    const n = new NetSession(linkOf(ws), s, hooksFor()); devices = [{ kind: 'solo' }]; wire(ws, n, { ready: () => { enter(n); note(`Room ${n.code} is open.`); if (lan.length) note(`Friends join: ${lan[0]}  code ${n.code}`); } }); n.create(save.name, room, pub, pass);
+    const n = new NetSession(linkOf(ws), s, {
+      ...hooksFor(),
+      onErr(message) {
+        ui.say(message);
+        if (!n.live) n.close();
+      },
+    });
+    wire(ws, n, {
+      ready() {
+        keyboardOnly = false;
+        devices = [{ kind: 'solo' }];
+        enter(n);
+        note(`Room ${n.code} is open.`);
+        if (lan.length) note(`Friends join: ${lan[0]}  code ${n.code}`);
+      },
+    });
+    n.create(save.name, room, pub, pass);
   }, (m) => ui.say(m));
 }
 function join(code: string, pass: string, watch = false, recovery?: Recovery): void {
   save.name = clean(save.name, 14) || 'Digger';
   persist();
   const url = address();
-  if (!url) return ui.say('Enter the server address your friend sees in their pause menu.');
+  if (!url) return ui.say(addressHelp);
   if (!/^[A-Z0-9]{5}$/i.test(code)) return ui.say('Room codes have 5 letters or numbers.');
   if (!recovery) ui.say('Knocking...');
   // Only a recovering guest tries again. Manual joins get the answer at once.
@@ -171,9 +201,9 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
       ready() {
         recovery?.signal.removeEventListener('abort', cancel);
         sess?.close();
-        devices = [{ kind: 'solo' }];
+        keyboardOnly = false; devices = [{ kind: 'solo' }];
         enter(n);
-        recentServers(save.server);
+        recentServers(save.server ? url : '');
         note(n.watching ? 'Spectating / Room menu to follow a player' :
           recovery ? 'Rejoined on a fresh seat.' : 'Room menu / Vote for the next site');
       },
@@ -183,17 +213,37 @@ function join(code: string, pass: string, watch = false, recovery?: Recovery): v
     request();
   }, unreachable);
 }
-function rooms(): void { const url = address(); if (!url) return; dial(url, (ws) => { ws.onmessage = (e) => { try { const m = JSON.parse(e.data as string); if (m.t === 'rooms') ui.setRooms(m.rooms as RoomInfo[]); } catch { /* Not a room list. */ } ws.close(); }; ws.send('{"t":"list"}'); }, () => ui.setRooms([])); }
-
+let listRequest = 0;
+function rooms(): void {
+  const id = ++listRequest, url = address();
+  ui.setRooms([]);
+  if (!url) return;
+  const current = () => id === listRequest && address() === url && ui.screen === 'friends';
+  const failed = () => { if (current()) ui.setRooms([], 'Server unavailable. Check the address and refresh.'); };
+  dial(url, ws => {
+    if (!current()) return ws.close();
+    const timer = setTimeout(() => { failed(); ws.close(); }, 6000);
+    ws.onmessage = event => {
+      clearTimeout(timer);
+      try {
+        const reply = JSON.parse(event.data);
+        if (current() && reply.t === 'rooms' && validRoomList(reply.rooms)) ui.setRooms(reply.rooms);
+        else failed();
+      } catch { failed(); }
+      ws.close();
+    };
+    ws.send('{"t":"list"}');
+  }, failed);
+}
 const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => undefined); };
 const ui = new Ui($('#ui'), {
   save, store, persist, play:playFromBoard, start: startLocal, resume: () => { paused = false; ui.close(); }, retry: () => { sess?.command({ c: 'retry' }); paused = false; ui.close(); }, hub: () => { sess?.command({ c: 'go', m: 0 }); paused = false; ui.close(); }, quitGame: () => title(), quitApp: () => window.rr?.quit(),
   room:()=>sess instanceof NetSession?sess:null,
-  host: (a, b, c) => void host(a, b, c), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
+  host: (a, b, c, remote) => void host(a, b, c, remote), join, rooms, addBot: () => { if (sess instanceof LocalSession) sess.join(['jill', 'fuse', 'ton', 'sparks'][sess.botSlots.length] ?? 'mags', 0, true); }, dropBot: () => { if (sess instanceof LocalSession) { const b = sess.botSlots; if (b.length) sess.leave(b[b.length - 1]); } },
   apply: applyOpts, fullscreen, erase: () => store.erase(save), canHost: !!window.rr, app: !!window.rr,
-  info: () => ({ builtIn, playing:sess?.rb.s.phase==='play', won:sess?.rb.s.phase==='won', pads:I.pads(), flag:(sess?.rb.s.cp??-1)>=0,
+  info: () => ({ builtIn, builtInPort, playing:sess?.rb.s.phase==='play', won:sess?.rb.s.phase==='won', pads:I.pads(), flag:(sess?.rb.s.cp??-1)>=0,
     challenge:sess?bonus(sess.rb.s.job,sess.rb.s.mission):'', kits:sess?.slots.map(slot=>({slot,id:sess!.rb.s.players[slot].hero,keys:R.labels(slot)}))??[],
-    server:lan[0]||address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
+    server:builtIn ? lan[0] || '' : address(), online: !!sess?.online, host: !!sess && isHost(sess), mission: sess?.rb.s.mission ?? 0, bots: sess instanceof LocalSession ? sess.botSlots.length : 0, crew: sess?.rb.s.players.filter((p) => p.on).length ?? 0, code: sess instanceof NetSession ? sess.code : '', lan, touch: I.touchSeen }),
 });
 ui.onOpen = (o) => {
   rejoining?.abort();
@@ -202,13 +252,27 @@ ui.onOpen = (o) => {
 const pause = () => { if (!sess) return; if (ui.screen) { paused = false; ui.close(); } else { paused = true; ui.open('pause', true); } }; I.onPause = pause; $('#pause').addEventListener('click', pause);
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlockAudio, { passive: true });
 addEventListener('touchstart', () => { fit(); if (sess && !ui.screen) touchEl.classList.add('on'); }, { passive: true });
-addEventListener('keydown', (e) => { if (e.code === 'F2' && sess instanceof LocalSession && !ui.screen) { e.preventDefault(); if (devices.some((d) => d.kind === 'right')) { const i = devices.findIndex((d) => d.kind === 'right'); sess.leave(sess.slots[i]); devices.splice(i, 1); devices[0] = { kind: 'solo' }; } else if (sess.join('ton', 0) >= 0) { devices[0] = { kind: 'left' }; devices.push({ kind: 'right' }); note('Player 2: arrows, Enter, quote, semicolon, L'); } } if (e.code === 'F11') { e.preventDefault(); fullscreen(); } if (e.code === 'Enter' && sess instanceof NetSession && !ui.screen && (e.target as HTMLElement).tagName !== 'INPUT') { const c = $('#chat') as HTMLInputElement; c.classList.add('on'); c.focus(); e.preventDefault(); } });
+addEventListener('keydown', (e) => { if (e.code === 'F2' && sess instanceof LocalSession && !ui.screen) { e.preventDefault(); if (devices.some((d) => d.kind === 'right')) { const i = devices.findIndex((d) => d.kind === 'right'); sess.leave(sess.slots[i]); devices.splice(i, 1); devices[0] = { kind: keyboardOnly ? 'keyboard' : 'solo' }; } else if (sess.join('ton', 0) >= 0) { devices[0] = { kind: 'left' }; devices.push({ kind: 'right' }); note('Player 2: arrows, Enter, quote, semicolon, L'); } } if (e.code === 'F11') { e.preventDefault(); fullscreen(); } if (e.code === 'Enter' && sess instanceof NetSession && !ui.screen && (e.target as HTMLElement).tagName !== 'INPUT') { const c = $('#chat') as HTMLInputElement; c.classList.add('on'); c.focus(); e.preventDefault(); } });
 $('#chat').addEventListener('keydown', (e) => { const c = e.target as HTMLInputElement; if (e.code === 'Enter' || e.code === 'Escape') { e.stopPropagation(); if (e.code === 'Enter' && c.value.trim() && sess instanceof NetSession) sess.chat(c.value); c.value = ''; c.classList.remove('on'); c.blur(); } });
 
 let menuPad = 0;
 function pads(): void {
-  for (const i of I.starts()) { if (sess instanceof LocalSession && (i > 0 || devices[0].kind==='left') && !devices.some((d) => d.kind === 'pad' && d.i === i) && !ui.screen) { if (sess.join('ton', 0) >= 0) devices.push({ kind: 'pad', i }); } else if (sess) pause(); }
-  if (ui.screen) { const v = I.pad(0), p = v & ~menuPad; menuPad = v; if(p&1)ui.adjust(-1); if(p&2)ui.adjust(1); if (p & 8) ui.focus(1); if (p & 4) ui.focus(-1); if (p & 16) ui.press(); if (p & 128) { if (sess && ui.screen === 'pause') pause(); else if (ui.screen !== 'title') ui.back(); } }
+  I.poll(devices);
+  const count = document.getElementById('pad-count');
+  if (count && count.textContent !== String(I.pads())) count.textContent = String(I.pads());
+  for (const i of I.starts()) {
+    if (!(sess instanceof LocalSession) || ui.screen || i === I.primary ||
+        devices.some(d => d.kind === 'pad' && d.i === i)) {
+      if (sess) pause();
+      continue;
+    }
+    // A replacement can have a new browser index. Preserve the absent player's hero.
+    const vacant = devices.findIndex(d => d.kind === 'pad' && !I.hasPad(d.i));
+    if (vacant >= 0) devices[vacant] = { kind: 'pad', i };
+    else if (sess.join('ton', 0) >= 0) devices.push({ kind: 'pad', i });
+    else note('All four seats are in use.');
+  }
+  if (ui.screen) { const v = I.menuInput(), p = v & ~menuPad; menuPad = v; if(p&1)ui.adjust(-1); if(p&2)ui.adjust(1); if (p & 8) ui.focus(1); if (p & 4) ui.focus(-1); if (p & 16) ui.press(); if (p & 128) { if (sess && ui.screen === 'pause') pause(); else if (ui.screen !== 'title') ui.back(); } }
 }
 function events(ev: Ev[], s: State, quiet: boolean): void {
   if (!quiet && ev.length && sess) playEvents(ev, listeners(s, sess.slots, R.views, R.cx, R.cy));
@@ -223,7 +287,7 @@ function events(ev: Ev[], s: State, quiet: boolean): void {
       H.showKit(Number(e.slot),String(e.h),R.labels(Number(e.slot)),s.tick);
     }
     if (e.e === 'swap' && s.phase === 'hub' && Number(e.slot) === sess?.slots[0]) { save.hero = String(e.h); persist(); }
-    if (e.e === 'pdie' || e.e === 'boom') devices.forEach((d, i) => { if(view.slot>=0&&sess?.slots[i]!==view.slot)return; if (d.kind === 'pad' || (i === 0 && d.kind === 'solo')) I.rumble(d.kind === 'pad' ? d.i : 0, R.fx.motion(view.slot).rumble); });
+    if (e.e === 'pdie' || e.e === 'boom') devices.forEach((d, i) => { if(view.slot>=0&&sess?.slots[i]!==view.slot)return; if (d.kind === 'pad' || (i === 0 && d.kind === 'solo')) I.rumble(d.kind === 'pad' ? d.i : I.primary, R.fx.motion(view.slot).rumble); });
   }
 }
 function tick(): void {

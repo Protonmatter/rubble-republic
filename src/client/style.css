@@ -290,3 +290,24 @@ section.album { width:min(100%,calc(275 * var(--u))); gap:calc(4 * var(--u)); }
 .cover .shifts i.done { background:#68e4ba; }
 @media(orientation:portrait){ .cover .shifts {display:none;} }
 .pads b[data-b=reserve],.pads b[data-b=order]{right:164px;width:44px;height:44px;bottom:108px;font-size:11px}.pads b[data-b=order]{bottom:10px}
+
+/* Keep invite text, room names and controls usable on narrow touch screens. */
+.s-friends :is(form, label, input, .two, #rooms, button) { min-width: 0; }
+.s-friends :is(button, .msg, .room > *) { overflow-wrap: anywhere; max-width: 100%; }
+.s-friends .msg:empty { display: none; }
+.s-pause .msg { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+@media (max-width: 560px) {
+  #ui.s-friends .two { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #ui.s-friends .room { grid-template-columns: 1fr 1fr; }
+  #ui.s-friends .room span:last-child { grid-column: 1 / -1; }
+  #ui.s-friends :is(small, h2), #ui.s-same :is(small, h2) { font-size: 11px; }
+  #ui.s-friends input:not([type=checkbox]) { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  #ui:is(.s-friends, .s-same) :is(button, input:not([type=checkbox]), label.sw) { min-height: 44px; }
+}
+/* Leave room for Pause on narrow landscape screens as well as portrait. */
+@media (max-width: 700px) {
+  #pause { left: auto; right: max(10px, env(safe-area-inset-right)); margin: 0; min-width: 44px; min-height: 44px; }
+  .tskip { right: calc(54px + max(10px, env(safe-area-inset-right))); min-height: 44px; }
+}
